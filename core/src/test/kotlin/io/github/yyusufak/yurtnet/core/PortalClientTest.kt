@@ -1,10 +1,15 @@
 package io.github.yyusufak.yurtnet.core
 
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import okhttp3.Cookie
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
 import okhttp3.mockwebserver.RecordedRequest
+import okhttp3.mockwebserver.SocketPolicy
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -229,5 +234,55 @@ class PortalClientTest {
         portal.logout()
 
         repeat(4) { assertEquals("tr-TR,tr", next().getHeader("Accept-Language")) }
+    }
+
+    @Test
+    fun redirectToForeignHostNeverReceivesCredentials() = runBlocking {
+        val other = MockWebServer()
+        other.start()
+        try {
+            server.enqueue(
+                MockResponse().setResponseCode(307).setHeader("Location", other.url("/steal").toString()),
+            )
+            other.enqueue(MockResponse().setBody("stolen"))
+
+            val result = portal.login("12345678901", "pw")
+
+            assertTrue(result.toString(), result is LoginResult.Error)
+            assertEquals(0, other.requestCount)
+        } finally {
+            other.shutdown()
+        }
+    }
+
+    @Test
+    fun slowDripBodyHitsCallTimeout() = runBlocking {
+        val slow = PortalClient(
+            PortalClient.defaultHttp().newBuilder().callTimeout(2, TimeUnit.SECONDS).build(),
+            store,
+            server.url("/"),
+        )
+        server.enqueue(
+            MockResponse().setHeader("Content-Type", "text/html").setBody("x".repeat(200)).throttleBody(1, 1, TimeUnit.SECONDS),
+        )
+        val started = System.nanoTime()
+
+        val state = slow.state()
+
+        assertTrue(state.toString(), state is PortalState.Unknown)
+        val seconds = (System.nanoTime() - started) / 1_000_000_000
+        assertTrue("took ${seconds}s", seconds < 5)
+    }
+
+    @Test
+    fun cancellingLoginCancelsTheCall() = runBlocking {
+        server.enqueue(MockResponse().setSocketPolicy(SocketPolicy.NO_RESPONSE))
+        val job = launch(Dispatchers.Default) { portal.login("12345678901", "pw") }
+        delay(200)
+
+        job.cancel()
+
+        withTimeout(1000) { job.join() }
+        assertTrue(job.isCancelled)
     }
 }

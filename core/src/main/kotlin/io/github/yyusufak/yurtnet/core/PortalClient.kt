@@ -2,15 +2,22 @@ package io.github.yyusufak.yurtnet.core
 
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
+import okhttp3.Call
+import okhttp3.Callback
 import okhttp3.FormBody
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody
+import okhttp3.Response
 import org.jsoup.Jsoup
+import java.io.IOException
 import java.util.concurrent.TimeUnit
+import kotlin.coroutines.resume
+import kotlin.coroutines.resumeWithException
 
 /** HTTP client for wifi.gsb.gov.tr (Spring Security login + JSF/PrimeFaces pages). See docs/portal-protocol.md. */
 class PortalClient(
@@ -23,6 +30,14 @@ class PortalClient(
         .cookieJar(StoreCookieJar(cookies))
         .addInterceptor { chain ->
             chain.proceed(chain.request().newBuilder().header("Accept-Language", ACCEPT_LANGUAGE).build())
+        }
+        // Network interceptor sees every redirect hop: credentials must never leave the portal origin.
+        .addNetworkInterceptor { chain ->
+            val url = chain.request().url
+            if (url.host != baseUrl.host || url.port != baseUrl.port || url.scheme != baseUrl.scheme) {
+                throw IOException("Blocked request to foreign origin: ${url.scheme}://${url.host}:${url.port}")
+            }
+            chain.proceed(chain.request())
         }
         .build()
 
@@ -44,7 +59,7 @@ class PortalClient(
         LoginResult.Error(e)
     }
 
-    private fun loginBlocking(tc: String, password: String): LoginResult {
+    private suspend fun loginBlocking(tc: String, password: String): LoginResult {
         val form = FormBody.Builder()
             .add("j_username", tc)
             .add("j_password", password)
@@ -90,20 +105,36 @@ class PortalClient(
         return span?.text()?.trim()?.takeIf { it.isNotEmpty() } ?: "Giriş reddedildi"
     }
 
-    private fun get(url: HttpUrl): Page = send(Request.Builder().url(url).get().build())
+    private suspend fun get(url: HttpUrl): Page = send(Request.Builder().url(url).get().build())
 
-    private fun post(url: HttpUrl, body: RequestBody): Page = send(
+    private suspend fun post(url: HttpUrl, body: RequestBody): Page = send(
         Request.Builder().url(url).post(body)
             .header("Faces-Request", "partial/ajax")
             .header("X-Requested-With", "XMLHttpRequest")
             .build(),
     )
 
-    private fun send(request: Request): Page = http.newCall(request).execute().use { response ->
-        Page(response.request.url, response.body?.string().orEmpty())
+    /** Cancellation-aware: cancelling the coroutine cancels the underlying call. */
+    private suspend fun send(request: Request): Page = suspendCancellableCoroutine { cont ->
+        val call = http.newCall(request)
+        cont.invokeOnCancellation { call.cancel() }
+        call.enqueue(object : Callback {
+            override fun onFailure(call: Call, e: IOException) {
+                cont.resumeWithException(e)
+            }
+
+            override fun onResponse(call: Call, response: Response) {
+                try {
+                    val page = response.use { Page(it.request.url, it.body?.string().orEmpty()) }
+                    cont.resume(page)
+                } catch (e: IOException) {
+                    cont.resumeWithException(e)
+                }
+            }
+        })
     }
 
-    private suspend fun <T> io(onFailure: T, block: () -> T): T = try {
+    private suspend fun <T> io(onFailure: T, block: suspend () -> T): T = try {
         withContext(Dispatchers.IO) { block() }
     } catch (e: CancellationException) {
         throw e
@@ -114,10 +145,11 @@ class PortalClient(
     companion object {
         const val ACCEPT_LANGUAGE = "tr-TR,tr"
 
-        /** Base client: connect 5 s, read 10 s. The Android app extends it with newBuilder(). */
+        /** Base client: connect 5 s, read 10 s, whole call 20 s. The Android app extends it with newBuilder(). */
         fun defaultHttp(): OkHttpClient = OkHttpClient.Builder()
             .connectTimeout(5, TimeUnit.SECONDS)
             .readTimeout(10, TimeUnit.SECONDS)
+            .callTimeout(20, TimeUnit.SECONDS)
             .followRedirects(true)
             .followSslRedirects(true)
             .build()
