@@ -35,7 +35,9 @@
 
 ---
 
-### Task 0: Portal keşfi (sahip GSBWIFI'dayken, telefon gerekmez)
+### Task 0: Portal keşfi — TAMAMLANDI (2026-12-13, controller)
+
+Sonuç: `docs/portal-protocol.md` ve `core/src/test/resources/fixtures/{home_tr.html, home_en.html, login_page.html, login_wrong_password.html, activities_p1.xml, logout_done.html}`. CAPTCHA yok. Aşağıdaki adımlar tarihsel kayıttır; Task 2-4 gerçek bulgulara göre güncellendi.
 
 **Files:**
 - Create: `docs/portal-protocol.md`
@@ -104,12 +106,12 @@ object HomePageParser { fun parse(html: String): PortalState }
 ```
 
 - [ ] **Step 1: Failing tests**
-  - `parsesEnglishQuota`: `home_en.html` → LoggedIn, quotas'ta iki paket. SOCIAL_MEDIA `totalMb=5120.0`, TOTAL `totalMb=32768.0`, `end=2026-12-31`. (Kalan değerler örnekteki gerçek değerlerle yazılır.)
-  - `parsesTurkishQuota`: `home_tr.html` → aynı yapı.
+  - `parsesTurkishQuota`: `home_tr.html` → LoggedIn(fullName="AD SOYAD"). SOCIAL_MEDIA: total 5120.0, remaining 5120.0. TOTAL: total 32768.0, remaining 32333.23. Her ikisinde start 2026-12-01, end 2026-12-31, remainingTimeSec 1640725 ("18 gn 23 sa 45 dk 25 sn").
+  - `parsesEnglishQuota`: `home_en.html` → SOCIAL_MEDIA: total 5120.0, remaining 5119.63. TOTAL: total 32768.0, remaining 24280.82. remainingTimeSec 1866858 ("21 Day 14 h 34 m 18 s"), end 2026-12-31.
   - `loginPageIsLoginRequired`: `login_page.html` → `LoginRequired`.
   - `garbageIsUnknown`: `"<html><body>bakım</body></html>"` → `Unknown`; ayrıca kota başlığı var ama sayı yok → `Unknown`, exception atılmaz.
 - [ ] **Step 2:** `gradlew.bat :core:test --tests "*HomePageParserTest"` → FAIL.
-- [ ] **Step 3:** Jsoup ile `mainPanel:kotaDisplay` metni çıkarılır. Paketler "Package Type:/Paket Tipi:" etiketlerinden bölünür, alanlar etiket→değer eşlemesiyle okunur (EN ve TR etiket tablosu). Tarih biçimi `dd.MM.yyyy`, kalan süre "21 Day 14 h 34 m 18 s" ve Türkçe karşılığı. Giriş formu tanıma `portal-protocol.md`'deki işarete göre yapılır.
+- [ ] **Step 3:** `docs/portal-protocol.md` dosyasının "Genel" ve "Durum sorgusu" bölümlerini oku. Jsoup ile `mainPanel:kotaDisplay` metnini çıkar. Paketleri "Paket Tipi:/Package Type:" etiketlerine göre böl. **Kodlama kusuru:** Türkçe etiketlerde U+FFFD var. Bu yüzden yalnızca ASCII parçalarla eşleştir: sayılar sırayla Toplam Kota → Toplam Kalan Kota olarak alınır, tarihler `\d{2}\.\d{2}\.\d{4}` sırasıyla başlangıç → bitiş, süre `(\d+) (gn|Day) (\d+) (sa|h) (\d+) (dk|m) (\d+) (sn|s)`. Giriş formu `form[action*=j_spring_security_check]` bulunursa LoginRequired.
 - [ ] **Step 4:** Testler PASS.
 - [ ] **Step 5:** Commit `core: parse portal home page and quota`.
 
@@ -130,7 +132,7 @@ fun visibleActivities(rows: List<ActivityRow>, showEmpty: Boolean): List<Activit
 ```
 
 - [ ] **Step 1: Failing tests**
-  - `parsesFirstPage`: `activities_p1.html` → 10 satır, `pageCount=5`. Bilinen satır: `10.12.2026 07:49` için `downloadMb=1871, uploadMb=111, durationSec=34080`.
+  - `parsesPartialResponse`: `activities_p1.xml` (PrimeFaces partial-response; CDATA içindeki HTML) → 10 satır, `page=1, pageCount=1`, dorm `ÖRNEK YURDU`. İlk satır `11.12.2026 20:01:00`, 0/0/null. Bilinen satır: `11.12.2026 04:52:00` için `downloadMb=365, uploadMb=919, durationSec=32723`. Ayrıca düz HTML (CDATA'sız) girdi de kabul edilir.
   - `hidesZeroRowsButKeepsOpenSession`: girdi [09:18 0/0/null (en yeni), 07:49 1871/111/34080, 07:49 0/0/0, 15:30 0/0/null] → `showEmpty=false` ile [09:18, 07:49(1871)].
   - `showEmptyKeepsAll`: aynı girdi, `showEmpty=true` → 4 satır.
 - [ ] **Step 2:** FAIL.
@@ -157,7 +159,7 @@ interface PortalApi {
   suspend fun state(): PortalState
   suspend fun login(tc: String, password: String): LoginResult
   suspend fun logout(): Boolean
-  suspend fun activities(page: Int = 1): ActivityPage
+  suspend fun activities(): ActivityPage   // site yalnızca son 10 kaydı verir
 }
 interface CookieStore { fun load(): List<Cookie>; fun save(cookies: List<Cookie>) }
 class PortalClient(client: OkHttpClient, cookies: CookieStore,
@@ -165,14 +167,15 @@ class PortalClient(client: OkHttpClient, cookies: CookieStore,
 ```
 
 - [ ] **Step 1: Failing tests**
-  - `loginPostsCredentialsWithViewState`: Sunucu sırayla `login_page.html` ve ardından `home_tr.html` döner → `Success`. Kaydedilen POST gövdesi, protocol.md'deki alan adlarını, TC'yi ve sayfadaki ViewState değerini içerir. Tüm istekler `baseUrl` ana makinesine gider.
-  - `wrongPassword`: `login_wrong_password.html` → `WrongCredentials` (mesaj sayfadaki metin).
-  - `logoutClicksEndSessionByText`: ana sayfadaki "Oturumu Sonlandır"/"End Session" butonu kimliğiyle değil metniyle bulunur; POST protocol.md'ye uygun → `true`.
+  - `loginPostsSpringForm`: `POST /j_spring_security_check` isteği, gövdesi `j_username=12345678901&j_password=pw&submit=Giri%C5%9F` olacak şekilde gider. Sunucu `302 Location: /` ve ardından `home_tr.html` döner → `Success`. Tüm istekler `baseUrl` ana makinesine gider.
+  - `wrongPassword`: `302 Location: /login.html?error=true` ve ardından `login_wrong_password.html` → `WrongCredentials("Kullanıcı Adı/Şifre yanlış.")`.
+  - `logoutClicksEndSessionByText`: Önce `GET /` (`home_tr.html`). Ardından `POST /index.html` gider; başlıklarda `Faces-Request: partial/ajax`, gövdede `javax.faces.source=servisUpdateForm:j_idt127` (butonun `name`'i, "Oturumu Sonlandır" metniyle bulunur) ve sayfadaki ViewState. Sonra `GET /logout` → `logout_done.html` → `true`.
+  - `activitiesViaAjax`: `GET /` → `POST /index.html` ("Son Hareketler Listesi" butonuyla, `servisUpdateForm:j_idt125`) → `activities_p1.xml` → 10 satır.
   - `reusesCookies`: İlk yanıtın Set-Cookie değerleri CookieStore'a yazılır, ikinci istekte `Cookie` başlığıyla gönderilir.
   - `timeoutIsError`: Sunucu yanıtı 11 sn geciktirir; read timeout 10 sn → `LoginResult.Error`, test 15 sn içinde biter.
   - `acceptLanguageTr`: her istekte `Accept-Language: tr-TR,tr` başlığı var.
 - [ ] **Step 2:** FAIL.
-- [ ] **Step 3:** `JsfForm`: Jsoup ile formu bul, gizli alanları (ViewState dahil) topla, butonu metniyle seç ve `FormBody` üret. PrimeFaces AJAX gerekiyorsa protocol.md'deki `javax.faces.partial.*` alanlarını ekle. Zaman aşımları: bağlanma 5 sn, okuma 10 sn. Bu değerler `PortalClient.defaultHttp()` içinde ayarlanır; app kendi soket fabrikasıyla bunu `newBuilder()` üzerinden genişletir.
+- [ ] **Step 3:** Akışlar `docs/portal-protocol.md`'deki gibi uygulanır. `JsfForm`: Jsoup ile `servisUpdateForm` bulunur, ViewState okunur, buton metniyle seçilir ve AJAX `FormBody` üretilir (`javax.faces.partial.ajax=true`, `javax.faces.source`, `javax.faces.partial.execute=@all`, `<btn>=<btn>`, `servisUpdateForm=servisUpdateForm`, `javax.faces.ViewState`). Giriş, ViewState içermeyen düz Spring formudur. Zaman aşımları: bağlanma 5 sn, okuma 10 sn. Bu değerler `PortalClient.defaultHttp()` içinde ayarlanır; app kendi soket fabrikasıyla bunu `newBuilder()` üzerinden genişletir.
 - [ ] **Step 4:** PASS. **Step 5:** Commit `core: portal client with jsf form handling`.
 
 ### Task 5: Saf karar mantığı (yeniden bağlanma politikası ve sürüm karşılaştırma)
@@ -308,7 +311,7 @@ class HomeViewModel(portal: suspend () -> PortalApi?, profiles: ProfileRepositor
 **Files:**
 - Create: `app/src/main/kotlin/.../ui/activity/{ActivityScreen.kt, ActivityViewModel.kt}`
 
-- [ ] **Step 1:** ViewModel testi `loadsAndFiltersPage`: Sahte PortalApi 3 satır döner (biri 0/0) → `ui.rows` 2 satır. "Boşları göster" açılınca 3 satır. Sonraki sayfa butonu `activities(2)` çağırır.
+- [ ] **Step 1:** ViewModel testi `loadsAndFilters`: Sahte PortalApi 3 satır döner (biri 0/0) → `ui.rows` 2 satır. "Boşları göster" açılınca 3 satır. Sayfalama yok; ekranın altında "Site yalnızca son 10 kaydı gösterir" notu yer alır.
 - [ ] **Step 2-4:** FAIL → uygula (satır: tarih saat · "1,8 GB ↓ 111 MB ↑" · "9 sa 28 dk"; açık oturum rozeti) → PASS.
 - [ ] **Step 5:** Commit `app: recent activity screen`.
 
