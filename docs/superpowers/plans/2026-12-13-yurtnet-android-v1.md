@@ -111,7 +111,7 @@ object HomePageParser { fun parse(html: String): PortalState }
   - `loginPageIsLoginRequired`: `login_page.html` → `LoginRequired`.
   - `garbageIsUnknown`: `"<html><body>bakım</body></html>"` → `Unknown`; ayrıca kota başlığı var ama sayı yok → `Unknown`, exception atılmaz.
 - [ ] **Step 2:** `gradlew.bat :core:test --tests "*HomePageParserTest"` → FAIL.
-- [ ] **Step 3:** `docs/portal-protocol.md` dosyasının "Genel" ve "Durum sorgusu" bölümlerini oku. Jsoup ile `mainPanel:kotaDisplay` metnini çıkar. Paketleri "Paket Tipi:/Package Type:" etiketlerine göre böl. **Kodlama kusuru:** Türkçe etiketlerde U+FFFD var. Bu yüzden yalnızca ASCII parçalarla eşleştir: sayılar sırayla Toplam Kota → Toplam Kalan Kota olarak alınır, tarihler `\d{2}\.\d{2}\.\d{4}` sırasıyla başlangıç → bitiş, süre `(\d+) (gn|Day) (\d+) (sa|h) (\d+) (dk|m) (\d+) (sn|s)`. Giriş formu `form[action*=j_spring_security_check]` bulunursa LoginRequired.
+- [ ] **Step 3:** `docs/portal-protocol.md` dosyasının "Durum (state)" ve "Kota metni" bölümlerini oku. Jsoup ile `mainPanel:kotaDisplay` öğesini bul, paketleri "Paket Tipi:/Package Type:" etiketlerine göre böl, alanları TR/EN etiket tablosuyla oku (sayfa düzgün UTF-8). Tarih `dd.MM.yyyy`; süre `(\d+) (gn|Day) (\d+) (sa|h) (\d+) (dk|m) (\d+) (sn|s)`. `form[action*=j_spring_security_check]` varsa LoginRequired; ikisi de yoksa ya da bir alan okunamazsa Unknown.
 - [ ] **Step 4:** Testler PASS.
 - [ ] **Step 5:** Commit `core: parse portal home page and quota`.
 

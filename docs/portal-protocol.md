@@ -49,7 +49,7 @@ j_username=<TC>&j_password=<şifre>&submit=Giriş
 
 Tarayıcı akışı: ana sayfada "Oturumu Sonlandır" butonu bir PrimeFaces AJAX POST'u yapar, ardından tarayıcı `GET /logout` → `302 /cikisSon.html?logout=1` ("Çıkış yapılıyor. Lütfen bekleyiniz.", `logout_done.html`) → `GET /login.html?logout=1`.
 
-İstemci: `GET /logout` çağırır, yönlendirmeleri izler; son URL `logout=1` içeriyorsa ya da ardından gelen `state()` `LoginRequired` ise başarılı. (Doğrudan `GET /logout`'un tek başına yettiği Task 14'te telefonda doğrulanacak; yetmezse önce aşağıdaki AJAX POST'u buton metniyle yap.)
+İstemci tarayıcı akışını izler: önce ana sayfadaki "Oturumu Sonlandır" / "End Session" butonuyla AJAX POST (aşağıdaki biçim), sonra `GET /logout` ve yönlendirmeler. Son URL `logout=1` içeriyorsa ya da ardından gelen `state()` `LoginRequired` ise başarılı. (`GET /logout`'un tek başına yetip yetmediği Task 14'te telefonda denenecek.)
 
 ## PrimeFaces AJAX buton isteği (Son Hareketler, çıkış)
 
