@@ -1,0 +1,90 @@
+# wifi.gsb.gov.tr protokol notları
+
+2026-12-13'te GSBWIFI içinden, telefon Chrome'u üzerinden (CDP) kaydedildi. Sunucu "KYK Server", JSF + PrimeFaces 6.0, Spring Security. Örnekler: `core/src/test/resources/fixtures/` (ad, TC ve yurt adı `AD SOYAD` / `ÖRNEK YURDU` ile değiştirildi). Bu belge Windows sürümü için de referanstır.
+
+## Genel
+
+- Yalnızca GSBWIFI içinden erişilebilir. Taban adres `https://wifi.gsb.gov.tr/`.
+- Oturum IP'ye bağlı: giriş yapılmış bir cihazdan çerezsiz GET bile ana sayfayı döndürür.
+- Dil: `Accept-Language: tr-TR,tr` gönderilince sayfa Türkçe gelir. Etiketlerin İngilizcesi de aşağıda (EN örneği `home_en.html`).
+- CAPTCHA yok (head'de `captcha.js` yükleniyor ama formda kullanılmıyor, `validateForm()` `true` döner).
+- Çerezler: `JSESSIONID` (HttpOnly) ve `BIGipServerpool_aps_portal`. Saklanıp yeniden gönderilir.
+
+## Durum (state)
+
+`GET /` →
+- **Giriş yapılmış:** 200, ana sayfa (`home_tr.html`). İşaret: `#mainPanel\:kotaDisplay` öğesi var. Ad soyad `span.myinfo` (ilk), "Son Giriş", "Konum" `label.myinfo`.
+- **Giriş gerekli:** giriş sayfası (`login_page.html`). İşaret: `form[action=/j_spring_security_check]` var.
+- İkisi de yoksa: `Unknown`.
+
+### Kota metni (`#mainPanel\:kotaDisplay`)
+
+Paketler "Paket Tipi:" / "Package Type:" etiketiyle başlar. Her pakette etiket → değer çiftleri (`label` öğeleri sırayla):
+
+| TR | EN | Örnek değer |
+|---|---|---|
+| Paket Tipi | Package Type | `Sosyal Medya` / `Social Media`, `Toplam` / `Total` |
+| Toplam Kota (MB) | Total Quota (MB) | `5120.0` |
+| Toplam Kalan Kota (MB) | Total Remaining Quota (MB) | `32333.23` |
+| Başlangıç Tarihi | Start Date | `01.12.2026` |
+| Sona Erme Tarihi | Expiration Date | `31.12.2026` |
+| Kalan Kota Zamanı | Remaining Quota Time | `18 gn 23 sa 45 dk 25 sn` / `21 Day 14 h 34 m 18 s` |
+
+Paketlerden önce oturum bilgisi var: "Oturum Süresi" / "Session Time" ve "Login Zamanı" / "Login Time" (`13/12/2026 00:14:34`). Bilgi notu: "Kota bilgileri 5 dk aralıklarla güncellenmektedir."
+
+## Giriş (login)
+
+`POST /j_spring_security_check`, `application/x-www-form-urlencoded`, ViewState gerekmez:
+
+```
+j_username=<TC>&j_password=<şifre>&submit=Giriş
+```
+
+- **Başarılı:** `302 Location: https://wifi.gsb.gov.tr/` → ana sayfa.
+- **Yanlış şifre:** `302 Location: https://wifi.gsb.gov.tr/login.html?error=true` → giriş sayfası; mesaj kırmızı `span.myinfo` içinde: `Kullanıcı Adı/Şifre yanlış.` (`login_wrong_password.html`).
+- `error=true` ile gelen başka mesajlar (kota bitti, cihaz sınırı vb.) görülmedi; metin "Kullanıcı Adı/Şifre yanlış" içermiyorsa `Rejected(mesaj)` sayılır.
+- Yönlendirmeyi el ile izlemek gerekmez; OkHttp'nin izlediği son URL'ye ve sayfaya bakılır.
+
+## Çıkış (logout)
+
+Tarayıcı akışı: ana sayfada "Oturumu Sonlandır" butonu bir PrimeFaces AJAX POST'u yapar, ardından tarayıcı `GET /logout` → `302 /cikisSon.html?logout=1` ("Çıkış yapılıyor. Lütfen bekleyiniz.", `logout_done.html`) → `GET /login.html?logout=1`.
+
+İstemci: `GET /logout` çağırır, yönlendirmeleri izler; son URL `logout=1` içeriyorsa ya da ardından gelen `state()` `LoginRequired` ise başarılı. (Doğrudan `GET /logout`'un tek başına yettiği Task 14'te telefonda doğrulanacak; yetmezse önce aşağıdaki AJAX POST'u buton metniyle yap.)
+
+## PrimeFaces AJAX buton isteği (Son Hareketler, çıkış)
+
+`POST /index.html`, başlıklar `Faces-Request: partial/ajax`, `X-Requested-With: XMLHttpRequest`, gövde:
+
+```
+javax.faces.partial.ajax=true
+javax.faces.source=<butonId>
+javax.faces.partial.execute=@all
+<butonId>=<butonId>
+servisUpdateForm=servisUpdateForm
+javax.faces.ViewState=<ana sayfadaki ViewState>
+```
+
+Buton kimlikleri (`servisUpdateForm:j_idt125` vb.) üretilmiş kimliklerdir; buton `#servisUpdateForm button` içinde **metniyle** bulunur:
+
+| İşlem | TR | EN |
+|---|---|---|
+| Son Hareketler | Son Hareketler Listesi | Last Actions List |
+| Çıkış | Oturumu Sonlandır | End Session |
+| Şifre değiştir | Şifre Değiştirme | Change Password |
+
+Yanıt `text/xml` partial-response; `<update id="javax.faces.ViewRoot"><![CDATA[ ...tam sayfa... ]]>`. CDATA içindeki HTML ayrıştırılır.
+
+## Son Hareketler
+
+Yukarıdaki AJAX isteği "Son Hareketler Listesi" butonuyla yapılır; yanıtın içindeki sayfa `sonHareketler.html` (`activities_p1.xml`).
+
+- Tablo `#sorguSonuclari`; başlıklar: `Giriş Saati`, `Yurt Adı`, `İndirme(MB)`, `Yükleme(MB)`, `Süre(Sn)`, `Servis`. Satırlar `tbody#sorguSonuclari_data tr`.
+- Giriş saati biçimi `dd.MM.yyyy HH:mm:ss`. Süre boş olabilir (açık ya da kapanmamış oturum).
+- **Sunucu yalnızca son 10 kaydı döndürüyor** (`rowCount:10`, "(1 of 1)"). Sayfalama istemci tarafında; ek sayfa isteği yok.
+- Aynı dakikada 0/0/0 ya da 0/0/boş "eş" satırlar sitenin kendi verisinde var (bizim isteklerimizden bağımsız).
+- Geri dönüş: "Ana Sayfa" butonu `userUpdateForm` üzerinden AJAX POST `/sonHareketler.html`; istemcinin buna ihtiyacı yok.
+
+## Bilinmeyenler
+
+- Aynı hesapla eşzamanlı cihaz sınırı: görülmedi, test edilmedi.
+- Kota bitince giriş davranışı.
