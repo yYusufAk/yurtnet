@@ -1,0 +1,68 @@
+package io.github.yyusufak.yurtnet.data
+
+import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.longPreferencesKey
+import androidx.datastore.preferences.core.stringPreferencesKey
+import io.github.yyusufak.yurtnet.core.PackageType
+import io.github.yyusufak.yurtnet.core.PortalState
+import io.github.yyusufak.yurtnet.core.QuotaPackage
+import java.time.LocalDate
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
+import org.json.JSONArray
+import org.json.JSONObject
+
+/** Last known quota, so the home screen can paint instantly from disk. Holds no credentials. */
+class StateCache(private val dataStore: DataStore<Preferences>) {
+
+    suspend fun save(state: PortalState.LoggedIn, atMs: Long) {
+        val json = JSONObject().put("name", state.fullName).put(
+            "quotas",
+            JSONArray().also { arr ->
+                state.quotas.forEach {
+                    arr.put(
+                        JSONObject().put("type", it.type.name).put("total", it.totalMb)
+                            .put("remaining", it.remainingMb).put("start", it.start.toString())
+                            .put("end", it.end.toString()).put("secs", it.remainingTimeSec),
+                    )
+                }
+            },
+        ).toString()
+        dataStore.edit {
+            it[STATE] = json
+            it[AT] = atMs
+        }
+    }
+
+    /** Emits null when nothing is cached or the cached data cannot be parsed. */
+    fun last(): Flow<Pair<PortalState.LoggedIn, Long>?> = dataStore.data.map { prefs ->
+        val raw = prefs[STATE] ?: return@map null
+        val at = prefs[AT] ?: return@map null
+        runCatching {
+            val json = JSONObject(raw)
+            val arr = json.getJSONArray("quotas")
+            val quotas = (0 until arr.length()).map {
+                val o = arr.getJSONObject(it)
+                QuotaPackage(
+                    PackageType.valueOf(o.getString("type")),
+                    o.getDouble("total"),
+                    o.getDouble("remaining"),
+                    LocalDate.parse(o.getString("start")),
+                    LocalDate.parse(o.getString("end")),
+                    o.getLong("secs"),
+                )
+            }
+            PortalState.LoggedIn(json.getString("name"), quotas) to at
+        }.getOrNull()
+    }
+
+    fun isStale(atMs: Long, nowMs: Long): Boolean = nowMs - atMs > STALE_AFTER_MS
+
+    private companion object {
+        const val STALE_AFTER_MS = 300_000L
+        val STATE = stringPreferencesKey("last_state")
+        val AT = longPreferencesKey("last_state_at")
+    }
+}

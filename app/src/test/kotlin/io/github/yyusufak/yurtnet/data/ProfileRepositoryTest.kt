@@ -1,0 +1,127 @@
+package io.github.yyusufak.yurtnet.data
+
+import androidx.datastore.preferences.core.PreferenceDataStoreFactory
+import io.github.yyusufak.yurtnet.core.PackageType
+import io.github.yyusufak.yurtnet.core.PortalState
+import io.github.yyusufak.yurtnet.core.QuotaPackage
+import java.io.File
+import java.time.LocalDate
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.runTest
+import okhttp3.Cookie
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+
+/** Reversible, non-identity fake: reverses bytes and prepends a marker. */
+private class FakeCrypto : Crypto {
+    override fun encrypt(plain: ByteArray) = byteArrayOf(0x7F) + plain.reversedArray()
+    override fun decrypt(blob: ByteArray): ByteArray {
+        require(blob.isNotEmpty() && blob[0] == 0x7F.toByte()) { "bad blob" }
+        return blob.copyOfRange(1, blob.size).reversedArray()
+    }
+}
+
+class ProfileRepositoryTest {
+    @get:Rule val tmp = TemporaryFolder()
+
+    private fun repo(file: File = File(tmp.root, "profiles.bin")) = ProfileRepository(file, FakeCrypto())
+
+    @Test fun addRejectsInvalidTc() = runTest {
+        val r = repo()
+        for (bad in listOf("1234567890", "123456789012", "1234567890a", "", "١٢٣٤٥٦٧٨٩٠١")) {
+            val res = r.add("ev", bad, "pw")
+            assertTrue("should fail: $bad", res.isFailure)
+            assertEquals("TC kimlik no 11 haneli olmalı", res.exceptionOrNull()?.message)
+        }
+        assertTrue(r.profiles.value.isEmpty())
+    }
+
+    @Test fun addRejectsBlankPassword() = runTest {
+        val res = repo().add("ev", "12345678901", "  ")
+        assertTrue(res.isFailure)
+        assertEquals("Şifre boş olamaz", res.exceptionOrNull()?.message)
+    }
+
+    @Test fun roundTripsThroughCrypto() = runTest {
+        val file = File(tmp.root, "profiles.bin")
+        val r = repo(file)
+        val p = r.add("Ev", "12345678901", "gizli-şifre").getOrThrow()
+        val r2 = repo(file)
+        assertEquals(listOf(p), r2.profiles.value)
+        assertEquals(p.id, r2.selectedId.value)
+        val raw = String(file.readBytes(), Charsets.ISO_8859_1)
+        assertFalse(raw.contains("12345678901"))
+        assertFalse(raw.contains("gizli"))
+        assertFalse(String(file.readBytes(), Charsets.UTF_8).contains("12345678901"))
+    }
+
+    @Test fun selectAndRemoveKeepSelectionValid() = runTest {
+        val file = File(tmp.root, "profiles.bin")
+        val r = repo(file)
+        val a = r.add("A", "11111111111", "a").getOrThrow()
+        val b = r.add("B", "22222222222", "b").getOrThrow()
+        assertEquals(a.id, r.selectedId.value)
+        r.select(b.id)
+        assertEquals(b.id, r.selectedId.value)
+        r.select("nonexistent")
+        assertEquals(b.id, r.selectedId.value)
+        r.remove(b.id)
+        assertEquals(a.id, r.selectedId.value)
+        assertEquals(a.id, repo(file).selectedId.value)
+        r.remove(a.id)
+        assertNull(r.selectedId.value)
+        assertTrue(repo(file).profiles.value.isEmpty())
+    }
+
+    @Test fun corruptFileStartsEmpty() = runTest {
+        val file = File(tmp.root, "profiles.bin")
+        file.writeBytes(byteArrayOf(1, 2, 3))
+        val r = repo(file)
+        assertTrue(r.profiles.value.isEmpty())
+        assertNull(r.selectedId.value)
+        r.add("A", "11111111111", "a").getOrThrow()
+        assertEquals(1, repo(file).profiles.value.size)
+    }
+
+    @Test fun staleAfterFiveMinutes() {
+        val c = StateCache(PreferenceDataStoreFactory.create { File(tmp.root, "s.preferences_pb") })
+        assertFalse(c.isStale(0, 299_999))
+        assertFalse(c.isStale(0, 300_000))
+        assertTrue(c.isStale(0, 300_001))
+    }
+
+    @Test fun stateCacheRoundTrips() = runTest {
+        val file = File(tmp.root, "c.preferences_pb")
+        val c = StateCache(PreferenceDataStoreFactory.create(scope = backgroundScope) { file })
+        assertNull(c.last().first())
+        val state = PortalState.LoggedIn(
+            "Ali Veli",
+            listOf(
+                QuotaPackage(PackageType.TOTAL, 30720.0, 1234.5, LocalDate.of(2026, 12, 1), LocalDate.of(2026, 12, 31), 86_400),
+                QuotaPackage(PackageType.SOCIAL_MEDIA, 5120.0, 5000.0, LocalDate.of(2026, 12, 1), LocalDate.of(2026, 12, 31), 0),
+            ),
+        )
+        c.save(state, 42L)
+        val (s, at) = c.last().first()!!
+        assertEquals(state, s)
+        assertEquals(42L, at)
+    }
+
+    @Test fun prefsCookieStoreRoundTrips() {
+        val prefs = FakePrefs()
+        val store = PrefsCookieStore(prefs)
+        assertTrue(store.load().isEmpty())
+        val c = Cookie.Builder().name("JSESSIONID").value("abc").domain("wifi.gsb.gov.tr")
+            .path("/").secure().httpOnly().expiresAt(System.currentTimeMillis() + 3_600_000).build()
+        val host = Cookie.Builder().name("BIGipServerX").value("v").hostOnlyDomain("wifi.gsb.gov.tr")
+            .path("/").expiresAt(System.currentTimeMillis() + 3_600_000).build()
+        store.save(listOf(c, host))
+        val loaded = PrefsCookieStore(prefs).load()
+        assertEquals(listOf(c, host), loaded)
+    }
+}
