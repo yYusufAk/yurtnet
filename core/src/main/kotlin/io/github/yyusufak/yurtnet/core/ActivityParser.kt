@@ -15,12 +15,11 @@ data class ActivityRow(
 
 data class ActivityPage(val rows: List<ActivityRow>, val page: Int, val pageCount: Int)
 
-/** Parses the "Son Hareketler" table from a PrimeFaces partial-response or plain HTML. Never throws. */
+/** Parses the "Son Hareketler" table from a PrimeFaces partial-response or plain HTML. Returns null when the input is not a recognisable table. Never throws. */
 object ActivityParser {
     private val TIME_FORMAT = DateTimeFormatter.ofPattern("dd.MM.yyyy HH:mm:ss")
     private val CDATA_REGEX = Regex("""<!\[CDATA\[(.*?)]]>""", RegexOption.DOT_MATCHES_ALL)
     private val PAGER_REGEX = Regex("""\((\d+)\s+of\s+(\d+)\)""")
-    private val EMPTY = ActivityPage(emptyList(), 1, 1)
 
     private enum class Col(val label: String) {
         TIME("giriş saati"),
@@ -32,21 +31,21 @@ object ActivityParser {
 
     private val labelToCol: Map<String, Col> = Col.entries.associateBy { it.label }
 
-    fun parse(html: String): ActivityPage = try {
+    fun parse(html: String): ActivityPage? = try {
         parseOrThrow(html)
     } catch (e: Exception) {
-        EMPTY
+        null
     }
 
-    private fun parseOrThrow(input: String): ActivityPage {
+    private fun parseOrThrow(input: String): ActivityPage? {
         val doc = Jsoup.parse(extractHtml(input))
-        val table = doc.getElementById("sorguSonuclari") ?: return EMPTY
+        val table = doc.getElementById("sorguSonuclari") ?: return null
 
         val index = mutableMapOf<Col, Int>()
         table.select("thead th").forEachIndexed { i, th ->
             labelToCol[normalize(th.text())]?.let { index.putIfAbsent(it, i) }
         }
-        if (Col.entries.any { it !in index }) return EMPTY
+        if (Col.entries.any { it !in index }) return null
 
         val rows = doc.select("tbody#sorguSonuclari_data tr").mapNotNull { toRow(it, index) }
 
