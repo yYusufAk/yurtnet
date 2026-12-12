@@ -1,0 +1,87 @@
+package io.github.yyusufak.yurtnet.core
+
+import org.jsoup.Jsoup
+import org.jsoup.nodes.Element
+import java.time.LocalDateTime
+import java.time.format.DateTimeFormatter
+
+data class ActivityRow(
+    val loginTime: LocalDateTime,
+    val dorm: String,
+    val downloadMb: Long,
+    val uploadMb: Long,
+    val durationSec: Long?, // empty duration (open session) = null
+)
+
+data class ActivityPage(val rows: List<ActivityRow>, val page: Int, val pageCount: Int)
+
+/** Parses the "Son Hareketler" table from a PrimeFaces partial-response or plain HTML. Never throws. */
+object ActivityParser {
+    private val TIME_FORMAT = DateTimeFormatter.ofPattern("dd.MM.yyyy HH:mm:ss")
+    private val CDATA_REGEX = Regex("""<!\[CDATA\[(.*?)]]>""", RegexOption.DOT_MATCHES_ALL)
+    private val PAGER_REGEX = Regex("""\((\d+)\s+of\s+(\d+)\)""")
+    private val EMPTY = ActivityPage(emptyList(), 1, 1)
+
+    private enum class Col(val label: String) {
+        TIME("giriş saati"),
+        DORM("yurt adı"),
+        DOWN("indirme(mb)"),
+        UP("yükleme(mb)"),
+        DURATION("süre(sn)"),
+    }
+
+    private val labelToCol: Map<String, Col> = Col.entries.associateBy { it.label }
+
+    fun parse(html: String): ActivityPage = try {
+        parseOrThrow(html)
+    } catch (e: Exception) {
+        EMPTY
+    }
+
+    private fun parseOrThrow(input: String): ActivityPage {
+        val doc = Jsoup.parse(extractHtml(input))
+        val table = doc.getElementById("sorguSonuclari") ?: return EMPTY
+
+        val index = mutableMapOf<Col, Int>()
+        table.select("thead th").forEachIndexed { i, th ->
+            labelToCol[normalize(th.text())]?.let { index.putIfAbsent(it, i) }
+        }
+        if (Col.entries.any { it !in index }) return EMPTY
+
+        val rows = doc.select("tbody#sorguSonuclari_data tr").mapNotNull { toRow(it, index) }
+
+        val pager = table.selectFirst(".ui-paginator-current")?.text()?.let { PAGER_REGEX.find(it) }
+        val page = pager?.groupValues?.get(1)?.toIntOrNull() ?: 1
+        val pageCount = pager?.groupValues?.get(2)?.toIntOrNull() ?: 1
+        return ActivityPage(rows, page, pageCount)
+    }
+
+    /** Unwraps the CDATA payload of a partial-response; plain HTML passes through. */
+    private fun extractHtml(input: String): String {
+        if (!input.contains("<partial-response")) return input
+        return CDATA_REGEX.findAll(input).map { it.groupValues[1] }.maxByOrNull { it.length } ?: input
+    }
+
+    private fun toRow(tr: Element, index: Map<Col, Int>): ActivityRow? {
+        val cells = tr.children().filter { it.tagName() == "td" }.map { clean(it.text()) }
+        fun cell(c: Col): String? = cells.getOrNull(index.getValue(c))
+        return try {
+            ActivityRow(
+                loginTime = LocalDateTime.parse(cell(Col.TIME) ?: return null, TIME_FORMAT),
+                dorm = cell(Col.DORM) ?: return null,
+                downloadMb = toLong(cell(Col.DOWN)) ?: return null,
+                uploadMb = toLong(cell(Col.UP)) ?: return null,
+                durationSec = cell(Col.DURATION)?.takeIf { it.isNotEmpty() }?.let { toLong(it) ?: return null },
+            )
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    private fun toLong(s: String?): Long? = s?.toLongOrNull() ?: s?.toDoubleOrNull()?.toLong()
+
+    private fun clean(s: String): String = s.replace('\u00a0', ' ').trim()
+
+    private fun normalize(s: String): String =
+        clean(s).replace(Regex("\\s+"), " ").lowercase(java.util.Locale.forLanguageTag("tr"))
+}
