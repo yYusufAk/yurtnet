@@ -21,12 +21,18 @@ class ProfileRepository(private val file: File, private val crypto: Crypto) {
     private val mutex = Mutex()
     private val _profiles = MutableStateFlow<List<Profile>>(emptyList())
     private val _selectedId = MutableStateFlow<String?>(null)
+    private val _loadFailed = MutableStateFlow(false)
+    private var asidePending = false
 
     val profiles: StateFlow<List<Profile>> = _profiles.asStateFlow()
     val selectedId: StateFlow<String?> = _selectedId.asStateFlow()
 
+    /** True when an existing profile file could not be read (it is kept aside as `<name>.unreadable`). */
+    val loadFailed: StateFlow<Boolean> = _loadFailed.asStateFlow()
+
     init {
         val (list, sel) = readFile()
+        asidePending = _loadFailed.value
         _profiles.value = list
         _selectedId.value = sel
     }
@@ -82,6 +88,12 @@ class ProfileRepository(private val file: File, private val crypto: Crypto) {
             )
         val blob = crypto.encrypt(json.toString().toByteArray(Charsets.UTF_8))
         file.absoluteFile.parentFile?.mkdirs()
+        if (asidePending) {
+            // Never destroy a file we could not read (the failure may be transient): keep the first one aside.
+            val aside = File(file.absolutePath + ".unreadable")
+            if (file.exists() && !aside.exists()) check(file.renameTo(aside)) { "aside failed" }
+            asidePending = false
+        }
         val tmp = File(file.absolutePath + ".tmp")
         tmp.writeBytes(blob)
         if (!tmp.renameTo(file)) {
@@ -104,6 +116,7 @@ class ProfileRepository(private val file: File, private val crypto: Crypto) {
             list to (sel ?: list.firstOrNull()?.id)
         }
     } catch (e: Exception) {
+        _loadFailed.value = true
         emptyList<Profile>() to null
     }
 }

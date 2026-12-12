@@ -9,6 +9,7 @@ import java.time.LocalDate
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import okhttp3.Cookie
+import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -24,6 +25,11 @@ private class FakeCrypto : Crypto {
         require(blob.isNotEmpty() && blob[0] == 0x7F.toByte()) { "bad blob" }
         return blob.copyOfRange(1, blob.size).reversedArray()
     }
+}
+
+private class ThrowingCrypto : Crypto {
+    override fun encrypt(plain: ByteArray) = FakeCrypto().encrypt(plain)
+    override fun decrypt(blob: ByteArray): ByteArray = throw java.security.ProviderException("keystore not ready")
 }
 
 class ProfileRepositoryTest {
@@ -86,6 +92,34 @@ class ProfileRepositoryTest {
         assertNull(r.selectedId.value)
         r.add("A", "11111111111", "a").getOrThrow()
         assertEquals(1, repo(file).profiles.value.size)
+    }
+
+    @Test fun unreadableFileIsKeptAsideAndFlagged() = runTest {
+        val file = File(tmp.root, "profiles.bin")
+        val original = byteArrayOf(9, 8, 7, 6)
+        file.writeBytes(original)
+        val r = ProfileRepository(file, ThrowingCrypto())
+        assertTrue(r.profiles.value.isEmpty())
+        assertTrue(r.loadFailed.value)
+        assertArrayEquals(original, file.readBytes())
+        r.add("A", "11111111111", "a").getOrThrow()
+        val aside = File(tmp.root, "profiles.bin.unreadable")
+        assertArrayEquals(original, aside.readBytes())
+        // a later failure must not replace the first aside file
+        val newer = file.readBytes()
+        r.add("B", "22222222222", "b").getOrThrow()
+        assertArrayEquals(original, aside.readBytes())
+        file.writeBytes(byteArrayOf(5, 5))
+        val r2 = ProfileRepository(file, ThrowingCrypto())
+        r2.add("C", "33333333333", "c").getOrThrow()
+        assertArrayEquals(original, aside.readBytes())
+        assertTrue(newer.isNotEmpty())
+    }
+
+    @Test fun missingFileIsNotALoadFailure() {
+        val r = repo()
+        assertFalse(r.loadFailed.value)
+        assertFalse(File(tmp.root, "profiles.bin.unreadable").exists())
     }
 
     @Test fun staleAfterFiveMinutes() {
