@@ -58,9 +58,9 @@ class UpdateRunnerTest {
     }
 
     @Test fun upToDateAndNoReleaseDoNothing() = runTest {
-        for (r in listOf(CheckResult.UpToDate, CheckResult.NoRelease)) {
+        for ((r, outcome) in listOf(CheckResult.UpToDate to UpdateOutcome.UP_TO_DATE, CheckResult.NoRelease to UpdateOutcome.NO_RELEASE)) {
             val src = FakeSource({ r })
-            assertEquals(UpdateOutcome.UP_TO_DATE, runner(src).run())
+            assertEquals(outcome, runner(src).run())
             assertEquals(0, src.downloads)
         }
         assertTrue(installed.isEmpty())

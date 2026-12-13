@@ -1,5 +1,6 @@
 import com.android.build.api.artifact.SingleArtifact
 import java.security.MessageDigest
+import org.gradle.process.CommandLineArgumentProvider
 import java.util.Properties
 
 plugins {
@@ -67,7 +68,8 @@ android {
 /**
  * Fails when the MERGED manifest (ours plus every library's) asks for a location permission. The Wi-Fi one-tap connect
  * deliberately needs none (a suggestion for a fixed SSID is not a scan), so a library that starts pulling one in
- * must be noticed. Wired into assemble<Variant>, test<Variant>UnitTest and check.
+ * must be noticed. Wired into assemble/bundle/package/install<Variant>, test<Variant>UnitTest and check; the debug unit
+ * tests also read the same merged manifest (MergedManifestTest).
  */
 abstract class CheckNoLocationPermission : DefaultTask() {
     @get:InputFile
@@ -79,7 +81,13 @@ abstract class CheckNoLocationPermission : DefaultTask() {
         val text = manifest.get().asFile.readText()
         val names = Regex("<uses-permission[^>]*android:name=\"([^\"]+)\"").findAll(text).map { it.groupValues[1] }.toList()
         if (names.isEmpty()) throw GradleException("No <uses-permission> found in ${manifest.get().asFile}: the check would pass vacuously.")
-        val location = names.filter { it.contains("LOCATION", ignoreCase = true) }
+        // Exactly the device-location permissions (not ACCESS_MEDIA_LOCATION, a photo-metadata permission).
+        val locationPermissions = setOf(
+            "android.permission.ACCESS_FINE_LOCATION",
+            "android.permission.ACCESS_COARSE_LOCATION",
+            "android.permission.ACCESS_BACKGROUND_LOCATION",
+        )
+        val location = names.filter { it in locationPermissions }
         if (location.isNotEmpty()) throw GradleException("The merged manifest requests location permission(s): $location")
     }
 }
@@ -90,8 +98,13 @@ androidComponents {
         val guard = tasks.register<CheckNoLocationPermission>("checkNoLocationPermission$suffix") {
             manifest.set(variant.artifacts.get(SingleArtifact.MERGED_MANIFEST))
         }
+        val guarded = setOf("assemble$suffix", "bundle$suffix", "package$suffix", "install$suffix", "test${suffix}UnitTest", "check")
         tasks.configureEach {
-            if (name == "assemble$suffix" || name == "test${suffix}UnitTest" || name == "check") dependsOn(guard)
+            if (name in guarded) dependsOn(guard)
+            if (name == "test${suffix}UnitTest" && this is Test) {
+                val merged = variant.artifacts.get(SingleArtifact.MERGED_MANIFEST)
+                jvmArgumentProviders.add(CommandLineArgumentProvider { listOf("-Dyurtnet.mergedManifest=${merged.get().asFile.path}") })
+            }
         }
     }
 }

@@ -18,6 +18,9 @@ sealed interface HomeEffect {
     data object OpenWifiSettings : HomeEffect
 }
 
+/** What the big button does when tapped. It follows the displayed status: Kes exactly when the label says Kes. */
+enum class PrimaryAction { CONNECT, DISCONNECT }
+
 data class ProfileChoice(val id: String, val alias: String)
 
 data class HomeUiState(
@@ -50,4 +53,6 @@ data class HomeUiState(
     val connectStage: ConnectStage = ConnectStage.IDLE,
     /** Instruction shown while [connectStage] is WAITING_FOR_GSB (what the user has to do in the Wi-Fi screen). */
     @StringRes val joinHint: Int? = null,
-)
+) {
+    val primaryAction: PrimaryAction get() = if (status == Status.CONNECTED) PrimaryAction.DISCONNECT else PrimaryAction.CONNECT
+}

@@ -142,7 +142,7 @@ class SettingsViewModel(
                     UpdateOutcome.INSTALLING -> R.string.update_check_installing
                     UpdateOutcome.REJECTED -> R.string.update_check_rejected
                     UpdateOutcome.PERMISSION_NEEDED -> R.string.update_check_permission
-                    UpdateOutcome.NETWORK_ERROR, UpdateOutcome.FAILED -> R.string.update_check_failed
+                    UpdateOutcome.NETWORK_ERROR, UpdateOutcome.NO_RELEASE, UpdateOutcome.FAILED -> R.string.update_check_failed
                 }
             } catch (e: CancellationException) {
                 _ui.update { it.copy(update = UpdateUiState.Idle) }

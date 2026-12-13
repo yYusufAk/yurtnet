@@ -115,7 +115,8 @@ fun HomeScreen(
                 connected = state.status == Status.CONNECTED,
                 waiting = state.connectStage == ConnectStage.WAITING_FOR_GSB,
                 busy = state.busy,
-                onClick = if (state.status == Status.CONNECTED && state.connectStage == ConnectStage.IDLE) onDisconnect else onConnect,
+                // The label follows the status, so the click must too (Kes when connected); a wait is cancelled by connect().
+                onClick = if (state.primaryAction == PrimaryAction.DISCONNECT) onDisconnect else onConnect,
             )
             if (state.profilesLoaded) {
                 ProfilePicker(state.profiles, state.selectedProfileId, onSelectProfile, onAdd = { onNavigate(Route.PROFILES) })

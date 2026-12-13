@@ -289,6 +289,7 @@
     <string name="join_hint_turn_on_wifi">Turn Wi-Fi on; once you\'re on GSBWIFI the login happens automatically</string>
     <string name="join_hint_pick_gsb">Pick GSBWIFI; once connected the login happens automatically</string>
     <string name="join_hint_enabling">Turning Wi-Fi on; once you\'re on GSBWIFI the login happens automatically</string>
+    <string name="join_hint_suggestion_disallowed">Suggested networks are not allowed, so pick GSBWIFI from the list yourself; once connected the login happens automatically</string>
     <string name="msg_gsb_join_timeout">Couldn\'t connect to GSBWIFI</string>
     <string name="action_open_wifi_settings">Open Wi-Fi settings</string>
 

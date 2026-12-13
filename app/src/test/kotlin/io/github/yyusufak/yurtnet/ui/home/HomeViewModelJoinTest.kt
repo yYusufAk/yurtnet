@@ -18,6 +18,7 @@ import io.github.yyusufak.yurtnet.net.WifiAssist
 import java.time.LocalDate
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -51,11 +52,15 @@ class HomeViewModelJoinTest {
         override suspend fun select(id: String): Boolean = true.also { selectedId.value = id }
     }
 
-    private class Portal(private val preLogin: PortalState = PortalState.LoginRequired) : PortalApi {
+    private class Portal(
+        private val preLogin: PortalState = PortalState.LoginRequired,
+        private val stateDelayMs: Long = 0,
+    ) : PortalApi {
         val calls = mutableListOf<String>()
         private var loggedIn = false
         override suspend fun state(): PortalState {
             calls += "state"
+            if (stateDelayMs > 0) delay(stateDelayMs)
             return if (loggedIn || preLogin is PortalState.LoggedIn) LOGGED_IN else preLogin
         }
 
@@ -97,6 +102,8 @@ class HomeViewModelJoinTest {
         effects: MutableList<HomeEffect> = mutableListOf(),
         checkOnStart: Boolean = false,
         timeoutMs: Long = 60_000,
+        likelyOnGsb: Boolean = false,
+        onLoginSucceeded: suspend (String) -> Unit = {},
     ): HomeViewModel {
         val v = HomeViewModel(
             portal = { env.portalCalls++; env.api },
@@ -107,6 +114,9 @@ class HomeViewModelJoinTest {
             wifiAssist = assist,
             joinTimeoutMs = timeoutMs,
             joinPollMs = 2_000,
+            likelyOnGsb = { likelyOnGsb },
+            joinRecheckMs = 1_000,
+            onLoginSucceeded = onLoginSucceeded,
         )
         backgroundScope.launch { v.effects.collect { effects += it } }
         return v
@@ -320,6 +330,170 @@ class HomeViewModelJoinTest {
         assertEquals(R.string.msg_not_on_gsb, v.ui.value.message)
         assertEquals(Status.NOT_ON_GSB, v.ui.value.status)
         assertEquals(ConnectStage.IDLE, v.ui.value.connectStage)
+    }
+
+    @Test fun aSlowAnswerWhileAlreadyOnGsbOpensNoPanel() = runTest {
+        val portal = Portal()
+        val env = Env(null)
+        val assist = Assist(sdkInt = 34, wifiEnabled = true)
+        val effects = mutableListOf<HomeEffect>()
+        val v = vm(env, assist, effects, likelyOnGsb = true)
+        v.connect()
+        runCurrent()
+        assertEquals(1, env.portalCalls) // the first, missed check
+        env.api = portal // the portal answers on the re-check a second later
+        settle()
+        assertEquals(listOf("state", "login", "state"), portal.calls)
+        assertTrue(effects.isEmpty())
+        assertTrue("no Wi-Fi help touched: ${assist.calls}", assist.calls.isEmpty())
+        assertEquals(ConnectStage.IDLE, v.ui.value.connectStage)
+    }
+
+    @Test fun twoFailedChecksOnARememberedGsbNetworkStillOpenThePanel() = runTest {
+        val effects = mutableListOf<HomeEffect>()
+        val v = vm(Env(null), Assist(sdkInt = 34, wifiEnabled = true), effects, likelyOnGsb = true)
+        v.connect()
+        advanceTimeBy(1_500)
+        assertEquals(listOf<HomeEffect>(HomeEffect.OpenWifiPanel), effects)
+        v.cancelWait(); settle()
+    }
+
+    @Test fun withoutEvidenceOfGsbThePanelOpensAtOnce() = runTest {
+        val env = Env(null)
+        val effects = mutableListOf<HomeEffect>()
+        val v = vm(env, Assist(sdkInt = 34, wifiEnabled = true), effects, likelyOnGsb = false)
+        v.connect()
+        runCurrent() // no re-check delay: the panel is already open
+        assertEquals(listOf<HomeEffect>(HomeEffect.OpenWifiPanel), effects)
+        v.cancelWait(); settle()
+    }
+
+    @Test fun pollingStopsAfterACancel() = runTest {
+        val env = Env(null)
+        val v = vm(env, Assist(sdkInt = 34, wifiEnabled = true))
+        v.connect()
+        advanceTimeBy(7_000)
+        val before = env.portalCalls
+        assertTrue("it was polling (was $before)", before >= 3)
+        v.cancelWait()
+        runCurrent()
+        val atCancel = env.portalCalls
+        advanceTimeBy(300_000)
+        assertEquals(atCancel, env.portalCalls)
+    }
+
+    @Test fun pollingStopsAfterTheTimeout() = runTest {
+        val env = Env(null)
+        val v = vm(env, Assist(sdkInt = 34, wifiEnabled = true), timeoutMs = 10_000)
+        v.connect()
+        advanceTimeBy(12_000)
+        runCurrent()
+        assertEquals(ConnectStage.TIMED_OUT, v.ui.value.connectStage)
+        val atTimeout = env.portalCalls
+        advanceTimeBy(300_000)
+        assertEquals(atTimeout, env.portalCalls)
+    }
+
+    @Test fun aSuccessfulWaitLiftsKesThroughTheLoginCallback() = runTest {
+        val portal = Portal()
+        val env = Env(null)
+        val lifted = mutableListOf<String>()
+        val v = vm(env, Assist(sdkInt = 34, wifiEnabled = false), onLoginSucceeded = { lifted += it })
+        v.connect()
+        advanceTimeBy(5_000)
+        assertTrue(lifted.isEmpty()) // waiting does not lift it
+        env.api = portal
+        settle()
+        assertEquals(listOf("a"), lifted)
+    }
+
+    @Test fun cancelAndTimeoutNeverLiftKes() = runTest {
+        val lifted = mutableListOf<String>()
+        val env = Env(null)
+        val v = vm(env, Assist(sdkInt = 34, wifiEnabled = false), timeoutMs = 10_000, onLoginSucceeded = { lifted += it })
+        v.connect(); advanceTimeBy(3_000); v.cancelWait(); settle()
+        v.connect(); settle() // times out
+        assertTrue(lifted.isEmpty())
+    }
+
+    @Test fun cancelBeforeTheLoginRequestStopsTheLogin() = runTest {
+        val portal = Portal(stateDelayMs = 5_000)
+        val env = Env(null)
+        val v = vm(env, Assist(sdkInt = 34, wifiEnabled = true))
+        v.connect()
+        advanceTimeBy(3_000)
+        env.api = portal
+        advanceTimeBy(3_000) // the wait ended; the state read is in flight, the login is not sent yet
+        assertEquals(listOf("state"), portal.calls)
+        v.cancelWait()
+        settle()
+        assertEquals(listOf("state"), portal.calls)
+        assertFalse(v.ui.value.busy)
+    }
+
+    @Test fun aTapRightAfterACancelStartsAFreshWait() = runTest {
+        val env = Env(null)
+        val effects = mutableListOf<HomeEffect>()
+        val v = vm(env, Assist(sdkInt = 34, wifiEnabled = true), effects)
+        v.connect()
+        advanceTimeBy(3_000)
+        v.connect() // cancels
+        v.connect() // immediately again, before the cancelled job finished
+        advanceTimeBy(3_000)
+        assertEquals(ConnectStage.WAITING_FOR_GSB, v.ui.value.connectStage)
+        assertEquals(2, effects.size)
+        v.cancelWait(); settle()
+    }
+
+    @Test fun noPanelForAUserWhoHasLeftTheScreen() = runTest {
+        val effects = mutableListOf<HomeEffect>()
+        val assist = Assist(sdkInt = 34, wifiEnabled = true)
+        val v = vm(Env(null), assist, effects)
+        v.onHomeStarted(false)
+        v.connect()
+        settle()
+        assertTrue(effects.isEmpty())
+        assertTrue(assist.calls.isEmpty())
+        assertEquals(ConnectStage.IDLE, v.ui.value.connectStage)
+        assertFalse(v.ui.value.busy)
+    }
+
+    @Test fun aDeclinedSuggestionIsExplainedInTheHint() = runTest {
+        val v = vm(Env(null), Assist(sdkInt = 34, wifiEnabled = true, suggestion = SuggestionStatus.DISALLOWED))
+        v.connect()
+        advanceTimeBy(1_000)
+        assertEquals(R.string.join_hint_suggestion_disallowed, v.ui.value.joinHint)
+        v.cancelWait(); settle()
+    }
+
+    @Test fun aTimeoutIsClearedWhenAPassiveReadFindsUsConnected() = runTest {
+        val portal = Portal(preLogin = LOGGED_IN)
+        val env = Env(null)
+        val v = vm(env, Assist(sdkInt = 34, wifiEnabled = true), timeoutMs = 10_000)
+        v.connect(); settle()
+        assertEquals(ConnectStage.TIMED_OUT, v.ui.value.connectStage)
+        assertEquals(PrimaryAction.CONNECT, v.ui.value.primaryAction)
+        env.api = portal // joined by hand in the Wi-Fi settings, then back in the app
+        v.refresh(force = true); settle()
+        assertEquals(Status.CONNECTED, v.ui.value.status)
+        assertEquals(ConnectStage.IDLE, v.ui.value.connectStage)
+        assertNull(v.ui.value.message)
+        // The big button now says Kes and does Kes.
+        assertEquals(PrimaryAction.DISCONNECT, v.ui.value.primaryAction)
+        v.disconnect(); settle()
+        assertTrue("logout" in portal.calls)
+    }
+
+    @Test fun aTimeoutIsClearedWhenAPassiveReadFindsLoginRequired() = runTest {
+        val portal = Portal()
+        val env = Env(null)
+        val v = vm(env, Assist(sdkInt = 34, wifiEnabled = true), timeoutMs = 10_000)
+        v.connect(); settle()
+        env.api = portal
+        v.refresh(force = true); settle()
+        assertEquals(Status.LOGIN_REQUIRED, v.ui.value.status)
+        assertEquals(ConnectStage.IDLE, v.ui.value.connectStage)
+        assertNull(v.ui.value.message)
     }
 
     private companion object {

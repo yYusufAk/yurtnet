@@ -16,6 +16,7 @@ import io.github.yyusufak.yurtnet.net.ConnState
 import io.github.yyusufak.yurtnet.net.ConnectPlanner
 import io.github.yyusufak.yurtnet.net.ConnectStep
 import io.github.yyusufak.yurtnet.net.JoinPanel
+import io.github.yyusufak.yurtnet.net.SuggestionStatus
 import io.github.yyusufak.yurtnet.net.WifiAssist
 import io.github.yyusufak.yurtnet.net.PortalGate
 import io.github.yyusufak.yurtnet.ui.profiles.ProfileSwitch
@@ -23,7 +24,9 @@ import io.github.yyusufak.yurtnet.ui.profiles.SwitchOutcome
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.Job
@@ -102,6 +105,12 @@ class HomeViewModel(
     /** How long the one-tap connect waits for GSBWIFI after the user was sent to the Wi-Fi screen. */
     private val joinTimeoutMs: Long = JOIN_TIMEOUT_MS,
     private val joinPollMs: Long = JOIN_POLL_MS,
+    /**
+     * True when this very Wi-Fi network was detected as GSBWIFI before and is still connected: a failed portal check
+     * is then probably a slow answer, so it is repeated once ([joinRecheckMs] later) before any panel is opened.
+     */
+    private val likelyOnGsb: () -> Boolean = { false },
+    private val joinRecheckMs: Long = JOIN_RECHECK_MS,
 ) : ViewModel() {
 
     private val _effects = Channel<HomeEffect>(Channel.BUFFERED)
@@ -134,6 +143,18 @@ class HomeViewModel(
         }
     }
 
+    /** True while the home screen is started; a Wi-Fi screen is never opened for a user who has already left. */
+    @Volatile
+    private var homeStarted = true
+
+    fun onHomeStarted(started: Boolean) {
+        homeStarted = started
+    }
+
+    /** Between the end of the wait and the login request: cancelling still prevents the login. */
+    @Volatile
+    private var cancellableBeforeLogin = false
+
     fun connect() {
         // A second tap while waiting for GSBWIFI cancels the wait.
         if (_ui.value.connectStage == ConnectStage.WAITING_FOR_GSB) {
@@ -142,14 +163,25 @@ class HomeViewModel(
         }
         launchExclusive(userAction = true) {
             // The Wi-Fi help (panels, waiting) runs outside the gate: other portal work must not be blocked for a minute.
-            if (ensureOnGsb()) gate.withPortal { doConnect() }
+            try {
+                if (ensureOnGsb()) gate.withPortal { doConnect() }
+            } finally {
+                cancellableBeforeLogin = false
+            }
             onSessionChanged()
         }
     }
 
-    /** Ends a running "waiting for GSBWIFI" (second tap, or the user left the home screen). No-op otherwise. */
+    /**
+     * Ends a running "waiting for GSBWIFI" (second tap, or the user left the home screen), or the connect that
+     * follows it as long as its login request has not been sent. No-op otherwise.
+     */
     fun cancelWait() {
-        if (_ui.value.connectStage == ConnectStage.WAITING_FOR_GSB) activeJob?.cancel()
+        val waiting = _ui.value.connectStage == ConnectStage.WAITING_FOR_GSB
+        if (!waiting && !cancellableBeforeLogin) return
+        // At once, not when the cancelled job gets to its finally: a new tap right now must start fresh.
+        if (waiting) _ui.update { it.copy(connectStage = ConnectStage.IDLE, joinHint = null) }
+        activeJob?.cancel()
     }
 
     private suspend fun gsbReachable(): Boolean = try {
@@ -168,11 +200,20 @@ class HomeViewModel(
     private suspend fun ensureOnGsb(): Boolean {
         val assist = wifiAssist ?: return true
         if (gsbReachable()) return true
+        if (likelyOnGsb()) {
+            // We were on this network a moment ago: one slow portal answer must not open the Wi-Fi panel.
+            delay(joinRecheckMs)
+            if (gsbReachable()) return true
+        }
+        // The user left before we got here (the probes take seconds): no panel for someone who is not looking.
+        if (!homeStarted) return false
         var step = ConnectPlanner.decide(onGsb = false, wifiEnabled = assist.isWifiEnabled(), sdkInt = assist.sdkInt)
         if (step !is ConnectStep.Join) return true
         if (step.enableDirectly && !ignoringFailureOr(false) { assist.enableWifi() }) step = ConnectPlanner.afterEnableFailed(step)
         // A refused or failing suggestion never blocks: the panel below is opened either way.
-        if (step.suggest) ignoringFailureOr(null) { assist.suggestGsb() }
+        val suggestion = if (step.suggest) ignoringFailureOr(null) { assist.suggestGsb() } else null
+        // The user declined (or the system forbids) suggested networks: say why GSBWIFI will not join by itself.
+        if (suggestion == SuggestionStatus.DISALLOWED) step = step.copy(hint = R.string.join_hint_suggestion_disallowed)
         when (step.panel) {
             JoinPanel.WIFI_PANEL -> _effects.trySend(HomeEffect.OpenWifiPanel)
             JoinPanel.WIFI_SETTINGS -> _effects.trySend(HomeEffect.OpenWifiSettings)
@@ -188,14 +229,18 @@ class HomeViewModel(
                 true
             } == true
         } finally {
-            // Also on cancellation: back to idle (launchExclusive clears busy).
-            _ui.update { it.copy(connectStage = ConnectStage.IDLE, joinHint = null) }
+            // Also on cancellation: back to idle (launchExclusive clears busy). A job that was replaced by a new tap
+            // must not reset the new job's waiting state.
+            if (activeJob === currentCoroutineContext()[Job]) {
+                _ui.update { it.copy(connectStage = ConnectStage.IDLE, joinHint = null) }
+            }
         }
         if (!joined) {
             _ui.update { it.copy(connectStage = ConnectStage.TIMED_OUT, message = R.string.msg_gsb_join_timeout) }
             return false
         }
         _ui.update { it.copy(busy = true, status = Status.UNKNOWN) }
+        cancellableBeforeLogin = true
         return true
     }
 
@@ -382,6 +427,9 @@ class HomeViewModel(
             apply(state, announce = true, profileId = profile.id)
             return
         }
+        // The point of no return of a one-tap connect: from the request on, cancelling would only hide its outcome.
+        currentCoroutineContext().ensureActive()
+        cancellableBeforeLogin = false
         handleLogin(api, profile, api.login(profile.tc, profile.password))
     }
 
@@ -504,7 +552,11 @@ class HomeViewModel(
             is PortalState.LoggedIn -> {
                 onConnState(ConnState.CONNECTED)
                 val now = clock()
-                _ui.update { it.copy(status = Status.CONNECTED, quotas = state.quotas, updatedAtMs = now, deviceLimit = null) }
+                _ui.update {
+                    it.copy(
+                        status = Status.CONNECTED, quotas = state.quotas, updatedAtMs = now, deviceLimit = null,
+                    ).withoutJoinTimeout()
+                }
                 try {
                     cache.save(state, now, profileId)
                 } catch (e: CancellationException) {
@@ -518,7 +570,7 @@ class HomeViewModel(
             PortalState.LoginRequired -> {
                 onConnState(ConnState.LOGIN_REQUIRED)
                 // The card (if any) stays, but the strip tells what this read found: not logged in.
-                _ui.update { it.copy(status = Status.LOGIN_REQUIRED) }
+                _ui.update { it.copy(status = Status.LOGIN_REQUIRED).withoutJoinTimeout() }
             }
             is PortalState.Unknown -> _ui.update {
                 it.copy(status = Status.SITE_CHANGED, message = R.string.msg_site_changed)
@@ -561,9 +613,18 @@ class HomeViewModel(
         return source.profiles.value.firstOrNull { it.id == id }
     }
 
+    /**
+     * A read that found us on GSBWIFI (logged in or not) makes the "could not connect to GSBWIFI" result of an earlier
+     * wait obsolete: its banner and the "open Wi-Fi settings" button must not stay next to a "connected" status.
+     */
+    private fun HomeUiState.withoutJoinTimeout(): HomeUiState =
+        if (connectStage != ConnectStage.TIMED_OUT) this
+        else copy(connectStage = ConnectStage.IDLE, message = if (message == R.string.msg_gsb_join_timeout) null else message)
+
     private companion object {
         const val JOIN_TIMEOUT_MS = 60_000L
         const val JOIN_POLL_MS = 2_000L
+        const val JOIN_RECHECK_MS = 1_000L
     }
 
     private suspend fun observeProfiles() {

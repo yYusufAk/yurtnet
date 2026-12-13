@@ -224,6 +224,9 @@ enum class UpdateOutcome {
     /** A newer release exists but cannot be trusted (bad digest, too large, incomplete): nothing was installed. */
     REJECTED,
 
+    /** The repository or its first release does not exist (HTTP 404): nothing could be checked. The daily run does not retry. */
+    NO_RELEASE,
+
     /** Offline, GitHub unreachable, GSB Wi-Fi without login ...: try again later. */
     NETWORK_ERROR,
 
@@ -267,7 +270,8 @@ class UpdateRunner(
         // Half downloads of a run that was killed; safe to remove here, nobody else is running.
         pruneOldFiles()
         when (val c = source.check(localVersion)) {
-            CheckResult.NoRelease, CheckResult.UpToDate -> UpdateOutcome.UP_TO_DATE
+            CheckResult.NoRelease -> UpdateOutcome.NO_RELEASE
+            CheckResult.UpToDate -> UpdateOutcome.UP_TO_DATE
             CheckResult.Invalid -> UpdateOutcome.REJECTED
             is CheckResult.Failed -> UpdateOutcome.NETWORK_ERROR
             is CheckResult.Available ->

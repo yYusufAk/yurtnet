@@ -8,8 +8,8 @@
         One-tap connect (home screen's Bağlan tap only). Both are normal permissions granted at install.
         CHANGE_WIFI_STATE: WifiManager.setWifiEnabled (API 26-28) and addNetworkSuggestions for the open "GSBWIFI"
         (API 29+). ACCESS_WIFI_STATE: isWifiEnabled. A suggestion for a fixed SSID needs no location permission, and
-        the app never scans or reads SSIDs, so there is deliberately NO location permission (ManifestPermissionsTest and
-        the checkNoLocationPermission build task fail if one appears, e.g. through a library).
+        the app never scans or reads SSIDs, so there is deliberately NO location permission (MergedManifestTest and the
+        checkNoLocationPermission build task fail if one appears, e.g. through a library).
     -->
     <uses-permission android:name="android.permission.CHANGE_WIFI_STATE" />
     <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />

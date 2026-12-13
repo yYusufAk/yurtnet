@@ -172,6 +172,7 @@ class SettingsViewModelTest {
             UpdateOutcome.REJECTED to R.string.update_check_rejected,
             UpdateOutcome.PERMISSION_NEEDED to R.string.update_check_permission,
             UpdateOutcome.NETWORK_ERROR to R.string.update_check_failed,
+            UpdateOutcome.NO_RELEASE to R.string.update_check_failed, // a missing repo/release is not "up to date"
             UpdateOutcome.FAILED to R.string.update_check_failed,
         )
         for ((outcome, message) in expected) {

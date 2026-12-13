@@ -81,6 +81,7 @@ class MainActivity : ComponentActivity() {
                     onConnState = c::setConnState,
                     onLoginRefused = c::onLoginRefused,
                     wifiAssist = c.wifiAssist,
+                    likelyOnGsb = { c.gsbDetector.lastKnownConnected() != null },
                     lockedIds = c.credentialLock.lockedIds,
                     disclaimerDismissed = c.appSettings.disclaimerDismissed,
                     onDisclaimerDismissed = c.appSettings::dismissDisclaimer,
@@ -228,7 +229,13 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    override fun onStart() {
+        super.onStart()
+        home.onHomeStarted(true)
+    }
+
     override fun onStop() {
+        home.onHomeStarted(false)
         // Probes taken by the home screen alone (no service) must reach the disk; nothing pending is a no-op.
         container.flushQuality()
         super.onStop()
