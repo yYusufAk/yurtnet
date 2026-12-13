@@ -44,8 +44,7 @@ class ReconnectService : Service() {
         SupervisorJob() + Dispatchers.Default + CoroutineExceptionHandler { _, _ -> finish() },
     )
 
-    @Volatile
-    private var job: Job? = null
+    private val runner = SingleRun(scope)
 
     @Volatile
     private var lastStartId = 0
@@ -81,7 +80,7 @@ class ReconnectService : Service() {
             if (stopSelfResult(startId)) stopping = true
             return START_NOT_STICKY
         }
-        if (job?.isActive != true) job = scope.launch { run() }
+        runner.startIfIdle { run() }
         return START_NOT_STICKY
     }
 
@@ -107,8 +106,9 @@ class ReconnectService : Service() {
         if (!stopSelfResult(lastStartId)) {
             stopping = false
             clearWatchers()
-            job?.cancel() // never two loops (finish() may also be called from a watcher, not only from the loop)
-            job = scope.launch { run() }
+            // Never two loops, and the new run starts only after the old one is completely done (a login in
+            // flight still holds its pending marker, which the new run must not mistake for a stale one).
+            runner.replace { run() }
         }
     }
 
