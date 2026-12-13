@@ -99,7 +99,8 @@ class ProfilesViewModelTest {
         override suspend fun state(): PortalState { log += "state"; return state }
         override suspend fun login(tc: String, password: String): LoginResult { log += "login:$tc:$password"; return login }
         override suspend fun logout(): Boolean { log += "logout"; return logoutOk }
-        override suspend fun endOtherSession(): Boolean = false
+        override suspend fun takeOver(tc: String, password: String, confirmed: io.github.yyusufak.yurtnet.core.ActiveSession): io.github.yyusufak.yurtnet.core.TakeOverResult =
+            io.github.yyusufak.yurtnet.core.TakeOverResult.EndFailed
         override suspend fun activities(): ActivityPage? = null
     }
 
@@ -306,7 +307,7 @@ class ProfilesViewModelTest {
     }
 
     @Test fun deviceLimitOnSwitchIsExplainedAndNeverLocks() = runTest {
-        val api = FakePortal(state = PortalState.DeviceLimit(emptyList()), login = LoginResult.DeviceLimit(emptyList()))
+        val api = FakePortal(state = PortalState.LoginRequired, login = LoginResult.DeviceLimit(emptyList()))
         val vm = vm(api)
         vm.switchTo("b"); settle()
         assertEquals(R.string.device_limit_message, vm.ui.value.message)
@@ -469,7 +470,8 @@ class ProfilesViewModelTest {
             override suspend fun state(): PortalState = op("state", PortalState.LoginRequired)
             override suspend fun login(tc: String, password: String): LoginResult = op("login:$tc", LoginResult.Success)
             override suspend fun logout(): Boolean = op("logout", true)
-            override suspend fun endOtherSession(): Boolean = false
+            override suspend fun takeOver(tc: String, password: String, confirmed: io.github.yyusufak.yurtnet.core.ActiveSession): io.github.yyusufak.yurtnet.core.TakeOverResult =
+            io.github.yyusufak.yurtnet.core.TakeOverResult.EndFailed
             override suspend fun activities(): ActivityPage? = null
         }
         val gate = PortalGate()

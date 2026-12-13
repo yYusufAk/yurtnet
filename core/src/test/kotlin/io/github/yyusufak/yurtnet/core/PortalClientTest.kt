@@ -35,13 +35,14 @@ class PortalClientTest {
     private lateinit var server: MockWebServer
     private lateinit var store: MemoryCookieStore
     private lateinit var portal: PortalClient
+    private val waits = mutableListOf<Long>()
 
     @Before
     fun setUp() {
         server = MockWebServer()
         server.start()
         store = MemoryCookieStore()
-        portal = PortalClient(PortalClient.defaultHttp(), store, server.url("/"))
+        portal = PortalClient(PortalClient.defaultHttp(), store, server.url("/"), wait = { waits += it })
     }
 
     @After
@@ -307,154 +308,106 @@ class PortalClientTest {
         assertTrue(job.isCancelled)
     }
 
-    // ---- device limit ----
-
-    private fun deviceLimitPage() = html("device_limit.html")
+    // ---- a portal that behaves like the live one (docs/portal-protocol.md) ----
 
     private val oneSession = listOf(ActiveSession("13-12-2026 01:06:24", "02-00-00-00-00-01"))
 
-    /** GET / that lands on the device-limit page, as queued responses (redirect + page). */
-    private fun enqueueLimitHop() {
-        server.enqueue(redirect("/maksimumCihazHakkiDolu.html"))
-        server.enqueue(deviceLimitPage())
-    }
+    private enum class EndAnswer { OK, VIEW_EXPIRED, ERROR_ELEMENT, SERVER_ERROR, PLAIN_HTML, REDIRECT_TO_LOGIN }
 
-    @Test
-    fun stateFollowsRedirectToDeviceLimitPage() = runBlocking {
-        enqueueLimitHop()
-
-        assertEquals(PortalState.DeviceLimit(oneSession), portal.state())
-    }
-
-    @Test
-    fun stateRecognisesTheUrlEvenIfThePageChanged() = runBlocking {
-        server.enqueue(redirect("/maksimumCihazHakkiDolu.html"))
-        server.enqueue(MockResponse().setHeader("Content-Type", "text/html").setBody("<html><body>yeni</body></html>"))
-
-        assertEquals(PortalState.DeviceLimit(emptyList()), portal.state())
-    }
-
-    @Test
-    fun loginReportsDeviceLimit() = runBlocking {
-        server.enqueue(redirect("/"))
-        enqueueLimitHop()
-        enqueueLimitHop()
-
-        assertEquals(LoginResult.DeviceLimit(oneSession), portal.login("12345678901", "pw"))
-    }
-
-    @Test
-    fun logoutWhenDeviceLimitPageIsShownIsTrue() = runBlocking {
-        enqueueLimitHop()
-
-        assertTrue(portal.logout())
-        assertEquals(2, server.requestCount)
-    }
-
-    @Test
-    fun endOtherSessionPostsTheRowButtonAsAjax() = runBlocking {
-        enqueueLimitHop()
-        server.enqueue(MockResponse().setHeader("Content-Type", "text/xml").setBody("<partial-response/>"))
-
-        assertTrue(portal.endOtherSession())
-
-        repeat(2) { next() }
-        val ajax = next()
-        assertEquals("POST", ajax.method)
-        assertEquals("/maksimumCihazHakkiDolu.html", ajax.path)
-        assertEquals("partial/ajax", ajax.getHeader("Faces-Request"))
-        assertEquals("XMLHttpRequest", ajax.getHeader("X-Requested-With"))
-        assertEquals(
-            "javax.faces.partial.ajax=true" +
-                "&javax.faces.source=j_idt20%3A0%3Aj_idt26%3Aj_idt27" +
-                "&javax.faces.partial.execute=%40all" +
-                "&javax.faces.partial.render=j_idt20%3A0%3Aj_idt26" +
-                "&j_idt20%3A0%3Aj_idt26%3Aj_idt27=j_idt20%3A0%3Aj_idt26%3Aj_idt27" +
-                "&j_idt20%3A0%3Aj_idt26=j_idt20%3A0%3Aj_idt26" +
-                "&javax.faces.ViewState=0000000000000000000%3A0000000000000000000",
-            ajax.body.readUtf8(),
-        )
-    }
-
-    @Test
-    fun endOtherSessionIsFalseWithoutTheDeviceLimitPage() = runBlocking {
-        server.enqueue(html("home_tr.html"))
-
-        assertFalse(portal.endOtherSession())
-        assertEquals(1, server.requestCount)
-    }
-
-    @Test
-    fun endOtherSessionIsFalseOnNetworkError() = runBlocking {
-        server.shutdown()
-        assertFalse(portal.endOtherSession())
-    }
-
-    @Test
-    fun endOtherSessionNeverPostsToAForeignOrigin() = runBlocking {
-        val evil = fixture("device_limit.html").replace(
-            "action=\"/maksimumCihazHakkiDolu.html\" enctype=\"application/x-www-form-urlencoded\">\n<input type=\"hidden\" name=\"j_idt20:0:j_idt26\"",
-            "action=\"http://evil.example/steal\" enctype=\"application/x-www-form-urlencoded\">\n<input type=\"hidden\" name=\"j_idt20:0:j_idt26\"",
-        )
-        assertTrue(evil.contains("evil.example"))
-        server.enqueue(MockResponse().setHeader("Content-Type", "text/html; charset=UTF-8").setBody(evil))
-
-        assertFalse(portal.endOtherSession())
-        assertEquals(1, server.requestCount) // the page only, no POST
-    }
-
-    // ---- a portal that remembers sessions: stale cookies, device limit, end session ----
-
-    /** Tiny stand-in for the portal. A request carrying [STALE] is sent to the device-limit page, one without it is not. */
+    /**
+     * Live facts it models: a request without a session cookie from a device that has no portal session gets the
+     * login page, even while another device holds the account's only slot; the device-limit page exists only in
+     * the web session that the login POST created (the JSESSIONID it set); a device that is logged in sees the
+     * home page in any session; a second login of a logged-in device lands on the limit page too.
+     */
     private inner class Sim(
-        var limited: Boolean = false,
-        var staleCookieIsLimited: Boolean = false,
-        /** The next N logins still land on the device-limit page. */
+        /** This device (IP) has a portal session. */
+        var loggedIn: Boolean = false,
+        /** Another device holds the account's one slot. */
+        var otherDeviceHolds: Boolean = false,
+        /** An old JSESSIONID still sees the home page although the portal session was ended elsewhere. */
+        var oldCookieSeesHome: Boolean = false,
+        /** After the end request: logins that still land on the limit page. */
         var blockedLogins: Int = 0,
         /** The next N login posts fail (a hop to a foreign host: IOException). */
         var failingLogins: Int = 0,
         var wrongPassword: Boolean = false,
-        var noEndButton: Boolean = false,
-        /** The portal is IP-bound: logged out for a new web session, while an old JSESSIONID still sees the home page. */
-        var loggedOutAtPortal: Boolean = false,
+        var endAnswer: EndAnswer = EndAnswer.OK,
+        var evilAction: Boolean = false,
+        var rowMac: String? = null,
     ) : Dispatcher() {
         val log = mutableListOf<String>()
+        val endBodies = mutableListOf<String>()
+        val endCookies = mutableListOf<String>()
+        var endPosted = false
         val loginPosts get() = log.count { it.startsWith("POST /j_spring_security_check") }
-        val endPosts get() = log.count { it.startsWith("POST /maksimumCihazHakkiDolu.html") }
+        val endPosts get() = endBodies.size
 
         private fun limitPage(): MockResponse {
-            val body = fixture("device_limit.html").let { if (noEndButton) it.replace("data-pfconfirmcommand", "data-x") else it }
+            var body = fixture("device_limit.html")
+            rowMac?.let { body = body.replace("02-00-00-00-00-01", it) }
+            if (evilAction) body = body.replace("action=\"/maksimumCihazHakkiDolu.html\" enctype=\"application/x-www-form-urlencoded\">\n<input type=\"hidden\" name=\"j_idt20:0:j_idt26\"", "action=\"http://evil.example/steal\" enctype=\"application/x-www-form-urlencoded\">\n<input type=\"hidden\" name=\"j_idt20:0:j_idt26\"")
             return MockResponse().setHeader("Content-Type", "text/html; charset=UTF-8").setBody(body)
         }
 
         private fun home(): MockResponse = html("home_tr.html").addHeader("Set-Cookie", "JSESSIONID=fresh; Path=/; HttpOnly")
 
+        private fun limitSession(): MockResponse = redirect("/").addHeader("Set-Cookie", "JSESSIONID=$LIMIT; Path=/; HttpOnly")
+
         override fun dispatch(request: RecordedRequest): MockResponse {
             val cookie = request.getHeader("Cookie").orEmpty()
             log += "${request.method} ${request.path} ${if (cookie.isEmpty()) "-" else cookie}"
-            val stale = cookie.contains("JSESSIONID=$STALE")
+            val inLimitSession = cookie.contains("JSESSIONID=$LIMIT")
+            val path = request.path
             return when {
-                request.method == "GET" && request.path == "/" && loggedOutAtPortal ->
-                    if (cookie.contains("JSESSIONID=$OLD") || cookie.contains("JSESSIONID=$STALE")) home() else redirect("/login.html")
-                request.method == "GET" && request.path == "/login.html" -> html("login_page.html")
-                request.method == "GET" && request.path == "/" ->
-                    if (limited || (stale && staleCookieIsLimited)) redirect("/maksimumCihazHakkiDolu.html") else home()
-                request.path == "/maksimumCihazHakkiDolu.html" && request.method == "GET" -> limitPage()
-                request.path == "/maksimumCihazHakkiDolu.html" -> MockResponse().setBody("<partial-response/>")
-                request.path == "/j_spring_security_check" -> when {
+                request.method == "GET" && path == "/" -> when {
+                    inLimitSession -> redirect("/maksimumCihazHakkiDolu.html")
+                    loggedIn -> home()
+                    oldCookieSeesHome && cookie.contains("JSESSIONID=$OLD") -> home()
+                    else -> redirect("/login.html")
+                }
+                request.method == "GET" && path == "/maksimumCihazHakkiDolu.html" ->
+                    if (inLimitSession) limitPage() else redirect("/login.html")
+                path == "/maksimumCihazHakkiDolu.html" -> {
+                    if (!inLimitSession) {
+                        MockResponse().setHeader("Content-Type", "text/xml").setBody("<partial-response><error><error-name>javax.faces.application.ViewExpiredException</error-name></error></partial-response>")
+                    } else {
+                        endBodies += request.body.readUtf8()
+                        endCookies += cookie
+                        endPosted = true
+                        when (endAnswer) {
+                            EndAnswer.OK -> MockResponse().setHeader("Content-Type", "text/xml").setBody("<partial-response><redirect url=\"/login.html\"/></partial-response>")
+                            EndAnswer.VIEW_EXPIRED -> MockResponse().setBody("<partial-response><error><error-name>javax.faces.application.ViewExpiredException</error-name></error></partial-response>")
+                            EndAnswer.ERROR_ELEMENT -> MockResponse().setBody("<partial-response><error><error-message>boom</error-message></error></partial-response>")
+                            EndAnswer.SERVER_ERROR -> MockResponse().setResponseCode(500).setBody("<partial-response/>")
+                            EndAnswer.PLAIN_HTML -> html("login_page.html")
+                            EndAnswer.REDIRECT_TO_LOGIN -> redirect("/login.html")
+                        }
+                    }
+                }
+                path == "/j_spring_security_check" -> when {
                     failingLogins > 0 -> { failingLogins--; redirect("http://evil.example/") }
                     wrongPassword -> redirect("/login.html?error=true")
-                    blockedLogins > 0 -> { blockedLogins--; redirect("/").addHeader("Set-Cookie", "JSESSIONID=$STALE; Path=/; HttpOnly") }
-                    else -> { limited = false; redirect("/").addHeader("Set-Cookie", "JSESSIONID=$STALE; Path=/; HttpOnly") }
+                    loggedIn -> limitSession() // a second login of a logged-in device counts as a second device
+                    otherDeviceHolds && (!endPosted || blockedLogins > 0) -> {
+                        if (endPosted) blockedLogins--
+                        limitSession()
+                    }
+                    else -> {
+                        loggedIn = true
+                        otherDeviceHolds = false
+                        redirect("/").addHeader("Set-Cookie", "JSESSIONID=ok; Path=/; HttpOnly")
+                    }
                 }
-                request.path == "/login.html?error=true" -> html("login_wrong_password.html")
-                request.path == "/index.html" -> {
+                path == "/login.html?error=true" -> html("login_wrong_password.html")
+                path == "/login.html" -> html("login_page.html")
+                path == "/index.html" -> {
                     val body = request.body.readUtf8()
                     if (body.contains("j_idt125")) html("activities_p1.xml", "text/xml; charset=UTF-8")
                     else MockResponse().setBody("<partial-response/>")
                 }
-                request.path == "/logout" -> redirect("/cikisSon.html?logout=1")
-                request.path == "/cikisSon.html?logout=1" -> html("logout_done.html")
+                path == "/logout" -> redirect("/cikisSon.html?logout=1")
+                path == "/cikisSon.html?logout=1" -> html("logout_done.html")
                 else -> MockResponse().setResponseCode(404)
             }
         }
@@ -469,12 +422,19 @@ class PortalClientTest {
 
     private fun bigIp() = Cookie.Builder().name("BIGipServerpool_aps_portal").value("xyz").hostOnlyDomain(server.hostName).path("/").build()
 
-    private fun staleCookie() = Cookie.Builder().name("JSESSIONID").value(STALE).hostOnlyDomain(server.hostName).path("/").build()
+    // ---- state / login / logout / activities in fresh sessions ----
+
+    @Test
+    fun aLoggedOutDeviceIsLoginRequiredEvenWhileAnotherDeviceHoldsTheSlot() = runBlocking {
+        sim(Sim(otherDeviceHolds = true))
+
+        assertEquals(PortalState.LoginRequired, portal.state())
+    }
 
     @Test
     fun anOldSessionCookieIsNeverSentSoAStaleCookieCannotPoisonTheState() = runBlocking {
-        val sim = sim(Sim(staleCookieIsLimited = true))
-        store.saved = listOf(staleCookie())
+        val sim = sim(Sim(loggedIn = true))
+        store.saved = listOf(oldCookie())
 
         assertTrue(portal.state() is PortalState.LoggedIn)
         assertTrue(portal.state() is PortalState.LoggedIn)
@@ -484,15 +444,8 @@ class PortalClientTest {
     }
 
     @Test
-    fun realDeviceLimitIsReported() = runBlocking {
-        sim(Sim(limited = true))
-
-        assertEquals(PortalState.DeviceLimit(oneSession), portal.state())
-    }
-
-    @Test
     fun loggedOutPortalIsReportedEvenIfAnOldSessionCookieStillSeesTheHomePage() = runBlocking {
-        val sim = sim(Sim(loggedOutAtPortal = true))
+        val sim = sim(Sim(oldCookieSeesHome = true))
         store.saved = listOf(oldCookie(), bigIp())
 
         assertEquals(PortalState.LoginRequired, portal.state())
@@ -502,8 +455,17 @@ class PortalClientTest {
     }
 
     @Test
+    fun aJsessionidLeftOnDiskByAnEarlierVersionIsRemoved() = runBlocking {
+        store.saved = listOf(oldCookie(), bigIp())
+
+        PortalClient(PortalClient.defaultHttp(), store, server.url("/"))
+
+        assertEquals(listOf("BIGipServerpool_aps_portal"), store.saved.map { it.name })
+    }
+
+    @Test
     fun loginPostsEvenWhenAnOldSessionCookieClaimsToBeLoggedIn() = runBlocking {
-        val sim = sim(Sim(loggedOutAtPortal = true))
+        val sim = sim(Sim(oldCookieSeesHome = true))
         store.saved = listOf(oldCookie())
 
         assertEquals(LoginResult.Success, portal.login("12345678901", "pw"))
@@ -514,7 +476,7 @@ class PortalClientTest {
 
     @Test
     fun logoutOfAPortalThatIsAlreadyLoggedOutNeedsNoAjaxDespiteAnOldCookie() = runBlocking {
-        val sim = sim(Sim(loggedOutAtPortal = true))
+        val sim = sim(Sim(oldCookieSeesHome = true))
         store.saved = listOf(oldCookie())
 
         assertTrue(portal.logout())
@@ -522,8 +484,17 @@ class PortalClientTest {
     }
 
     @Test
+    fun logoutOfALoggedInDeviceGoesThroughTheAjaxFlow() = runBlocking {
+        val sim = sim(Sim(loggedIn = true))
+
+        assertTrue(portal.logout())
+
+        assertTrue(sim.log.toString(), sim.log.any { it.startsWith("GET /logout") })
+    }
+
+    @Test
     fun cookiesStillFlowInsideOneOperationSoTheAjaxPostKeepsItsSession() = runBlocking {
-        val sim = sim(Sim())
+        val sim = sim(Sim(loggedIn = true))
         store.saved = listOf(oldCookie())
 
         assertNotNull(portal.activities())
@@ -533,123 +504,197 @@ class PortalClientTest {
         assertTrue(sim.log.toString(), sim.log.none { it.contains("JSESSIONID=$OLD") })
     }
 
+    // ---- the device limit is learned from a login answer ----
+
     @Test
-    fun loginThatLandsOnTheDeviceLimitPageBecauseOfAStaleCookieIsSuccess() = runBlocking {
-        val sim = sim(Sim(staleCookieIsLimited = true))
+    fun loginReportsTheDeviceLimitFromTheSessionOfThePost() = runBlocking {
+        val sim = sim(Sim(otherDeviceHolds = true))
+
+        assertEquals(LoginResult.DeviceLimit(oneSession), portal.login("12345678901", "pw"))
+
+        // The limit page was fetched inside the web session that the login POST created.
+        assertTrue(sim.log.toString(), sim.log.any { it.startsWith("GET /maksimumCihazHakkiDolu.html") && it.contains("JSESSIONID=$LIMIT") })
+    }
+
+    @Test
+    fun aSecondLoginOfALoggedInDeviceLandsOnTheLimitPageButStillCountsAsSuccess() = runBlocking {
+        val sim = sim(Sim(loggedIn = true))
 
         assertEquals(LoginResult.Success, portal.login("12345678901", "pw"))
         assertEquals(1, sim.loginPosts)
     }
 
     @Test
-    fun logoutAndActivitiesAlsoRecoverFromAStaleCookie() = runBlocking {
-        val sim = sim(Sim(staleCookieIsLimited = true))
-        store.saved = listOf(staleCookie())
+    fun aFailingRecheckKeepsTheRealDeviceLimitAnswer() = runBlocking {
+        // The post lands on the limit page, then the fresh-session look fails: still the limit, not an error.
+        server.enqueue(redirect("/"))
+        server.enqueue(redirect("/maksimumCihazHakkiDolu.html"))
+        server.enqueue(html("device_limit.html"))
+        server.enqueue(MockResponse().setSocketPolicy(SocketPolicy.DISCONNECT_AT_START))
 
-        assertNotNull(portal.activities())
-
-        store.saved = listOf(staleCookie())
-        assertTrue(portal.logout())
-        assertTrue(sim.log.toString(), sim.log.any { it.startsWith("GET /logout") })
+        assertEquals(LoginResult.DeviceLimit(oneSession), portal.login("12345678901", "pw"))
     }
 
-    @Test
-    fun endOtherSessionWithAStaleCookieFindsNothingToEnd() = runBlocking {
-        val sim = sim(Sim(staleCookieIsLimited = true))
-        store.saved = listOf(staleCookie())
+    // ---- take over: login, end the confirmed row in the same session, poll ----
 
-        assertFalse(portal.endOtherSession())
-        assertEquals(0, sim.endPosts)
-    }
-
-    // ---- take over (end the other session, then log in) ----
+    private val confirmed = ActiveSession("13-12-2026 01:06:24", "02-00-00-00-00-01")
 
     @Test
-    fun takeOverRetriesLoginUntilItWorks() = runBlocking {
-        val sim = sim(Sim(limited = true, blockedLogins = 2))
-        val waits = mutableListOf<Long>()
+    fun takeOverEndsTheConfirmedRowInsideTheLoginSessionAndPollsUntilItWorks() = runBlocking {
+        val sim = sim(Sim(otherDeviceHolds = true, blockedLogins = 2))
 
-        val result = portal.takeOverSession("12345678901", "pw") { waits += it }
+        val result = portal.takeOver("12345678901", "pw", confirmed)
 
-        assertEquals(LoginResult.Success, result)
-        assertEquals(listOf(2_000L, 3_000L, 5_000L), waits)
+        assertEquals(TakeOverResult.Done(LoginResult.Success), result)
         assertEquals(1, sim.endPosts)
-        assertEquals(3, sim.loginPosts)
+        // The end request carries the session that the first login POST created (where the limit page lives).
+        assertTrue(sim.endCookies.single(), sim.endCookies.single().contains("JSESSIONID=$LIMIT"))
+        assertEquals(
+            "javax.faces.partial.ajax=true" +
+                "&javax.faces.source=j_idt20%3A0%3Aj_idt26%3Aj_idt27" +
+                "&javax.faces.partial.execute=%40all" +
+                "&javax.faces.partial.render=j_idt20%3A0%3Aj_idt26" +
+                "&j_idt20%3A0%3Aj_idt26%3Aj_idt27=j_idt20%3A0%3Aj_idt26%3Aj_idt27" +
+                "&j_idt20%3A0%3Aj_idt26=j_idt20%3A0%3Aj_idt26" +
+                "&javax.faces.ViewState=0000000000000000000%3A0000000000000000000",
+            sim.endBodies.single(),
+        )
+        assertEquals(listOf(2_000L, 3_000L, 5_000L), waits)
+        assertEquals(1 + 3, sim.loginPosts)
+    }
+
+    @Test
+    fun takeOverSendsTheAjaxHeaders() = runBlocking {
+        val sim = sim(Sim(otherDeviceHolds = true))
+        portal.takeOver("12345678901", "pw", confirmed)
+        val ajax = generateSequence { server.takeRequest(50, TimeUnit.MILLISECONDS) }
+            .first { it.method == "POST" && it.path == "/maksimumCihazHakkiDolu.html" }
+        assertEquals("partial/ajax", ajax.getHeader("Faces-Request"))
+        assertEquals("XMLHttpRequest", ajax.getHeader("X-Requested-With"))
+        assertEquals(1, sim.endPosts)
     }
 
     @Test
     fun takeOverGivesUpAfterThirtySeconds() = runBlocking {
-        val sim = sim(Sim(limited = true, blockedLogins = 99))
-        val waits = mutableListOf<Long>()
+        val sim = sim(Sim(otherDeviceHolds = true, blockedLogins = 99))
 
-        val result = portal.takeOverSession("12345678901", "pw") { waits += it }
+        val result = portal.takeOver("12345678901", "pw", confirmed)
 
-        assertTrue(result.toString(), result is LoginResult.DeviceLimit)
+        assertTrue(result.toString(), result is TakeOverResult.Done && result.login is LoginResult.DeviceLimit)
         assertEquals(listOf(2_000L, 3_000L, 5_000L, 10_000L, 10_000L), waits)
         assertEquals(30_000L, waits.sum())
-        assertEquals(5, sim.loginPosts)
+        assertEquals(1 + 5, sim.loginPosts)
     }
 
     @Test
     fun takeOverTreatsAFailedHopAsRetryable() = runBlocking {
-        val sim = sim(Sim(limited = true, failingLogins = 2))
-        val waits = mutableListOf<Long>()
+        // The first login (in the session that ends the row) works normally; the polling logins hit failing hops.
+        val sim = sim(Sim(otherDeviceHolds = true))
+        server.dispatcher = object : Dispatcher() {
+            override fun dispatch(request: RecordedRequest): MockResponse {
+                if (sim.endPosted && request.path == "/j_spring_security_check" && sim.failingLogins == 0 && sim.loginPosts < 3) {
+                    sim.failingLogins = 1
+                }
+                return sim.dispatch(request)
+            }
+        }
 
-        val result = portal.takeOverSession("12345678901", "pw") { waits += it }
+        val result = portal.takeOver("12345678901", "pw", confirmed)
 
-        assertEquals(LoginResult.Success, result)
-        assertEquals(3, sim.loginPosts)
-        assertEquals(3, waits.size)
+        assertEquals(TakeOverResult.Done(LoginResult.Success), result)
+        assertTrue(waits.size >= 2) // at least one retry after a failed hop
     }
 
     @Test
-    fun takeOverReturnsSuccessAsSoonAsTheStateIsLoggedIn() = runBlocking {
-        val sim = sim(Sim(limited = true, blockedLogins = 99))
+    fun takeOverEndsNothingWhenTheConfirmedSessionIsNotInTheListAnymore() = runBlocking {
+        val sim = sim(Sim(otherDeviceHolds = true, rowMac = "02-00-00-00-00-99"))
 
-        val result = portal.takeOverSession("12345678901", "pw") { sim.limited = false }
+        val result = portal.takeOver("12345678901", "pw", confirmed)
 
-        assertEquals(LoginResult.Success, result)
-        assertEquals(0, sim.loginPosts)
-    }
-
-    @Test
-    fun takeOverWhenAlreadyLoggedInDoesNothing() = runBlocking {
-        val sim = sim(Sim(staleCookieIsLimited = true))
-        store.saved = listOf(staleCookie())
-        val waits = mutableListOf<Long>()
-
-        assertEquals(LoginResult.Success, portal.takeOverSession("12345678901", "pw") { waits += it })
-
-        assertTrue(waits.isEmpty())
+        assertEquals(TakeOverResult.ListChanged(listOf(ActiveSession("13-12-2026 01:06:24", "02-00-00-00-00-99"))), result)
         assertEquals(0, sim.endPosts)
-        assertEquals(0, sim.loginPosts)
+        assertTrue(waits.isEmpty())
+        assertEquals(1, sim.loginPosts)
     }
 
     @Test
-    fun takeOverStopsAtOnceWhenTheSessionCouldNotBeEnded() = runBlocking {
-        val sim = sim(Sim(limited = true, noEndButton = true))
-        val waits = mutableListOf<Long>()
+    fun takeOverMatchesTheMacIgnoringSeparatorsAndCase() = runBlocking {
+        val sim = sim(Sim(otherDeviceHolds = true))
 
-        val result = portal.takeOverSession("12345678901", "pw") { waits += it }
+        val result = portal.takeOver("12345678901", "pw", ActiveSession("x", "02:00:00:00:00:01"))
 
-        assertTrue(result.toString(), result is LoginResult.Error)
-        assertTrue((result as LoginResult.Error).cause is EndSessionFailedException)
-        assertTrue(waits.isEmpty())
-        assertEquals(0, sim.loginPosts)
+        assertEquals(TakeOverResult.Done(LoginResult.Success), result)
+        assertEquals(1, sim.endPosts)
+    }
+
+    @Test
+    fun takeOverTreatsOnlyARecognisableAnswerAsEnded() = runBlocking {
+        for (answer in listOf(EndAnswer.VIEW_EXPIRED, EndAnswer.ERROR_ELEMENT, EndAnswer.SERVER_ERROR, EndAnswer.PLAIN_HTML)) {
+            waits.clear()
+            val sim = sim(Sim(otherDeviceHolds = true, endAnswer = answer))
+
+            val result = portal.takeOver("12345678901", "pw", confirmed)
+
+            assertEquals(answer.toString(), TakeOverResult.EndFailed, result)
+            assertEquals(answer.toString(), 1, sim.loginPosts) // no credentials for nothing
+            assertTrue(waits.isEmpty())
+        }
+    }
+
+    @Test
+    fun takeOverAcceptsARedirectToTheLoginPageAsEnded() = runBlocking {
+        sim(Sim(otherDeviceHolds = true, endAnswer = EndAnswer.REDIRECT_TO_LOGIN))
+
+        assertEquals(TakeOverResult.Done(LoginResult.Success), portal.takeOver("12345678901", "pw", confirmed))
+    }
+
+    @Test
+    fun takeOverNeverPostsToAForeignOrigin() = runBlocking {
+        val sim = sim(Sim(otherDeviceHolds = true, evilAction = true))
+
+        assertEquals(TakeOverResult.EndFailed, portal.takeOver("12345678901", "pw", confirmed))
+        assertEquals(0, sim.endPosts)
+        assertEquals(1, sim.loginPosts)
+    }
+
+    @Test
+    fun takeOverOfAnAlreadyLoggedInDeviceEndsNothing() = runBlocking {
+        val sim = sim(Sim(loggedIn = true))
+
+        assertEquals(TakeOverResult.Done(LoginResult.Success), portal.takeOver("12345678901", "pw", confirmed))
+        assertEquals(0, sim.endPosts)
+    }
+
+    @Test
+    fun takeOverWhenTheSlotIsFreeJustLogsIn() = runBlocking {
+        val sim = sim(Sim())
+
+        assertEquals(TakeOverResult.Done(LoginResult.Success), portal.takeOver("12345678901", "pw", confirmed))
+        assertEquals(0, sim.endPosts)
+        assertEquals(1, sim.loginPosts)
     }
 
     @Test
     fun takeOverStopsOnWrongPassword() = runBlocking {
-        val sim = sim(Sim(limited = true, wrongPassword = true))
+        val sim = sim(Sim(otherDeviceHolds = true, wrongPassword = true))
 
-        val result = portal.takeOverSession("12345678901", "bad") { }
+        val result = portal.takeOver("12345678901", "bad", confirmed)
 
-        assertTrue(result.toString(), result is LoginResult.WrongCredentials)
-        assertEquals(1, sim.loginPosts)
+        assertTrue(result.toString(), result is TakeOverResult.Done && result.login is LoginResult.WrongCredentials)
+        assertEquals(0, sim.endPosts)
+    }
+
+    @Test
+    fun takeOverOnANetworkErrorIsAnErrorNotACrash() = runBlocking {
+        server.shutdown()
+
+        val result = portal.takeOver("12345678901", "pw", confirmed)
+
+        assertTrue(result.toString(), result is TakeOverResult.Done && result.login is LoginResult.Error)
     }
 
     private companion object {
-        const val STALE = "stale"
+        const val LIMIT = "limit-session"
         const val OLD = "old"
     }
 }

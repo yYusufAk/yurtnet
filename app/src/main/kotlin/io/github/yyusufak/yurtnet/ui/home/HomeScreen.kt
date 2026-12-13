@@ -42,7 +42,6 @@ import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -84,7 +83,7 @@ fun HomeScreen(
     modifier: Modifier = Modifier,
     onDismissDisclaimer: () -> Unit = {},
     /** Only called after the user confirmed in the dialog. */
-    onEndOtherSession: () -> Unit = {},
+    onEndOtherSession: (ActiveSession) -> Unit = {},
 ) {
     Column(modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
         Header(state.status, state.busy, onMenu = { onNavigate(Route.MENU) })
@@ -209,9 +208,10 @@ private fun Banner(@StringRes message: Int, detail: String?) {
  * opens a confirmation, and [onEnd] runs after "Kapat ve bağlan".
  */
 @Composable
-private fun DeviceLimitCard(sessions: List<ActiveSession>, busy: Boolean, onEnd: () -> Unit) {
+private fun DeviceLimitCard(sessions: List<ActiveSession>, busy: Boolean, onEnd: (ActiveSession) -> Unit) {
     val first = sessions.firstOrNull()
-    var confirming by rememberSaveable { mutableStateOf(false) }
+    // The session the dialog names: that very one is what "Kapat ve bağlan" ends (never "whatever is first later").
+    var confirming by remember { mutableStateOf<ActiveSession?>(null) }
     val text = if (first == null) {
         stringResource(R.string.device_limit_message)
     } else {
@@ -225,29 +225,23 @@ private fun DeviceLimitCard(sessions: List<ActiveSession>, busy: Boolean, onEnd:
     ) {
         Column(Modifier.padding(start = 12.dp, top = 12.dp, end = 12.dp, bottom = 4.dp)) {
             Text(text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface)
-            TextButton(onClick = { confirming = true }, enabled = !busy, modifier = Modifier.align(Alignment.End)) {
+            TextButton(onClick = { confirming = first }, enabled = !busy && first != null, modifier = Modifier.align(Alignment.End)) {
                 Text(stringResource(R.string.device_limit_end_action))
             }
         }
     }
-    if (confirming) {
+    confirming?.let { target ->
         AlertDialog(
-            onDismissRequest = { confirming = false },
+            onDismissRequest = { confirming = null },
             title = { Text(stringResource(R.string.device_limit_confirm_title)) },
-            text = {
-                Text(
-                    if (first == null) {
-                        stringResource(R.string.device_limit_confirm_text_unknown)
-                    } else {
-                        stringResource(R.string.device_limit_confirm_text, first.mac)
-                    },
-                )
-            },
+            text = { Text(stringResource(R.string.device_limit_confirm_text, target.mac)) },
             confirmButton = {
-                TextButton(onClick = { confirming = false; onEnd() }) { Text(stringResource(R.string.device_limit_confirm_yes)) }
+                TextButton(enabled = !busy, onClick = { confirming = null; onEnd(target) }) {
+                    Text(stringResource(R.string.device_limit_confirm_yes))
+                }
             },
             dismissButton = {
-                TextButton(onClick = { confirming = false }) { Text(stringResource(R.string.device_limit_confirm_no)) }
+                TextButton(onClick = { confirming = null }) { Text(stringResource(R.string.device_limit_confirm_no)) }
             },
         )
     }

@@ -41,18 +41,32 @@ class DeviceLimitParserTest {
     }
 
     @Test
-    fun homePageParserSeesItByStructureWithoutUrl() {
-        val state = HomePageParser.parse(fixture("device_limit.html"))
-
-        assertEquals(PortalState.DeviceLimit(listOf(ActiveSession("13-12-2026 01:06:24", "02-00-00-00-00-01"))), state)
+    fun aLoggedOutWebSessionSeeingTheLimitPageIsJustNotLoggedIn() {
+        // The limit is learned from a login answer; a plain state read of that page means "not logged in".
+        assertEquals(PortalState.LoginRequired, HomePageParser.parse(fixture("device_limit.html")))
+        assertEquals(PortalState.LoginRequired, HomePageParser.parse("<html><body>yeni</body></html>", "/maksimumCihazHakkiDolu.html"))
     }
 
     @Test
-    fun urlAloneIsEnoughEvenWhenThePageChanged() {
-        val state = HomePageParser.parse("<html><body>yeni tasarım</body></html>", "/maksimumCihazHakkiDolu.html")
-
-        assertEquals(PortalState.DeviceLimit(emptyList()), state)
+    fun detectWorksByStructureAndByUrlAlone() {
+        assertEquals(oneSession, DeviceLimitParser.detect(fixture("device_limit.html"), "/")!!.sessions)
+        assertEquals(
+            DeviceLimitPage("", emptyList()),
+            DeviceLimitParser.detect("<html><body>yeni tasarım</body></html>", "/maksimumCihazHakkiDolu.html"),
+        )
+        assertNull(DeviceLimitParser.detect(fixture("home_tr.html"), "/"))
+        assertNull(DeviceLimitParser.detect("<html><body>x</body></html>", null))
     }
+
+    @Test
+    fun macsAreComparedWithoutSeparatorsOrCase() {
+        assertTrue(DeviceLimitParser.sameMac("02-00-00-00-00-01", "02:00:00:00:00:01"))
+        assertTrue(DeviceLimitParser.sameMac("AA-BB-CC-DD-EE-FF", "aa-bb-cc-dd-ee-ff"))
+        assertTrue(!DeviceLimitParser.sameMac("02-00-00-00-00-01", "02-00-00-00-00-02"))
+        assertTrue(!DeviceLimitParser.sameMac("", ""))
+    }
+
+    private val oneSession = listOf(ActiveSession("13-12-2026 01:06:24", "02-00-00-00-00-01"))
 
     @Test
     fun urlOfAnotherPageDoesNotMatter() {

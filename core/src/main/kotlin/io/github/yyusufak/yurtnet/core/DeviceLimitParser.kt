@@ -23,6 +23,23 @@ object DeviceLimitParser {
         null
     }
 
+    /**
+     * Whether a page the portal served is the device-limit page: by the URL path it was served from, or by its
+     * structure (a changed URL still works). Sessions are empty when only the URL says so.
+     */
+    fun detect(html: String, path: String?): DeviceLimitPage? {
+        val page = parse(html)
+        if (page != null) return page
+        return if (path != null && path.contains(PATH_MARKER)) DeviceLimitPage("", emptyList()) else null
+    }
+
+    /** Raw MACs compared without separators and case: "02-00-00-00-00-01" == "02:00:00:00:00:01". */
+    fun sameMac(a: String, b: String): Boolean {
+        fun norm(s: String) = s.filter { it.isLetterOrDigit() }.lowercase()
+        val x = norm(a)
+        return x.isNotEmpty() && x == norm(b)
+    }
+
     internal fun parseDocument(doc: Document): DeviceLimitPage? {
         val rows = sessionRows(doc)
         if (rows.isEmpty()) return null
@@ -45,5 +62,5 @@ object DeviceLimitParser {
     private fun message(doc: Document): String =
         doc.selectFirst(".ui-message-error-detail")?.text()?.let(::clean)?.takeIf { it.isNotEmpty() }.orEmpty()
 
-    private fun clean(s: String) = s.replace(' ', ' ').trim().replace(Regex("\\s+"), " ")
+    private fun clean(s: String) = s.replace('\u00a0', ' ').trim().replace(Regex("\\s+"), " ")
 }

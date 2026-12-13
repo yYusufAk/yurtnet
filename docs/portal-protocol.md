@@ -94,40 +94,40 @@ GET  /                         -> 302 Location: https://wifi.gsb.gov.tr/maksimum
 GET  /maksimumCihazHakkiDolu.html -> 200
 ```
 
-Giriş yapılmamış cihaz için de `GET /` aynı sayfaya yönlenir (uygulama açılışında da görüldü). Örnek: `device_limit.html` (MAC `02-00-00-00-00-01` olarak değiştirildi).
+**Oturum sahipliği (önemli):** cihaz sınırı sayfası, girişi gönderen POST'un oluşturduğu **web oturumuna (JSESSIONID)** aittir. Giriş yapmamış bir cihazın çerezsiz yeni bir oturumda yaptığı `GET /` sınır sayfasını değil giriş sayfasını (`302 /login.html`) görür, hesap başka cihazda açık olsa bile. Giriş yapılmış bir cihazın çerezsiz `GET /`'i ana sayfayı görür. Bu yüzden sınır yalnızca bir **giriş sonucundan** öğrenilir (`LoginResult.DeviceLimit`); `state()` hiçbir zaman "cihaz sınırı" döndürmez (bu sayfayı gören oturum "giriş yok" sayılır). Eski çerezle görülen "uygulama açılışında da aynı sayfaya yönleniyor" gözlemi, saklanan zehirli JSESSIONID'den kaynaklanıyordu. Örnek sayfa: `device_limit.html` (MAC `02-00-00-00-00-01` olarak değiştirildi).
 
-- **Tanıma:** son URL yolu `maksimumCihazHakkiDolu` içeriyorsa ya da sayfa yapısı uyuyorsa (aşağıdaki tablo satırları + `data-pfconfirmcommand` düğmesi). Ana sayfa ya da giriş formu yoksa bu sayfa aranır. İstemci: `PortalState.DeviceLimit(sessions)`, `LoginResult.DeviceLimit(sessions)`; şifre sorunu değildir, profil kilitlenmez.
+- **Tanıma:** son URL yolu `maksimumCihazHakkiDolu` içeriyorsa ya da sayfa yapısı uyuyorsa (tablo satırları + `data-pfconfirmcommand` düğmesi). İstemci: `LoginResult.DeviceLimit(sessions)`; şifre sorunu değildir, profil kilitlenmez.
 - **İleti:** `.ui-message-error-detail`: "Giriş Başarısız: Maksimum giriş sayısına ulaştınız. Aynı anda birden fazla cihazla giriş yapılamamaktadır. Bir önceki oturumunuzu kapatmanız gerekmektedir."
-- **Oturum tablosu:** PrimeFaces datatable (`Başlangıç Zamanı`, `Mac`, `İşlem`); her açık oturum için bir satır. Başlangıç `dd-MM-yyyy HH:mm:ss`, MAC `02-00-00-00-00-01` biçimi. İstemci ham metni saklar.
-- **Satır formu:** her satırda kendi formu (`j_idt20:0:j_idt26`, action `/maksimumCihazHakkiDolu.html`) ve "Sonlandır" düğmesi. Kimlikler üretilmiştir; satırlar yapıyla, düğme `data-pfconfirmcommand` özniteliğiyle bulunur. Onay penceresi ("Oturum Sonlandırma — Oturumunuzun sonlanması zaman alabilir. İşlem sonrası giriş sayfasına yönlendirileceksiniz.") yalnızca istemci tarafıdır; Tamam, `PrimeFaces.ab({s:"<düğme>",u:"<satır formu>"})` çağırır.
+- **Oturum tablosu:** PrimeFaces datatable (`Başlangıç Zamanı`, `Mac`, `İşlem`); her açık oturum için bir satır. Başlangıç `dd-MM-yyyy HH:mm:ss`, MAC `02-00-00-00-00-01` biçimi. İstemci ham metni saklar; MAC karşılaştırması ayraçsız ve büyük/küçük harfsiz yapılır.
+- **Satır formu:** her satırda kendi formu (`j_idt20:0:j_idt26`, action `/maksimumCihazHakkiDolu.html`) ve "Sonlandır" düğmesi. Kimlikler üretilmiştir; satırlar yapıyla, düğme `data-pfconfirmcommand` özniteliğiyle bulunur. Onay penceresi yalnızca istemci tarafıdır; Tamam, `PrimeFaces.ab({s:"<düğme>",u:"<satır formu>"})` çağırır.
 - Sayfada ayrıca "Yenile", "Çıkış" (`/logout`) ve "Sık Sorulan Sorular" düğmeleri var.
 
-### Diğer oturumu sonlandırma (DOĞRULANMADI)
+### Onaylı devralma (`PortalApi.takeOver`) — tek işlem, tek oturum
 
-İstemci, `PrimeFaces.ab({s:..., u:...})` çağrısından çıkarılan şu istek gövdesini gönderir; **canlıda denenmedi** (çıkarım):
+1. Giriş POST'u; sonuç sınır sayfasıysa (aynı web oturumunda) satırlar okunur.
+2. Cihazı yeni bir oturumda `GET /` ile bakarsak zaten girişli çıkarsa (girişli cihazın ikinci girişi de sınır sayfasına düşer) iş biter: `Success`.
+3. Kullanıcının onayladığı **MAC**'e uyan satırın "Sonlandır" düğmesi **aynı oturumda** (aynı ViewState) AJAX ile gönderilir; satır listede yoksa hiçbir şey sonlandırılmaz ve liste değişti sonucu döner.
+4. Gövde `PrimeFaces.ab` çağrısından çıkarılmıştır (canlıda çalıştığı görüldü, tam yanıt biçimi DOĞRULANMADI):
 
-`POST <satır formunun action'ı>` (aynı köken şart), başlıklar `Faces-Request: partial/ajax`, `X-Requested-With: XMLHttpRequest`, gövde:
+   `POST <satır formunun action'ı>` (aynı köken şart), başlıklar `Faces-Request: partial/ajax`, `X-Requested-With: XMLHttpRequest`, gövde:
 
-```
-javax.faces.partial.ajax=true
-javax.faces.source=<düğme>
-javax.faces.partial.execute=@all
-javax.faces.partial.render=<satır formu>
-<düğme>=<düğme>
-<satır formu>=<satır formu>
-javax.faces.ViewState=<sayfadaki ViewState>
-```
+   ```
+   javax.faces.partial.ajax=true
+   javax.faces.source=<düğme>
+   javax.faces.partial.execute=@all
+   javax.faces.partial.render=<satır formu>
+   <düğme>=<düğme>
+   <satır formu>=<satır formu>
+   javax.faces.ViewState=<sayfadaki ViewState>
+   ```
+5. Yanıt yalnızca tanınır bir başarıysa (HTTP 2xx ve `<partial-response>`, `<error>`/ViewExpired/Exception işareti yok; ya da giriş sayfasına yönlendirme) sonlandırma sayılır. Aksi halde "kapatılamadı" ve **hiç giriş denenmez**.
+6. Oturum gecikmeyle kapanır: giriş 2, 5, 10, 20 ve 30. saniyelerde (kümülatif) yeni oturumlarda yeniden denenir; sınır sayfası ya da bir bağlantı hatası yeniden denenir, başka sonuç durdurur.
 
-Oturum gecikmeyle kapanır ("zaman alabilir"): istemci ardından girişi 2, 5, 10, 20 ve 30. saniyelerde (kümülatif) yeniden dener ve sayfa device-limit olmaktan çıkınca durur. Bu yalnızca kullanıcı açıkça onayladığında yapılır (Home'daki "O oturumu kapat ve bağlan"); servis, worker ve widget hiçbir zaman başka oturumu sonlandırmaz.
+Bu yalnızca kullanıcı açıkça onayladığında yapılır (Home'daki "O oturumu kapat ve bağlan" + onay penceresindeki MAC); servis, worker ve widget hiçbir zaman başka oturumu sonlandırmaz.
 
 ### Çıkış ve cihaz sınırı
 
-Bu cihazın oturumu yoksa (`state()` = `DeviceLimit` ya da `LoginRequired`) çıkış zaten yapılmış sayılır, `logout()` `true` döner.
-
-## Bilinmeyenler
-
-- Diğer oturumu sonlandırma isteğinin gövdesi canlıda doğrulanmadı (yukarıya bakın); ayrıca kaç saniyede etkili olduğu bilinmiyor.
-- Kota bitince giriş davranışı.
+Bu cihazın oturumu yoksa (`state()` = `LoginRequired`) çıkış zaten yapılmış sayılır, `logout()` `true` döner.
 
 ## Her işlem yeni oturumla (taze JSESSIONID)
 
@@ -136,6 +136,6 @@ Telefonda görüldü (2026-12-13): portalın gerçek durumu **IP'ye bağlıdır*
 - Giriş `maksimumCihazHakkiDolu` sayfasına düşünce çerez "zehirli" kalır: çerezli her `GET /` o sayfaya yönlenir, çerezsiz `GET /` ise giriş yapılmış ana sayfayı (200, `kotaDisplay`) döndürür.
 - Portal oturumu başka yerden kapatılınca (ör. ayrı web oturumunda "Oturumu Sonlandır" + `/logout`) çerezsiz `GET /` → `302 /login.html` (gerçek: çıkış yapılmış, internet yok), ama eski çerezli `GET /` hâlâ 200 ana sayfayı verir. İstemci "bağlısın" sanıp otomatik yeniden girişi hiç denemez.
 
-Karar (plandaki "çerezler saklanıp yeniden gönderilir" kuralını geçersiz kılar): `PortalClient`in her üst düzey işlemi (`state`, `login`, `logout`, `activities`, `endOtherSession`) **taze bir JSESSIONID ile** başlar. JSESSIONID hiç saklanmaz ve sonraki işleme gönderilmez; `BIGipServer*` (yük dengeleyici) çerezleri saklanıp gönderilmeye devam eder. Tek bir işlemin içinde çerezler normal akar (ViewState POST'ları oturumlarını ister). Ayrıca `login()` cihaz sınırı sayfasında biterse (zaten girişli bir cihazın ikinci girişi de oraya düşer) yeni bir web oturumunda `GET /` yapılır; giriş yapılmış ana sayfaysa giriş geçerlidir (`Success`), değilse gerçek cihaz sınırıdır.
+Karar (plandaki "çerezler saklanıp yeniden gönderilir" kuralını geçersiz kılar): `PortalClient`in her üst düzey işlemi (`state`, `login`, `logout`, `activities`, `takeOver`) **taze bir JSESSIONID ile** başlar. JSESSIONID hiç saklanmaz ve sonraki işleme gönderilmez; `BIGipServer*` (yük dengeleyici) çerezleri saklanıp gönderilmeye devam eder. Tek bir işlemin içinde çerezler normal akar (ViewState POST'ları oturumlarını ister). Ayrıca `login()` cihaz sınırı sayfasında biterse (zaten girişli bir cihazın ikinci girişi de oraya düşer) yeni bir web oturumunda `GET /` yapılır; giriş yapılmış ana sayfaysa giriş geçerlidir (`Success`), değilse gerçek cihaz sınırıdır.
 
 Bağlanmadan önce `state()` okunur: zaten girişliyse `j_spring_security_check` gönderilmez (ikinci giriş cihaz sınırı yaratır). Listelenen oturum bu telefonun kendi eski oturumu da olabilir (MAC eşleşti).

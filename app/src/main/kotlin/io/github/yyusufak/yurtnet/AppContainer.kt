@@ -363,7 +363,10 @@ class AppContainer(context: Context) {
         WifiNetworks(appContext.getSystemService(ConnectivityManager::class.java))
     }
     val gsbDetector: GsbDetector by lazy { GsbDetector(wifi) }
-    val connectivityProbe: ConnectivityProbe by lazy { ConnectivityProbe(wifi, gsbDetector, cookies) { probe -> probe.toConnState()?.let(::setConnState) } }
+    val connectivityProbe: ConnectivityProbe by lazy { ConnectivityProbe(wifi, gsbDetector, cookies) { probe ->
+        probe.toConnState()?.let(::setConnState)
+        if (probe == Probe.Online) StatusNotification.cancelDeviceLimit(appContext) // online by other means: the notice is stale
+    } }
 
     // ProfileRepository reads and decrypts its file in its constructor: build it on the IO dispatcher.
     private val profilesDeferred: Deferred<ProfileRepository> by lazy {

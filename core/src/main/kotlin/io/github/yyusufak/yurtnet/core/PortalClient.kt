@@ -2,6 +2,7 @@ package io.github.yyusufak.yurtnet.core
 
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import okhttp3.Call
@@ -22,19 +23,36 @@ import kotlin.coroutines.resumeWithException
 /**
  * HTTP client for wifi.gsb.gov.tr (Spring Security login + JSF/PrimeFaces pages). See docs/portal-protocol.md.
  *
- * Every top-level operation ([state], [login], [logout], [activities], [endOtherSession]) runs in a FRESH portal
+ * Every top-level operation ([state], [login], [logout], [activities], [takeOver]) runs in a FRESH portal
  * web session: the JSESSIONID of an earlier operation is never sent (it is not even stored), while the
  * BIGipServer load-balancer cookies are persisted in [cookies] as before. Inside one operation cookies flow
  * normally (the JSF ViewState posts need their session). Why: the portal's real state is bound to the IP, not to
  * the cookie, and a remembered JSESSIONID lies in both directions: after a login that ended on the device-limit
  * page it kept redirecting there, and after the portal session was ended elsewhere it kept showing the logged-in
- * home page, so the app believed it was online.
+ * home page, so the app believed it was online. The device-limit page itself belongs to the session the login
+ * POST created (a fresh session never sees it), hence [takeOver] runs login and end request in one session.
  */
 class PortalClient(
     client: OkHttpClient,
     private val cookies: CookieStore,
     private val baseUrl: HttpUrl = "https://wifi.gsb.gov.tr/".toHttpUrl(),
+    /** Cumulative moments after the end request at which [takeOver] logs in again. */
+    private val takeOverSchedule: List<Long> = TAKE_OVER_SCHEDULE_MS,
+    /** Waits between the retries; tests record instead of sleeping. */
+    private val wait: suspend (Long) -> Unit = { delay(it) },
 ) : PortalApi {
+
+    init {
+        // A JSESSIONID persisted by an earlier version is never sent; remove it from disk too.
+        try {
+            val saved = cookies.load()
+            if (saved.any { it.name == OperationCookieJar.SESSION_COOKIE }) {
+                cookies.save(saved.filter { it.name != OperationCookieJar.SESSION_COOKIE })
+            }
+        } catch (e: Exception) {
+            // The store is only a cache of load-balancer cookies; a failing purge is harmless.
+        }
+    }
 
     private val base: OkHttpClient = client.newBuilder()
         .addInterceptor { chain ->
@@ -50,7 +68,7 @@ class PortalClient(
         }
         .build()
 
-    private class Page(val url: HttpUrl, val body: String)
+    private class Page(val url: HttpUrl, val body: String, val code: Int = 200)
 
     /** One operation's HTTP session: its own JSESSIONID jar, the persistent BIGip cookies shared through [cookies]. */
     private inner class Session {
@@ -78,7 +96,7 @@ class PortalClient(
 
                 override fun onResponse(call: Call, response: Response) {
                     try {
-                        val page = response.use { Page(it.request.url, it.body?.string().orEmpty()) }
+                        val page = response.use { Page(it.request.url, it.body?.string().orEmpty(), it.code) }
                         cont.resume(page)
                     } catch (e: IOException) {
                         cont.resumeWithException(e)
@@ -106,15 +124,25 @@ class PortalClient(
         LoginResult.Error(e)
     }
 
+    private fun loginForm(tc: String, password: String): FormBody = FormBody.Builder()
+        .add("j_username", tc)
+        .add("j_password", password)
+        .add("submit", "Giriş")
+        .build()
+
+    private suspend fun postLogin(session: Session, tc: String, password: String): Page =
+        session.postForm(baseUrl.resolve("j_spring_security_check")!!, loginForm(tc, password))
+
     private suspend fun loginBlocking(tc: String, password: String): LoginResult {
-        val form = FormBody.Builder()
-            .add("j_username", tc)
-            .add("j_password", password)
-            .add("submit", "Giriş")
-            .build()
-        val page = recoverFromDeviceLimit(
-            Session().postForm(baseUrl.resolve("j_spring_security_check")!!, form),
-        )
+        val result = loginResultOf(postLogin(Session(), tc, password))
+        // A second login of a device that is in fact already logged in lands on the limit page too, while a request
+        // in a new web session shows the logged-in home page: then the login stands.
+        if (result is LoginResult.DeviceLimit && freshSessionIsLoggedIn()) return LoginResult.Success
+        return result
+    }
+
+    /** What the answer to a login post means. */
+    private fun loginResultOf(page: Page): LoginResult {
         if (page.url.queryParameter("error") != null) {
             val message = errorMessage(page.body)
             return if (message.contains("yanlış", ignoreCase = true)) {
@@ -123,13 +151,83 @@ class PortalClient(
                 LoginResult.Rejected(message)
             }
         }
+        DeviceLimitParser.detect(page.body, page.url.encodedPath)?.let { return LoginResult.DeviceLimit(it.sessions) }
         return when (val state = parsePage(page)) {
             is PortalState.LoggedIn -> LoginResult.Success
             PortalState.LoginRequired -> LoginResult.Rejected("Giriş yapılamadı")
-            is PortalState.DeviceLimit -> LoginResult.DeviceLimit(state.sessions)
             is PortalState.Unknown -> LoginResult.Error(IllegalStateException(state.reason))
             is PortalState.Unreachable -> LoginResult.Error(IllegalStateException(state.reason))
         }
+    }
+
+    /** A new web session sees the logged-in home page. A failing request counts as "no". */
+    private suspend fun freshSessionIsLoggedIn(): Boolean = try {
+        parsePage(Session().get(baseUrl)) is PortalState.LoggedIn
+    } catch (e: IOException) {
+        false
+    }
+
+    override suspend fun takeOver(tc: String, password: String, confirmed: ActiveSession): TakeOverResult = try {
+        withContext(Dispatchers.IO) { takeOverBlocking(tc, password, confirmed) }
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        TakeOverResult.Done(LoginResult.Error(e))
+    }
+
+    private suspend fun takeOverBlocking(tc: String, password: String, confirmed: ActiveSession): TakeOverResult {
+        val session = Session()
+        val page = postLogin(session, tc, password)
+        val first = loginResultOf(page)
+        if (first !is LoginResult.DeviceLimit) return TakeOverResult.Done(first)
+        if (freshSessionIsLoggedIn()) return TakeOverResult.Done(LoginResult.Success)
+        // Same web session as the login POST: the limit page and its ViewState exist only here.
+        val post = JsfForm.endSessionPost(page.body, confirmed.mac)
+        if (post == null) {
+            val listed = first.sessions
+            return if (listed.isNotEmpty() && listed.none { DeviceLimitParser.sameMac(it.mac, confirmed.mac) }) {
+                TakeOverResult.ListChanged(listed)
+            } else {
+                TakeOverResult.EndFailed
+            }
+        }
+        // The action comes from the page: it must stay on the portal (the network interceptor enforces it too).
+        val url = page.url.resolve(post.action) ?: return TakeOverResult.EndFailed
+        if (url.host != baseUrl.host || url.port != baseUrl.port || url.scheme != baseUrl.scheme) return TakeOverResult.EndFailed
+        if (!endSucceeded(session.post(url, post.body))) return TakeOverResult.EndFailed
+
+        // The other session closes with a delay (and single hops may fail meanwhile): retry in fresh sessions.
+        var last: LoginResult = LoginResult.Error(IllegalStateException("Giriş denenmedi"))
+        var elapsed = 0L
+        for (at in takeOverSchedule) {
+            wait(at - elapsed)
+            elapsed = at
+            if (freshSessionIsLoggedIn()) return TakeOverResult.Done(LoginResult.Success)
+            last = try {
+                loginResultOf(postLogin(Session(), tc, password))
+            } catch (e: IOException) {
+                LoginResult.Error(e)
+            }
+            if (last !is LoginResult.DeviceLimit && last !is LoginResult.Error) return TakeOverResult.Done(last)
+        }
+        return TakeOverResult.Done(last)
+    }
+
+    /**
+     * The end request counts as done only on a recognisable success: HTTP 2xx and a JSF partial-response without
+     * error / ViewExpired / exception markers (a redirect to the login page, which the confirm dialog announces,
+     * is such an answer too). Anything else is a failure, so no credentials are sent for nothing. The exact live
+     * answer is unverified (docs/portal-protocol.md).
+     */
+    private fun endSucceeded(page: Page): Boolean {
+        if (page.code !in 200..299) return false
+        val body = page.body
+        if (body.contains("<error", ignoreCase = true) || body.contains("ViewExpired", ignoreCase = true) ||
+            body.contains("Exception")
+        ) {
+            return false
+        }
+        return body.contains("<partial-response") || page.url.encodedPath.endsWith("login.html")
     }
 
     override suspend fun logout(): Boolean = io(false) {
@@ -144,38 +242,13 @@ class PortalClient(
             isLoggedOut(parsePage(Session().get(baseUrl)))
     }
 
-    /** The device-limit page means this device holds no session either: nothing to log out of. */
-    private fun isLoggedOut(state: PortalState) = state == PortalState.LoginRequired || state is PortalState.DeviceLimit
-
-    override suspend fun endOtherSession(): Boolean = io(false) {
-        val session = Session()
-        val page = session.get(baseUrl)
-        if (parsePage(page) !is PortalState.DeviceLimit) return@io false
-        val ajax = JsfForm.endSessionPost(page.body) ?: return@io false
-        // The action comes from the page: it must stay on the portal (the network interceptor enforces it too).
-        val url = page.url.resolve(ajax.action) ?: return@io false
-        if (url.host != baseUrl.host || url.port != baseUrl.port || url.scheme != baseUrl.scheme) return@io false
-        session.post(url, ajax.body)
-        true
-    }
+        private fun isLoggedOut(state: PortalState) = state == PortalState.LoginRequired
 
     override suspend fun activities(): ActivityPage? = io(null) {
         val session = Session()
         val home = session.get(baseUrl).body
         val body = JsfForm.ajaxBody(home, JsfForm.LAST_ACTIONS) ?: return@io null
         ActivityParser.parse(session.post(baseUrl.resolve("index.html")!!, body).body)
-    }
-
-    /**
-     * [page] (the answer to a login post) ended on the device-limit page. A login by a device that is in fact
-     * already logged in also lands there (a second login counts as a second device), while a request in a new web
-     * session shows the logged-in home page. So look once more in a fresh session: if that is the logged-in home
-     * page the login stands; otherwise [page] is the real device-limit answer.
-     */
-    private suspend fun recoverFromDeviceLimit(page: Page): Page {
-        if (parsePage(page) !is PortalState.DeviceLimit) return page
-        val fresh = Session().get(baseUrl)
-        return if (parsePage(fresh) is PortalState.LoggedIn) fresh else page
     }
 
     private fun parsePage(page: Page): PortalState = HomePageParser.parse(page.body, page.url.encodedPath)
@@ -197,6 +270,9 @@ class PortalClient(
 
     companion object {
         const val ACCEPT_LANGUAGE = "tr-TR,tr"
+
+        /** Cumulative moments (ms after the end request) at which [takeOver] logs in again. */
+        val TAKE_OVER_SCHEDULE_MS: List<Long> = listOf(2_000, 5_000, 10_000, 20_000, 30_000)
 
         /** Base client: connect 5 s, read 10 s, whole call 20 s. The Android app extends it with newBuilder(). */
         fun defaultHttp(): OkHttpClient = OkHttpClient.Builder()

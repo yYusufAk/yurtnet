@@ -12,7 +12,10 @@ interface CookieStore {
 
 /** Adapts a [CookieStore] to OkHttp's [CookieJar]; expired cookies are dropped, same name/domain/path is replaced. */
 internal class StoreCookieJar(private val store: CookieStore) : CookieJar {
-    private val lock = Any()
+    private companion object {
+        /** One lock for every jar of the process: several PortalClients share the one persisted store. */
+        val lock = Any()
+    }
 
     override fun loadForRequest(url: HttpUrl): List<Cookie> = synchronized(lock) {
         val now = System.currentTimeMillis()
@@ -57,7 +60,7 @@ internal class OperationCookieJar(store: CookieStore) : CookieJar {
         persistent.saveFromResponse(url, others)
     }
 
-    private companion object {
+    internal companion object {
         const val SESSION_COOKIE = "JSESSIONID"
     }
 }

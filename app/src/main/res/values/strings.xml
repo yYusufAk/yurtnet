@@ -25,13 +25,13 @@
     <string name="msg_unreachable">Siteye ulaşılamadı, bağlantı zayıf olabilir</string>
     <string name="msg_connect_failed">Bağlanılamadı, tekrar dene</string>
     <string name="msg_end_other_failed">Diğer oturum kapatılamadı, tekrar dene</string>
+    <string name="msg_end_other_list_changed">Liste değişti, tekrar bak</string>
     <string name="msg_end_other_still_open">Diğer oturum hâlâ açık görünüyor. Biraz sonra tekrar dene</string>
     <string name="device_limit_message">Hesabın başka bir cihazda açık. Aynı anda tek cihaz bağlanabilir.</string>
     <string name="device_limit_message_session">Hesabın başka bir cihazda açık (başlangıç %1$s, %2$s). Aynı anda tek cihaz bağlanabilir.</string>
     <string name="device_limit_end_action">O oturumu kapat ve bağlan</string>
     <string name="device_limit_confirm_title">Diğer oturum kapatılsın mı?</string>
     <string name="device_limit_confirm_text">Listedeki oturum (MAC %1$s) kapatılacak. Bu başka bir cihazsa onun GSB interneti kesilir. Devam edilsin mi?</string>
-    <string name="device_limit_confirm_text_unknown">Listedeki oturum kapatılacak. Bu başka bir cihazsa onun GSB interneti kesilir. Devam edilsin mi?</string>
     <string name="device_limit_confirm_yes">Kapat ve bağlan</string>
     <string name="device_limit_confirm_no">Vazgeç</string>
     <string name="msg_disconnect_failed">Bağlantı kesilemedi, tekrar dene</string>

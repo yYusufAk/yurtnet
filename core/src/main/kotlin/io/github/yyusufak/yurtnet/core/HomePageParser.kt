@@ -26,8 +26,8 @@ object HomePageParser {
         Field.entries.flatMap { f -> f.labels.map { normalize(it) to f } }.toMap()
 
     /**
-     * [path] is the URL path the page was served from, when known: the device-limit page is recognised by it
-     * ([DeviceLimitParser.PATH_MARKER]) as well as by its structure, so a redesigned page still counts.
+     * A page that is the device-limit page (by [path] or by structure) means this web session is not logged in:
+     * [PortalState.LoginRequired]. The limit itself is learned from a login answer ([DeviceLimitParser]), not here.
      */
     fun parse(html: String, path: String? = null): PortalState = try {
         parseOrThrow(html, path)
@@ -37,15 +37,12 @@ object HomePageParser {
 
     private fun parseOrThrow(html: String, path: String?): PortalState {
         val doc = Jsoup.parse(html)
-        val deviceLimit by lazy { DeviceLimitParser.parseDocument(doc) }
-        if (path != null && path.contains(DeviceLimitParser.PATH_MARKER)) {
-            return PortalState.DeviceLimit(deviceLimit?.sessions.orEmpty())
-        }
+        if (path != null && path.contains(DeviceLimitParser.PATH_MARKER)) return PortalState.LoginRequired
         val quotaBlock = doc.getElementById("mainPanel:kotaDisplay")
         if (quotaBlock == null) {
             return when {
                 doc.selectFirst("form[action*=j_spring_security_check]") != null -> PortalState.LoginRequired
-                deviceLimit != null -> PortalState.DeviceLimit(deviceLimit!!.sessions)
+                DeviceLimitParser.parseDocument(doc) != null -> PortalState.LoginRequired
                 else -> PortalState.Unknown("Ana sayfa ya da giriş formu bulunamadı")
             }
         }

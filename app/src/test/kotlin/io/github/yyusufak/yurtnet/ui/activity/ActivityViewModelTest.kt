@@ -47,7 +47,8 @@ class ActivityViewModelTest {
         override suspend fun state(): PortalState = PortalState.LoginRequired
         override suspend fun login(tc: String, password: String): LoginResult = LoginResult.Success
         override suspend fun logout(): Boolean = true
-        override suspend fun endOtherSession(): Boolean = false
+        override suspend fun takeOver(tc: String, password: String, confirmed: io.github.yyusufak.yurtnet.core.ActiveSession): io.github.yyusufak.yurtnet.core.TakeOverResult =
+            io.github.yyusufak.yurtnet.core.TakeOverResult.EndFailed
         override suspend fun activities(): ActivityPage? {
             activityCalls++
             gateBusyDuringCall = gate?.busy?.value == true

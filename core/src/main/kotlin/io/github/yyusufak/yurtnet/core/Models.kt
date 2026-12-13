@@ -20,9 +20,6 @@ sealed interface PortalState {
     data class LoggedIn(val fullName: String, val quotas: List<QuotaPackage>) : PortalState
     data object LoginRequired : PortalState
 
-    /** The account is already logged in on another device ("maksimumCihazHakkiDolu"); this device is not online. */
-    data class DeviceLimit(val sessions: List<ActiveSession>) : PortalState
-
     /** The page was fetched but not understood (site changed). */
     data class Unknown(val reason: String) : PortalState
 

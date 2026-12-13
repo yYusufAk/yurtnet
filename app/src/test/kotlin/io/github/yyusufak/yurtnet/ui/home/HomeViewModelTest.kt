@@ -12,6 +12,7 @@ import io.github.yyusufak.yurtnet.core.PortalApi
 import io.github.yyusufak.yurtnet.core.PortalState
 import io.github.yyusufak.yurtnet.core.Probe
 import io.github.yyusufak.yurtnet.core.QuotaPackage
+import io.github.yyusufak.yurtnet.core.TakeOverResult
 import io.github.yyusufak.yurtnet.data.Profile
 import io.github.yyusufak.yurtnet.data.ProfileSource
 import io.github.yyusufak.yurtnet.data.StateCache
@@ -101,10 +102,14 @@ class HomeViewModelTest {
             return logoutOk
         }
 
-        var endOk = true
-        override suspend fun endOtherSession(): Boolean {
-            calls += "endOther"
-            return endOk
+        /** What takeOver answers; it also records the confirmed MAC it was asked to end. */
+        var takeOverAnswer: TakeOverResult = TakeOverResult.Done(LoginResult.Success)
+        var confirmedMacs = mutableListOf<String>()
+        override suspend fun takeOver(tc: String, password: String, confirmed: ActiveSession): TakeOverResult {
+            calls += "takeOver:$tc:$password"
+            confirmedMacs += confirmed.mac
+            if (takeOverAnswer == TakeOverResult.Done(LoginResult.Success)) loggedInNow = true
+            return takeOverAnswer
         }
 
         override suspend fun activities(): ActivityPage? = null
@@ -136,7 +141,6 @@ class HomeViewModelTest {
         disclaimerDismissed: Flow<Boolean> = kotlinx.coroutines.flow.flowOf(true),
         menuPreview: suspend () -> List<String> = { emptyList() },
         onDisclaimerDismissed: suspend () -> Unit = {},
-        pollWait: suspend (Long) -> Unit = {},
         onConnState: (io.github.yyusufak.yurtnet.net.ConnState) -> Unit = {},
     ) = HomeViewModel(
         portal = { providerCalls?.add(Unit); portal },
@@ -156,7 +160,6 @@ class HomeViewModelTest {
         disclaimerDismissed = disclaimerDismissed,
         onDisclaimerDismissed = onDisclaimerDismissed,
         menuPreview = menuPreview,
-        pollWait = pollWait,
         onConnState = onConnState,
     )
 
@@ -687,18 +690,8 @@ class HomeViewModelTest {
     // ---- device limit ----
 
     private val session = ActiveSession("13-12-2026 01:06:24", "02-00-00-00-00-01")
-    private val limitState = PortalState.DeviceLimit(listOf(session))
 
-    @Test fun startOnTheDeviceLimitPageShowsItsOwnStatusNotTheGenericFailure() = runTest {
-        val vm = vm(FakePortal(state = limitState), checkOnStart = true)
-        settle()
-        assertEquals(Status.DEVICE_LIMIT, vm.ui.value.status)
-        assertEquals(listOf(session), vm.ui.value.deviceLimit)
-        assertNull(vm.ui.value.message) // passive work raises no error banner
-        assertFalse(vm.ui.value.busy)
-    }
-
-    @Test fun connectOnADeviceLimitOffersEndingTheOtherSessionButNeverDoesIt() = runTest {
+    @Test fun connectOnADeviceLimitOffersEndingTheListedSessionButNeverDoesIt() = runTest {
         val api = FakePortal(login = LoginResult.DeviceLimit(listOf(session)))
         var wrong = 0
         var succeeded = 0
@@ -710,19 +703,17 @@ class HomeViewModelTest {
         assertNull(vm.ui.value.wrongCredentialsProfileId)
         assertEquals(0, wrong) // not a password problem: nothing is locked
         assertEquals(0, succeeded)
-        assertEquals(listOf("state", "login:11111111111:pwA"), api.calls) // no endOther
+        assertEquals(listOf("state", "login:11111111111:pwA"), api.calls) // nothing is ended
     }
 
-    @Test fun endOtherSessionEndsThenLogsInAndClearsTheOffer() = runTest {
-        val api = FakePortal(state = loggedIn, preLogin = limitState)
-        val waits = mutableListOf<Long>()
+    @Test fun takeOverPassesTheConfirmedSessionAndClearsTheOfferOnSuccess() = runTest {
+        val api = FakePortal(state = loggedIn, preLogin = PortalState.LoginRequired)
         var succeeded = 0
-        val vm = vm(api, onLoginSucceeded = { succeeded++ }, pollWait = { waits += it })
-        vm.endOtherSession()
+        val vm = vm(api, onLoginSucceeded = { succeeded++ })
+        vm.takeOver(session)
         settle()
-        // state (takeOver start), endOther, state (before the login), login, state (Home's re-read)
-        assertEquals(listOf("state", "endOther", "state", "login:11111111111:pwA", "state"), api.calls)
-        assertEquals(listOf(2_000L), waits)
+        assertEquals(listOf("takeOver:11111111111:pwA", "state"), api.calls)
+        assertEquals(listOf("02-00-00-00-00-01"), api.confirmedMacs)
         assertEquals(Status.CONNECTED, vm.ui.value.status)
         assertNull(vm.ui.value.deviceLimit)
         assertNull(vm.ui.value.message)
@@ -730,52 +721,90 @@ class HomeViewModelTest {
         assertFalse(vm.ui.value.busy)
     }
 
-    @Test fun endOtherSessionRetriesWhileTheOldSessionLingersThenSaysSo() = runTest {
-        val api = FakePortal(state = limitState, login = LoginResult.DeviceLimit(listOf(session)))
-        val waits = mutableListOf<Long>()
-        val vm = vm(api, pollWait = { waits += it })
-        vm.endOtherSession()
+    @Test fun takeOverThatStillSeesTheLimitSaysSoAndKeepsTheOffer() = runTest {
+        val api = FakePortal().apply { takeOverAnswer = TakeOverResult.Done(LoginResult.DeviceLimit(listOf(session))) }
+        val vm = vm(api)
+        vm.takeOver(session)
         settle()
-        assertEquals(5, api.calls.count { it.startsWith("login") })
-        assertEquals(30_000L, waits.sum())
         assertEquals(R.string.msg_end_other_still_open, vm.ui.value.message)
         assertEquals(Status.DEVICE_LIMIT, vm.ui.value.status)
         assertEquals(listOf(session), vm.ui.value.deviceLimit)
         assertFalse(vm.ui.value.busy)
     }
 
-    @Test fun endOtherSessionThatCouldNotBeSentReportsItWithoutLoggingIn() = runTest {
-        val api = FakePortal(state = limitState).apply { endOk = false }
+    @Test fun takeOverWhoseListChangedShowsTheFreshListAndEndsNothing() = runTest {
+        val other = ActiveSession("13-12-2026 02:00:00", "02-00-00-00-00-99")
+        val api = FakePortal().apply { takeOverAnswer = TakeOverResult.ListChanged(listOf(other)) }
         val vm = vm(api)
-        vm.endOtherSession()
+        vm.takeOver(session)
         settle()
-        assertEquals(listOf("state", "endOther", "state"), api.calls)
+        assertEquals(R.string.msg_end_other_list_changed, vm.ui.value.message)
+        assertEquals(listOf(other), vm.ui.value.deviceLimit) // the card now names the new row
+        assertEquals(Status.DEVICE_LIMIT, vm.ui.value.status)
+    }
+
+    @Test fun takeOverThatCouldNotEndTheSessionReportsIt() = runTest {
+        val api = FakePortal().apply { takeOverAnswer = TakeOverResult.EndFailed }
+        val vm = vm(api)
+        vm.takeOver(session)
+        settle()
         assertEquals(R.string.msg_end_other_failed, vm.ui.value.message)
         assertFalse(vm.ui.value.busy)
     }
 
-    @Test fun endOtherSessionNeedsAProfileAndANetwork() = runTest {
+    @Test fun takeOverWhoseLoginFailedAfterwardsIsAConnectFailure() = runTest {
+        val api = FakePortal().apply { takeOverAnswer = TakeOverResult.Done(LoginResult.Error(RuntimeException("hop"))) }
+        val vm = vm(api)
+        vm.takeOver(session)
+        settle()
+        assertEquals(R.string.msg_connect_failed, vm.ui.value.message)
+    }
+
+    @Test fun takeOverWithAWrongPasswordLocksTheProfile() = runTest {
+        val api = FakePortal().apply { takeOverAnswer = TakeOverResult.Done(LoginResult.WrongCredentials("x")) }
+        val locked = mutableListOf<String>()
+        val vm = vm(api, onWrongCredentials = { locked += it })
+        vm.takeOver(session)
+        settle()
+        assertEquals(listOf("a"), locked)
+        assertEquals(R.string.msg_wrong_password, vm.ui.value.message)
+    }
+
+    @Test fun takeOverNeedsAProfileAndANetwork() = runTest {
         val none = FakePortal()
         val noProfile = vm(none, FakeProfiles())
-        noProfile.endOtherSession()
+        noProfile.takeOver(session)
         settle()
         assertEquals(R.string.msg_add_profile_first, noProfile.ui.value.message)
         assertTrue(none.calls.isEmpty())
 
         val offWifi = vm(null)
-        offWifi.endOtherSession()
+        offWifi.takeOver(session)
         settle()
         assertEquals(R.string.msg_not_on_gsb, offWifi.ui.value.message)
     }
 
-    @Test fun nothingButEndOtherSessionEverEndsTheOtherSession() = runTest {
-        val api = FakePortal(state = limitState, login = LoginResult.DeviceLimit(listOf(session)))
+    @Test fun nothingButTakeOverEverEndsTheOtherSession() = runTest {
+        val api = FakePortal(login = LoginResult.DeviceLimit(listOf(session)))
         val vm = vm(api, checkOnStart = true)
         settle()
         vm.refresh(force = true); settle()
         vm.connect(); settle()
         vm.disconnect(); settle()
-        assertFalse(api.calls.toString(), "endOther" in api.calls)
+        assertFalse(api.calls.toString(), api.calls.any { it.startsWith("takeOver") })
+    }
+
+    @Test fun aPassiveReadOfLoginRequiredKeepsTheOfferCard() = runTest {
+        val api = FakePortal(login = LoginResult.DeviceLimit(listOf(session)))
+        val vm = vm(api)
+        vm.connect(); settle()
+        assertEquals(listOf(session), vm.ui.value.deviceLimit)
+        vm.refresh(force = true); settle() // state() says LoginRequired (a fresh session sees no limit page)
+        assertEquals(listOf(session), vm.ui.value.deviceLimit)
+        assertEquals(Status.DEVICE_LIMIT, vm.ui.value.status)
+        api.state = loggedIn
+        vm.refresh(force = true); settle()
+        assertNull(vm.ui.value.deviceLimit) // once online the offer is gone
     }
 
     @Test fun connectWhenAlreadyLoggedInSendsNoLoginAtAll() = runTest {
@@ -791,34 +820,8 @@ class HomeViewModelTest {
         assertNull(vm.ui.value.message)
     }
 
-    @Test fun connectOnTheDeviceLimitPageSendsNoCredentialsEither() = runTest {
-        val api = FakePortal(state = limitState)
-        val vm = vm(api)
-        vm.connect()
-        settle()
-        assertEquals(listOf("state"), api.calls)
-        assertEquals(Status.DEVICE_LIMIT, vm.ui.value.status)
-        assertEquals(listOf(session), vm.ui.value.deviceLimit)
-    }
 
-    @Test fun endOtherSessionThatEndedButWhoseLoginFailedIsAConnectFailureNotACloseFailure() = runTest {
-        val api = FakePortal(state = limitState, login = LoginResult.Error(RuntimeException("hop")))
-        val vm = vm(api)
-        vm.endOtherSession()
-        settle()
-        assertEquals(R.string.msg_connect_failed, vm.ui.value.message)
-        assertEquals(5, api.calls.count { it.startsWith("login") }) // an error is retried like the device limit
-    }
 
-    @Test fun endOtherSessionWhenThisDeviceIsAlreadyOnlineJustConnects() = runTest {
-        val api = FakePortal(state = loggedIn)
-        val vm = vm(api)
-        vm.endOtherSession()
-        settle()
-        assertFalse("endOther" in api.calls)
-        assertEquals(Status.CONNECTED, vm.ui.value.status)
-        assertNull(vm.ui.value.message)
-    }
 
     @Test fun portalReadsFeedTheAppWideConnectionState() = runTest {
         val seen = mutableListOf<io.github.yyusufak.yurtnet.net.ConnState>()
@@ -827,8 +830,6 @@ class HomeViewModelTest {
         vm.refresh(force = true); settle()
         api.state = PortalState.LoginRequired
         vm.refresh(force = true); settle()
-        api.state = limitState
-        vm.refresh(force = true); settle()
         api.state = PortalState.Unreachable("x") // says nothing
         vm.refresh(force = true); settle()
         val off = vm(null, onConnState = { seen += it })
@@ -836,7 +837,6 @@ class HomeViewModelTest {
         assertEquals(
             listOf(
                 io.github.yyusufak.yurtnet.net.ConnState.CONNECTED,
-                io.github.yyusufak.yurtnet.net.ConnState.LOGIN_REQUIRED,
                 io.github.yyusufak.yurtnet.net.ConnState.LOGIN_REQUIRED,
                 io.github.yyusufak.yurtnet.net.ConnState.NOT_ON_GSB,
             ),

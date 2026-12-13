@@ -4,12 +4,11 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import io.github.yyusufak.yurtnet.R
 import io.github.yyusufak.yurtnet.core.ActiveSession
-import io.github.yyusufak.yurtnet.core.EndSessionFailedException
 import io.github.yyusufak.yurtnet.core.LoginResult
 import io.github.yyusufak.yurtnet.core.PortalApi
 import io.github.yyusufak.yurtnet.core.PortalState
 import io.github.yyusufak.yurtnet.core.Probe
-import io.github.yyusufak.yurtnet.core.takeOverSession
+import io.github.yyusufak.yurtnet.core.TakeOverResult
 import io.github.yyusufak.yurtnet.data.Profile
 import io.github.yyusufak.yurtnet.data.ProfileSource
 import io.github.yyusufak.yurtnet.data.StateCache
@@ -18,7 +17,6 @@ import io.github.yyusufak.yurtnet.net.PortalGate
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -50,9 +48,9 @@ import kotlinx.coroutines.launch
  *
  * Passive work (start, refresh) never clears or raises error banners; only user actions do.
  *
- * Device limit: when the portal says the account is open on another device, [HomeUiState.deviceLimit] lists that
- * session. Ending it ([endOtherSession]) is only ever done on the user's explicit confirmation in the UI; nothing
- * else (service, worker, widget, start) calls it. [pollWait] sleeps between the login retries that follow.
+ * Device limit: when a login answer says the account is open on another device, [HomeUiState.deviceLimit] lists
+ * that session. Ending it ([takeOver]) is only ever done on the user's explicit confirmation of that very session
+ * in the UI; nothing else (service, worker, widget, start) calls it. The portal's own polling lives in [PortalApi.takeOver].
  */
 class HomeViewModel(
     private val portal: suspend () -> PortalApi?,
@@ -81,8 +79,6 @@ class HomeViewModel(
     private val menuPreview: suspend () -> List<String> = { emptyList() },
     /** Told what the portal reads and logins reveal about the connection (the app-wide [ConnState], for the widget). */
     private val onConnState: (ConnState) -> Unit = {},
-    /** Sleeps between the login retries after the other session was ended; tests pass a no-op. */
-    private val pollWait: suspend (Long) -> Unit = { delay(it) },
 ) : ViewModel() {
 
     private val _ui = MutableStateFlow(HomeUiState())
@@ -113,11 +109,11 @@ class HomeViewModel(
     }
 
     /**
-     * The user confirmed ending the other device's session: ends it, then logs in with the selected profile
-     * (retrying for about 30 s while the portal still lists the old session). UI-only entry point.
+     * The user confirmed ending the listed session [confirmed] (the one the dialog showed): logs in, ends that very
+     * session if the portal still lists it, and logs in again until it works (about 30 s). UI-only entry point.
      */
-    fun endOtherSession() = launchExclusive(userAction = true) {
-        gate.withPortal { doEndOtherSession() }
+    fun takeOver(confirmed: ActiveSession) = launchExclusive(userAction = true) {
+        gate.withPortal { doTakeOver(confirmed) }
         onSessionChanged()
     }
 
@@ -235,36 +231,35 @@ class HomeViewModel(
             return
         }
         // Never log in blindly: a second login while this device is already online creates a device-limit situation.
-        when (val state = api.state()) {
-            is PortalState.LoggedIn -> {
-                _ui.update { it.copy(wrongCredentialsProfileId = null, deviceLimit = null) }
-                ignoringFailure { onLoginSucceeded(profile.id) }
-                apply(state, announce = true, profileId = profile.id)
-                return
-            }
-            // The portal's own answer is already known: sending the credentials again would land on the same page.
-            is PortalState.DeviceLimit -> {
-                handleLogin(api, profile, LoginResult.DeviceLimit(state.sessions), afterEnding = false)
-                return
-            }
-            else -> Unit
+        val state = api.state()
+        if (state is PortalState.LoggedIn) {
+            _ui.update { it.copy(wrongCredentialsProfileId = null, deviceLimit = null) }
+            ignoringFailure { onLoginSucceeded(profile.id) }
+            apply(state, announce = true, profileId = profile.id)
+            return
         }
-        handleLogin(api, profile, api.login(profile.tc, profile.password), afterEnding = false)
+        handleLogin(api, profile, api.login(profile.tc, profile.password))
     }
 
-    private suspend fun doEndOtherSession() {
+    private suspend fun doTakeOver(confirmed: ActiveSession) {
         val api = gsbApi(announce = true, confirmGsb = false) ?: return
         val profile = selectedProfile()
         if (profile == null) {
             _ui.update { it.copy(message = R.string.msg_add_profile_first) }
             return
         }
-        val result = api.takeOverSession(profile.tc, profile.password, wait = pollWait)
-        handleLogin(api, profile, result, afterEnding = true)
+        when (val result = api.takeOver(profile.tc, profile.password, confirmed)) {
+            is TakeOverResult.Done -> handleLogin(api, profile, result.login, afterEnding = true)
+            // The list changed under the dialog: nothing was ended; show what the portal lists now.
+            is TakeOverResult.ListChanged -> _ui.update {
+                it.copy(status = Status.DEVICE_LIMIT, deviceLimit = result.sessions, message = R.string.msg_end_other_list_changed)
+            }
+            TakeOverResult.EndFailed -> _ui.update { it.copy(message = R.string.msg_end_other_failed) }
+        }
     }
 
     /** What a finished login means for the screen. [afterEnding]: it followed an explicit "end the other session". */
-    private suspend fun handleLogin(api: PortalApi, profile: Profile, result: LoginResult, afterEnding: Boolean) {
+    private suspend fun handleLogin(api: PortalApi, profile: Profile, result: LoginResult, afterEnding: Boolean = false) {
         when (result) {
             LoginResult.Success -> {
                 _ui.update { it.copy(wrongCredentialsProfileId = null, deviceLimit = null) }
@@ -278,21 +273,20 @@ class HomeViewModel(
                 }
             }
             // Not a password problem: no lock. The screen offers to end the other session (the user decides).
-            is LoginResult.DeviceLimit -> _ui.update {
+            is LoginResult.DeviceLimit -> {
+                onConnState(ConnState.LOGIN_REQUIRED)
+                _ui.update {
                 it.copy(
                     status = Status.DEVICE_LIMIT,
                     deviceLimit = result.sessions,
                     message = if (afterEnding) R.string.msg_end_other_still_open else null,
                 )
+                }
             }
             is LoginResult.Rejected -> _ui.update {
                 it.copy(message = R.string.msg_login_rejected, messageDetail = result.message.ifBlank { null }, deviceLimit = null)
             }
-            is LoginResult.Error -> _ui.update {
-                // Only a failed end request is "could not close"; later failures are plain connect failures.
-                val endFailed = afterEnding && result.cause is EndSessionFailedException
-                it.copy(message = if (endFailed) R.string.msg_end_other_failed else R.string.msg_connect_failed)
-            }
+            is LoginResult.Error -> _ui.update { it.copy(message = R.string.msg_connect_failed) }
         }
     }
 
@@ -370,14 +364,11 @@ class HomeViewModel(
                     // A cache that cannot be written only costs the instant start next time.
                 }
             }
+            // The offer card (deviceLimit) stays: a passive read of "not logged in" must not take away the offer the
+            // user is about to use. A login result or a success replaces it.
             PortalState.LoginRequired -> {
                 onConnState(ConnState.LOGIN_REQUIRED)
-                _ui.update { it.copy(status = Status.LOGIN_REQUIRED, deviceLimit = null) }
-            }
-            // The account is open elsewhere: a status and the end-it offer (a card, not an error banner).
-            is PortalState.DeviceLimit -> {
-                onConnState(ConnState.LOGIN_REQUIRED)
-                _ui.update { it.copy(status = Status.DEVICE_LIMIT, deviceLimit = state.sessions) }
+                _ui.update { it.copy(status = if (it.deviceLimit != null) Status.DEVICE_LIMIT else Status.LOGIN_REQUIRED) }
             }
             is PortalState.Unknown -> _ui.update {
                 it.copy(status = Status.SITE_CHANGED, message = R.string.msg_site_changed)

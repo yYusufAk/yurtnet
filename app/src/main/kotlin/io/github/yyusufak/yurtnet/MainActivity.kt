@@ -257,7 +257,7 @@ class MainActivity : ComponentActivity() {
                             onSelectProfile = vm::selectProfile,
                             onNavigate = navigate,
                             onDismissDisclaimer = vm::dismissDisclaimer,
-                            onEndOtherSession = vm::endOtherSession,
+                            onEndOtherSession = vm::takeOver,
                         )
                     },
                     profiles = { onBack ->
