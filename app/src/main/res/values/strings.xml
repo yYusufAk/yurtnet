@@ -213,7 +213,38 @@
     <string name="nav_settings">Ayarlar</string>
     <string name="nav_menu">Menü</string>
     <string name="nav_back">Geri</string>
-    <string name="placeholder_soon">Bu ekran yakında</string>
+
+    <!-- Yemek menüsü -->
+    <string name="menu_title">Yemek menüsü</string>
+    <string name="menu_disclaimer">Resmi değildir; yurduna göre değişebilir.</string>
+    <string name="menu_prev_day">Önceki gün</string>
+    <string name="menu_next_day">Sonraki gün</string>
+    <string name="menu_today">Bugün</string>
+    <string name="menu_breakfast">Kahvaltı</string>
+    <string name="menu_dinner">Akşam</string>
+    <string name="menu_kcal">%1$d kcal</string>
+    <string name="menu_kcal_description">%1$d kilokalori</string>
+    <string name="menu_meal_none">Bu öğün için menü yok</string>
+    <string name="menu_day_none">Bu gün için menü yok</string>
+    <string name="menu_empty">Bu ay için %1$s menüsü henüz eklenmedi</string>
+    <string name="menu_contribute">Menüleri depoya sen de ekleyebilirsin: github.com/yYusufAk/yurtnet adresindeki menus/README.md dosyası nasıl yapılacağını anlatır.</string>
+    <string name="menu_month_view">Takvim</string>
+    <string name="menu_day_view">Gün</string>
+    <string name="menu_month_view_description">Ay görünümünü aç</string>
+    <string name="menu_day_view_description">Ay görünümünü kapat</string>
+    <string name="menu_prev_month">Önceki ay</string>
+    <string name="menu_next_month">Sonraki ay</string>
+    <string name="menu_cell_with_menu">%1$s, menü var</string>
+    <string name="menu_cell_without_menu">%1$s, menü yok</string>
+    <string name="menu_city_title">İlini seç</string>
+    <string name="menu_city_hint">Yurdunun bulunduğu ili seç; menü ona göre gösterilir.</string>
+    <string name="menu_city_search">İl ara</string>
+    <string name="menu_city_none">Eşleşen il yok</string>
+    <string name="menu_city_change">İli değiştir: %1$s</string>
+    <string name="menu_city_cancel">Vazgeç</string>
+    <string name="msg_menu_city_failed">İl kaydedilemedi, tekrar dene</string>
+    <string name="home_menu_title">Yemek menüsü · Akşam</string>
+    <string name="home_menu_none">Menü yok</string>
 
     <!-- Ana ekran widget'ı -->
     <string name="widget_description">Kalan kotayı gösterir ve tek dokunuşla bağlanır</string>

@@ -68,6 +68,8 @@ class HomeViewModel(
     /** True once the user dismissed the first-run "not official" notice (default: nothing to show). */
     disclaimerDismissed: Flow<Boolean> = flowOf(true),
     private val onDisclaimerDismissed: suspend () -> Unit = {},
+    /** Today's first two dinner items for the home card; reads files only (no network). Empty when there is none. */
+    private val menuPreview: suspend () -> List<String> = { emptyList() },
 ) : ViewModel() {
 
     private val _ui = MutableStateFlow(HomeUiState())
@@ -108,6 +110,23 @@ class HomeViewModel(
     fun refresh(force: Boolean = false) = launchExclusive(userAction = false) {
         if (!force && cacheIsFresh()) return@launchExclusive
         if (force) gate.withPortal { fetch() } else gate.tryWithPortal { fetch() }
+    }
+
+    private var menuJob: Job? = null
+
+    /** Looks today's dinner up again (Home entered or the app came back); lazily, never part of the cold start. */
+    fun reloadMenuPreview() {
+        menuJob?.cancel()
+        menuJob = viewModelScope.launch {
+            val lines = try {
+                menuPreview()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                emptyList()
+            }
+            _ui.update { it.copy(menuLines = lines) }
+        }
     }
 
     fun dismissDisclaimer() {

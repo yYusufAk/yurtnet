@@ -30,6 +30,8 @@ import io.github.yyusufak.yurtnet.ui.activity.ActivityScreen
 import io.github.yyusufak.yurtnet.ui.activity.ActivityViewModel
 import io.github.yyusufak.yurtnet.ui.home.HomeScreen
 import io.github.yyusufak.yurtnet.ui.home.HomeViewModel
+import io.github.yyusufak.yurtnet.ui.menu.MenuScreen
+import io.github.yyusufak.yurtnet.ui.menu.MenuViewModel
 import io.github.yyusufak.yurtnet.ui.profiles.ProfilesScreen
 import io.github.yyusufak.yurtnet.ui.quality.QualityScreen
 import io.github.yyusufak.yurtnet.ui.quality.QualityViewModel
@@ -76,6 +78,8 @@ class MainActivity : ComponentActivity() {
                     lockedIds = c.credentialLock.lockedIds,
                     disclaimerDismissed = c.appSettings.disclaimerDismissed,
                     onDisclaimerDismissed = c.appSettings::dismissDisclaimer,
+                    // Files only, on IO, and only after Home asked for it (see reloadMenuPreview): not part of the cold start.
+                    menuPreview = { withContext(Dispatchers.IO) { c.todayDinnerPreview() } },
                 )
             }
         }
@@ -158,6 +162,21 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    // Created on first use. Only the container is captured; the files are read and the download made off the main thread.
+    private val menu: MenuViewModel by viewModels {
+        viewModelFactory {
+            initializer {
+                val c = (application as YurtNetApp).container
+                MenuViewModel(
+                    city = c.menuSettings.city,
+                    saveCity = c.menuSettings::setCity,
+                    local = { city, month -> c.menuRepository.local(city, month) },
+                    refresh = { city, month -> c.menuRepository.refresh(city, month) },
+                )
+            }
+        }
+    }
+
     /** The answer does not matter: without the permission the service still runs, only its notification is hidden. */
     private val notificationPermission =
         registerForActivityResult(ActivityResultContracts.RequestPermission()) { }
@@ -225,6 +244,8 @@ class MainActivity : ComponentActivity() {
                 LifecycleEventEffect(Lifecycle.Event.ON_START) { vm.refresh() }
                 YurtNetNavHost(
                     home = { navigate ->
+                        // On entering Home (also coming back from another screen or the background) look today's dinner up again.
+                        LifecycleEventEffect(Lifecycle.Event.ON_START) { vm.reloadMenuPreview() }
                         HomeScreen(
                             state = state,
                             onConnect = {
@@ -285,6 +306,27 @@ class MainActivity : ComponentActivity() {
                         // Samples keep arriving while the app is in the background: read again on entering.
                         LaunchedEffect(Unit) { qualityVm.refresh() }
                         QualityScreen(state = qualityState, onClear = qualityVm::clearHistory, onBack = onBack)
+                    },
+                    menu = { onBack ->
+                        val menuVm = menu
+                        val menuState by menuVm.ui.collectAsStateWithLifecycle()
+                        // "Today" may have moved on since the view model was made.
+                        LaunchedEffect(Unit) { menuVm.onOpen() }
+                        MenuScreen(
+                            state = menuState,
+                            onBack = onBack,
+                            onPreviousDay = menuVm::previousDay,
+                            onNextDay = menuVm::nextDay,
+                            onToday = menuVm::goToday,
+                            onOpenMonthView = menuVm::openMonthView,
+                            onCloseMonthView = menuVm::closeMonthView,
+                            onPreviousMonth = menuVm::previousMonth,
+                            onNextMonth = menuVm::nextMonth,
+                            onPickDay = menuVm::pickDay,
+                            onChooseCity = menuVm::chooseCity,
+                            onChangeCity = menuVm::changeCity,
+                            onCancelChangeCity = menuVm::cancelChangeCity,
+                        )
                     },
                 )
             }

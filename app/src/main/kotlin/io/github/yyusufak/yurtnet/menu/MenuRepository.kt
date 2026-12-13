@@ -1,0 +1,199 @@
+package io.github.yyusufak.yurtnet.menu
+
+import io.github.yyusufak.yurtnet.core.MenuIndex
+import io.github.yyusufak.yurtnet.core.MenuParser
+import io.github.yyusufak.yurtnet.core.MonthMenu
+import io.github.yyusufak.yurtnet.data.MenuSettings
+import io.github.yyusufak.yurtnet.net.await
+import java.io.File
+import java.io.IOException
+import java.nio.file.AtomicMoveNotSupportedException
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
+import java.time.LocalDate
+import java.time.YearMonth
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+import okhttp3.HttpUrl
+import okhttp3.HttpUrl.Companion.toHttpUrl
+import okhttp3.OkHttpClient
+import okhttp3.Request
+
+/**
+ * Month menus of one province: what is on the phone ([local]: the cached download or the copy bundled in the
+ * APK, whichever is newer) and the daily top-up from GitHub ([refresh]).
+ *
+ * [local] never waits for the network, so the screen opens at once. [refresh] fetches `index.json` and, if it
+ * lists the month, the month's file; it does this at most once a day per (province, month) ([MenuSettings] keeps
+ * the day and the ETag) and only keeps a download that parses and really is that province and month. It never
+ * throws for network trouble (offline, GSBWIFI before login, 404 while the repository has no data): the caller
+ * simply keeps what [local] gave.
+ *
+ * Network policy: HTTPS only, [allowedHost] only (`raw.githubusercontent.com`), redirects off (a redirect is just
+ * a failed answer), bodies capped at [MAX_BYTES], a fixed User-Agent and nothing else: no cookies, no account,
+ * no device or personal data. The client is a plain one, not bound to the Wi-Fi network: the data is public.
+ *
+ * Cache: `<dir>/<yyyy-MM>/<city>.json`, written through a temp file and an atomic rename. [bundled] reads an
+ * asset by path (`menus/<yyyy-MM>/<city>.json`) and gives null when there is none.
+ */
+class MenuRepository(
+    private val dir: File,
+    private val bundled: (String) -> String?,
+    http: OkHttpClient,
+    private val memory: MenuSettings,
+    private val today: () -> LocalDate,
+    private val baseUrl: HttpUrl = BASE_URL.toHttpUrl(),
+    private val allowedHost: String = HOST,
+    private val httpsOnly: Boolean = true,
+) {
+    private val client: OkHttpClient = http.newBuilder()
+        .followRedirects(false)
+        .followSslRedirects(false)
+        .build()
+
+    /** One refresh at a time, so two screens (or a quick re-open) never write the same file together. */
+    private val lock = Mutex()
+
+    /** What is on the phone for [city] and [month]; null when there is nothing (yet). Reads files only. */
+    suspend fun local(city: String, month: YearMonth): MonthMenu? = withContext(Dispatchers.IO) {
+        if (!validKey(city)) return@withContext null
+        val cached = readCache(city, month)
+        val shipped = try {
+            bundled("menus/$month/$city.json")
+        } catch (e: IOException) {
+            null
+        }?.let { parseFor(it, city, month) }
+        when {
+            cached == null -> shipped
+            shipped == null -> cached
+            // A freshly installed APK may carry a newer month file than the one downloaded last week.
+            (shipped.updated ?: LocalDate.MIN) > (cached.updated ?: LocalDate.MIN) -> shipped
+            else -> cached
+        }
+    }
+
+    /** Tops the cache up from GitHub; true when a new file was stored (call [local] again). */
+    suspend fun refresh(city: String, month: YearMonth): Boolean {
+        if (!validKey(city)) return false
+        return lock.withLock {
+            val now = today()
+            if (memory.lastFetch(city, month) == now) return@withLock false
+            try {
+                withContext(Dispatchers.IO) { download(city, month, now) }
+            } catch (e: IOException) {
+                false // offline, timeout, blocked: try again at the next opening
+            }
+        }
+    }
+
+    private suspend fun download(city: String, month: YearMonth, now: LocalDate): Boolean {
+        val index = when (val r = get(baseUrl.resolve("index.json")!!, etag = null)) {
+            is Got.Text -> MenuIndex.parse(r.text) ?: return false // e.g. a login page: ask again later
+            Got.NotFound, Got.TooLarge -> {
+                memory.recordFetch(city, month, now, etag = null)
+                return false
+            }
+            Got.NotModified, Got.Error -> return false
+        }
+        if (month !in index[city].orEmpty()) {
+            memory.recordFetch(city, month, now, etag = null)
+            return false
+        }
+        val cached = readCache(city, month)
+        val etag = if (cached != null) memory.etag(city, month) else null
+        return when (val r = get(baseUrl.resolve("$month/$city.json")!!, etag)) {
+            is Got.Text -> {
+                if (MenuParser.parse(r.text) == null) return false // not a menu file at all: ask again later
+                if (parseFor(r.text, city, month) == null) {
+                    memory.recordFetch(city, month, now, etag = null) // a menu, but for another place or month
+                    return false
+                }
+                write(file(city, month), r.text)
+                memory.recordFetch(city, month, now, r.etag)
+                true
+            }
+            Got.NotModified -> {
+                memory.recordFetch(city, month, now, etag)
+                false
+            }
+            Got.NotFound, Got.TooLarge -> {
+                memory.recordFetch(city, month, now, etag = null)
+                false
+            }
+            Got.Error -> false
+        }
+    }
+
+    private sealed interface Got {
+        data class Text(val text: String, val etag: String?) : Got
+        data object NotModified : Got
+        data object NotFound : Got
+        data object TooLarge : Got
+        data object Error : Got
+    }
+
+    private suspend fun get(url: HttpUrl, etag: String?): Got {
+        if ((httpsOnly && !url.isHttps) || url.host != allowedHost) throw IOException("Blocked address")
+        val request = Request.Builder().url(url)
+            .header("User-Agent", USER_AGENT)
+            .apply { if (etag != null) header("If-None-Match", etag) }
+            .build()
+        return client.newCall(request).await().use { r ->
+            when (r.code) {
+                304 -> Got.NotModified
+                404 -> Got.NotFound
+                200 -> {
+                    val source = r.body?.source() ?: throw IOException("Empty response")
+                    source.request(MAX_BYTES + 1)
+                    if (source.buffer.size > MAX_BYTES) Got.TooLarge else Got.Text(source.readUtf8(), r.header("ETag"))
+                }
+                else -> Got.Error // 3xx (redirects are not followed), 429, 5xx ...
+            }
+        }
+    }
+
+    private fun file(city: String, month: YearMonth) = File(File(dir, month.toString()), "$city.json")
+
+    private fun readCache(city: String, month: YearMonth): MonthMenu? {
+        val f = file(city, month)
+        return try {
+            if (!f.isFile || f.length() > MAX_BYTES) null else parseFor(f.readText(), city, month)
+        } catch (e: IOException) {
+            null
+        }
+    }
+
+    /** The parsed month if the file really is [city]'s [month]; a misplaced file must never show as another place's menu. */
+    private fun parseFor(text: String, city: String, month: YearMonth): MonthMenu? =
+        MenuParser.parse(text)?.takeIf { it.month == month && it.city == city }
+
+    private fun write(target: File, text: String) {
+        val parent = target.parentFile ?: throw IOException("No directory")
+        if (!parent.isDirectory && !parent.mkdirs() && !parent.isDirectory) throw IOException("Cannot create $parent")
+        val tmp = File.createTempFile("menu-", ".tmp", parent)
+        try {
+            tmp.writeText(text)
+            try {
+                Files.move(tmp.toPath(), target.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
+            } catch (e: AtomicMoveNotSupportedException) {
+                Files.move(tmp.toPath(), target.toPath(), StandardCopyOption.REPLACE_EXISTING)
+            }
+        } finally {
+            tmp.delete() // gone after the move; removes the leftover after a failure
+        }
+    }
+
+    companion object {
+        const val HOST = "raw.githubusercontent.com"
+        const val BASE_URL = "https://raw.githubusercontent.com/yYusufAk/yurtnet/main/menus/"
+        const val USER_AGENT = "YurtNet"
+        const val MAX_BYTES = 1024L * 1024
+
+        private val KEY = Regex("[a-z]{2,30}")
+
+        /** Keys name files and URL parts: only what [io.github.yyusufak.yurtnet.core.Cities] can produce passes. */
+        fun validKey(city: String): Boolean = KEY.matches(city)
+    }
+}

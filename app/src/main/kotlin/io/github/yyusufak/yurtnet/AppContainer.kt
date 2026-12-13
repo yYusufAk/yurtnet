@@ -17,6 +17,12 @@ import io.github.yyusufak.yurtnet.data.AppSettings
 import io.github.yyusufak.yurtnet.data.AutoAttempts
 import io.github.yyusufak.yurtnet.data.CredentialLock
 import io.github.yyusufak.yurtnet.data.KeystoreCrypto
+import io.github.yyusufak.yurtnet.data.MenuSettings
+import io.github.yyusufak.yurtnet.core.dinnerPreview
+import io.github.yyusufak.yurtnet.menu.MenuRepository
+import java.time.LocalDate
+import java.time.YearMonth
+import java.time.ZoneId
 import io.github.yyusufak.yurtnet.data.PrefsCookieStore
 import io.github.yyusufak.yurtnet.data.Profile
 import io.github.yyusufak.yurtnet.data.ProfileRepository
@@ -84,6 +90,32 @@ class AppContainer(context: Context) {
     val stateCache: StateCache by lazy { StateCache(dataStore) }
     val themeSettings: ThemeSettings by lazy { ThemeSettings(dataStore) }
     val appSettings: AppSettings by lazy { AppSettings(dataStore) }
+    val menuSettings: MenuSettings by lazy { MenuSettings(dataStore) }
+
+    /** Month menus: files in `filesDir/menus`, the copy bundled in the APK, and the daily top-up from GitHub. */
+    val menuRepository: MenuRepository by lazy {
+        MenuRepository(
+            dir = File(appContext.filesDir, "menus"),
+            bundled = { path ->
+                try {
+                    appContext.assets.open(path).bufferedReader().use { it.readText() }
+                } catch (e: IOException) {
+                    null // no such asset
+                }
+            },
+            // A plain client: the menu is public data, so no portal cookies and no Wi-Fi binding.
+            http = PortalClient.defaultHttp(),
+            memory = menuSettings,
+            today = { LocalDate.now(ZoneId.systemDefault()) },
+        )
+    }
+
+    /** First two items of today's dinner for the home card, from files only (no network); empty when there is none. */
+    suspend fun todayDinnerPreview(): List<String> {
+        val city = menuSettings.city.first() ?: return emptyList()
+        val today = LocalDate.now(ZoneId.systemDefault())
+        return dinnerPreview(menuRepository.local(city, YearMonth.from(today)), today)
+    }
 
     /** When the last automatic login ran and how many failed in a row; shared by the service and the closed-app worker. */
     val autoAttempts: AutoAttempts by lazy { AutoAttempts(dataStore) }

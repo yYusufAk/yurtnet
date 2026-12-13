@@ -30,4 +30,6 @@ data class HomeUiState(
     val lockedProfiles: List<ProfileChoice> = emptyList(),
     /** The first-run "not official" notice is still to be shown. */
     val showDisclaimer: Boolean = false,
+    /** Today's first two dinner items (home card); null until the menu was looked up, empty when there is none. */
+    val menuLines: List<String>? = null,
 )

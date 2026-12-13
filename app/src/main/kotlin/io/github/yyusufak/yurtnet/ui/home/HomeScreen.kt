@@ -49,6 +49,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.yyusufak.yurtnet.R
@@ -109,6 +110,7 @@ fun HomeScreen(
                 ProfilePicker(state.profiles, state.selectedProfileId, onSelectProfile, onAdd = { onNavigate(Route.PROFILES) })
             }
             QuotaSection(state.quotas, state.updatedAtMs, state.cacheLoaded)
+            MenuCard(state.menuLines, onClick = { onNavigate(Route.MENU) })
             NavGrid(onNavigate)
         }
     }
@@ -375,6 +377,28 @@ private fun NavGrid(onNavigate: (Route) -> Unit) {
                             style = MaterialTheme.typography.titleSmall,
                         )
                     }
+                }
+            }
+        }
+    }
+}
+
+/** Today's dinner (first two items) or "Menü yok"; opens the meal menu. Keeps its height while the lookup runs. */
+@Composable
+private fun MenuCard(lines: List<String>?, onClick: () -> Unit) {
+    Card(
+        onClick = onClick,
+        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        shape = RoundedCornerShape(14.dp),
+    ) {
+        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(stringResource(R.string.home_menu_title), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+            when {
+                lines == null -> Text(" ", style = MaterialTheme.typography.bodyMedium)
+                lines.isEmpty() -> Text(stringResource(R.string.home_menu_none), style = MaterialTheme.typography.bodyMedium)
+                else -> lines.forEach {
+                    Text(it, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
         }

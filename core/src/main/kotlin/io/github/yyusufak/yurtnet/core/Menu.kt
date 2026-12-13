@@ -1,0 +1,133 @@
+package io.github.yyusufak.yurtnet.core
+
+import java.time.LocalDate
+import java.time.YearMonth
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.intOrNull
+
+/** One meal: ordered items; each item has one or more choices ("A / B"). [kcal] is optional (sources disagree on it). */
+data class Meal(val items: List<List<String>>, val kcal: Int?) {
+    /** One display line per item, its choices joined with " / ". */
+    fun labels(): List<String> = items.map { it.joinToString(" / ") }
+}
+
+data class DayMenu(val date: LocalDate, val breakfast: Meal?, val dinner: Meal?)
+
+data class MonthMenu(
+    val city: String,
+    val month: YearMonth,
+    val source: String?,
+    val updated: LocalDate?,
+    val days: Map<LocalDate, DayMenu>,
+)
+
+/** The first two dinner items of [date] as display lines (the home card), or nothing when there is no dinner. */
+fun dinnerPreview(menu: MonthMenu?, date: LocalDate): List<String> =
+    menu?.days?.get(date)?.dinner?.labels()?.take(2).orEmpty()
+
+/**
+ * Reads one month file of a city (`menus/<yyyy-MM>/<city>.json`, see menus/README.md). Uses kotlinx-serialization's
+ * element API, so no generated serializers are needed. Garbage or a file without city/month/days gives null; a
+ * single broken day is skipped, as is a day outside the file's month. Nothing here throws.
+ */
+object MenuParser {
+    fun parse(json: String): MonthMenu? {
+        val root = try {
+            Json.parseToJsonElement(json) as? JsonObject
+        } catch (e: IllegalArgumentException) {
+            null // SerializationException is an IllegalArgumentException
+        } ?: return null
+        val city = root.string("city")?.trim()?.lowercase()?.takeIf { it.isNotEmpty() } ?: return null
+        val month = root.string("month")?.let(::yearMonth) ?: return null
+        val daysJson = root["days"] as? JsonObject ?: return null
+        val days = HashMap<LocalDate, DayMenu>()
+        for ((key, value) in daysJson) {
+            val date = localDate(key) ?: continue
+            if (YearMonth.from(date) != month) continue
+            val day = day(date, value) ?: continue
+            days[date] = day
+        }
+        return MonthMenu(
+            city = city,
+            month = month,
+            source = root.string("source")?.takeIf { it.isNotBlank() },
+            updated = root.string("updated")?.let(::localDate),
+            days = days,
+        )
+    }
+
+    private fun day(date: LocalDate, element: JsonElement): DayMenu? {
+        val obj = element as? JsonObject ?: return null
+        val kcal = obj["kcal"] as? JsonObject
+        val breakfast = meal(obj["breakfast"], kcal?.get("breakfast"))
+        val dinner = meal(obj["dinner"], kcal?.get("dinner"))
+        if (breakfast === INVALID || dinner === INVALID) return null
+        if (breakfast == null && dinner == null) return null
+        return DayMenu(date, breakfast.takeIf { it !== INVALID }, dinner.takeIf { it !== INVALID })
+    }
+
+    /** null: the meal is absent (or empty); [INVALID]: present but not readable, which spoils the whole day. */
+    private fun meal(items: JsonElement?, kcal: JsonElement?): Meal? {
+        if (items == null || items is JsonNull) return null
+        val array = items as? JsonArray ?: return INVALID
+        val parsed = ArrayList<List<String>>()
+        for (item in array) {
+            val choices = when (item) {
+                is JsonPrimitive -> if (item.isString) listOf(item.content) else return INVALID
+                is JsonArray -> item.map { choice -> (choice as? JsonPrimitive)?.takeIf { it.isString }?.content ?: return INVALID }
+                else -> return INVALID
+            }.map { it.trim() }.filter { it.isNotEmpty() }
+            if (choices.isNotEmpty()) parsed += choices
+        }
+        if (parsed.isEmpty()) return null
+        val kcalValue = (kcal as? JsonPrimitive)?.takeIf { !it.isString }?.intOrNull?.takeIf { it in 1..9999 }
+        return Meal(parsed, kcalValue)
+    }
+
+    private val INVALID = Meal(emptyList(), null)
+
+    internal fun yearMonth(text: String): YearMonth? = try {
+        YearMonth.parse(text)
+    } catch (e: java.time.format.DateTimeParseException) {
+        null
+    }
+
+    private fun localDate(text: String): LocalDate? = try {
+        LocalDate.parse(text)
+    } catch (e: java.time.format.DateTimeParseException) {
+        null
+    }
+
+    private fun JsonObject.string(name: String): String? =
+        (this[name] as? JsonPrimitive)?.takeIf { it.isString }?.contentOrNull
+}
+
+/** `menus/index.json`: which months exist for which city (`{"cities":{"ankara":["2026-12"]}}`). */
+object MenuIndex {
+    private val KEY = Regex("[a-z]{2,30}")
+
+    /** City key to its months; null when the file is not an index. Entries that are not a valid key/month are skipped. */
+    fun parse(json: String): Map<String, Set<YearMonth>>? {
+        val root = try {
+            Json.parseToJsonElement(json) as? JsonObject
+        } catch (e: IllegalArgumentException) {
+            null
+        } ?: return null
+        val cities = root["cities"] as? JsonObject ?: return null
+        val result = HashMap<String, Set<YearMonth>>()
+        for ((key, value) in cities) {
+            if (!KEY.matches(key)) continue
+            val months = (value as? JsonArray)
+                ?.mapNotNull { (it as? JsonPrimitive)?.takeIf { p -> p.isString }?.content?.let(MenuParser::yearMonth) }
+                ?.toSet() ?: continue
+            result[key] = months
+        }
+        return result
+    }
+}

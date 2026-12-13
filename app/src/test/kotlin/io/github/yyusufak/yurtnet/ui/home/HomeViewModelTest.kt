@@ -123,6 +123,7 @@ class HomeViewModelTest {
         onLoginSucceeded: suspend (String) -> Unit = {},
         lockedIds: Flow<Set<String>> = kotlinx.coroutines.flow.flowOf(emptySet()),
         disclaimerDismissed: Flow<Boolean> = kotlinx.coroutines.flow.flowOf(true),
+        menuPreview: suspend () -> List<String> = { emptyList() },
         onDisclaimerDismissed: suspend () -> Unit = {},
     ) = HomeViewModel(
         portal = { providerCalls?.add(Unit); portal },
@@ -141,6 +142,7 @@ class HomeViewModelTest {
         lockedIds = lockedIds,
         disclaimerDismissed = disclaimerDismissed,
         onDisclaimerDismissed = onDisclaimerDismissed,
+        menuPreview = menuPreview,
     )
 
     private fun TestScope.settle() = advanceUntilIdle()
@@ -169,6 +171,34 @@ class HomeViewModelTest {
         settle()
         assertEquals(1, saved.size)
         assertFalse(v.ui.value.showDisclaimer)
+    }
+
+    @Test fun menuPreviewIsNotLoadedUntilAsked() = runTest {
+        var asked = 0
+        val v = vm(null, menuPreview = { asked++; listOf("A", "B") })
+        settle()
+        assertEquals(0, asked)
+        assertNull(v.ui.value.menuLines)
+        v.reloadMenuPreview()
+        settle()
+        assertEquals(listOf("A", "B"), v.ui.value.menuLines)
+    }
+
+    @Test fun menuPreviewFailureMeansNoMenu() = runTest {
+        val v = vm(null, menuPreview = { error("disk") })
+        v.reloadMenuPreview()
+        settle()
+        assertEquals(emptyList<String>(), v.ui.value.menuLines)
+    }
+
+    @Test fun menuPreviewFollowsTheLatestLookup() = runTest {
+        var lines = listOf("Old")
+        val v = vm(null, menuPreview = { delay(100); lines })
+        v.reloadMenuPreview()
+        lines = listOf("New")
+        v.reloadMenuPreview() // the first one is cancelled
+        settle()
+        assertEquals(listOf("New"), v.ui.value.menuLines)
     }
 
     @Test fun disclaimerStaysHiddenOnLaterRuns() = runTest {
