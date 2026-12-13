@@ -10,6 +10,8 @@ import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.preferencesDataStoreFile
 import io.github.yyusufak.yurtnet.core.PortalApi
 import io.github.yyusufak.yurtnet.core.PortalClient
+import io.github.yyusufak.yurtnet.data.AppSettings
+import io.github.yyusufak.yurtnet.data.CredentialLock
 import io.github.yyusufak.yurtnet.data.KeystoreCrypto
 import io.github.yyusufak.yurtnet.data.PrefsCookieStore
 import io.github.yyusufak.yurtnet.data.ProfileRepository
@@ -19,6 +21,10 @@ import io.github.yyusufak.yurtnet.net.ConnectivityProbe
 import io.github.yyusufak.yurtnet.net.GsbDetector
 import io.github.yyusufak.yurtnet.net.PortalGate
 import io.github.yyusufak.yurtnet.net.WifiNetworks
+import io.github.yyusufak.yurtnet.service.ProbeSample
+import io.github.yyusufak.yurtnet.service.ReconnectService
+import io.github.yyusufak.yurtnet.service.ReconnectTrigger
+import io.github.yyusufak.yurtnet.service.StatusNotification
 import java.io.File
 import java.io.IOException
 import kotlinx.coroutines.CoroutineScope
@@ -26,6 +32,7 @@ import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.async
 
 /** Hand-wired dependencies, one per process. Every member is lazy so nothing heavy happens at app start. */
@@ -53,6 +60,42 @@ class AppContainer(context: Context) {
     }
     val stateCache: StateCache by lazy { StateCache(dataStore) }
     val themeSettings: ThemeSettings by lazy { ThemeSettings(dataStore) }
+    val appSettings: AppSettings by lazy { AppSettings(dataStore) }
+
+    /** Profiles whose password the portal refused; the reconnect service never logs in with them. */
+    val credentialLock: CredentialLock by lazy { CredentialLock(dataStore) }
+
+    /** One entry per connectivity probe of the reconnect service; the quality history (Task 15) collects it. */
+    val probeSamples = MutableSharedFlow<ProbeSample>(extraBufferCapacity = 64)
+
+    /** Starts and stops the reconnect service; remembers a deliberate disconnect. */
+    val reconnectTrigger: ReconnectTrigger by lazy {
+        ReconnectTrigger(
+            autoReconnect = { appSettings.autoReconnect.first() },
+            start = { ReconnectService.start(appContext) },
+            stop = { ReconnectService.stop(appContext) },
+            scope = scope,
+        )
+    }
+
+    /** Any login (service, Connect, profile switch) was refused for a wrong password. */
+    suspend fun onWrongCredentials(profileId: String) = credentialLock.lock(profileId)
+
+    /**
+     * A manual login worked: lift the profile's lock and its notification, and (re)start auto-reconnect, which
+     * the user's own Connect also un-pauses.
+     */
+    suspend fun onLoginSucceeded(profileId: String) {
+        credentialLock.clear(profileId)
+        StatusNotification.cancelWrongPassword(appContext)
+        reconnectTrigger.onGsbConfirmed()
+    }
+
+    /** The profile was deleted, or (Task 12) its credentials were edited: its lock no longer applies. */
+    suspend fun clearCredentialLock(profileId: String) {
+        credentialLock.clear(profileId)
+        StatusNotification.cancelWrongPassword(appContext)
+    }
 
     val wifi: WifiNetworks by lazy {
         WifiNetworks(appContext.getSystemService(ConnectivityManager::class.java))

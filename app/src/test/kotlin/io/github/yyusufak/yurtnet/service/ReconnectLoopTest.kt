@@ -1,0 +1,214 @@
+package io.github.yyusufak.yurtnet.service
+
+import io.github.yyusufak.yurtnet.core.LoginResult
+import io.github.yyusufak.yurtnet.core.Probe
+import io.github.yyusufak.yurtnet.core.ReconnectPolicy
+import io.github.yyusufak.yurtnet.data.Profile
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class ReconnectLoopTest {
+
+    private val alice = Profile("a", "Ali", "11111111111", "pwA")
+    private val bob = Profile("b", "Bob", "22222222222", "pwB")
+
+    /** Drives [ReconnectLoop] with scripted probes and logins on a fake clock. */
+    private class Harness {
+        var now = 1_000_000L
+        var probeCost = 0L
+        var probes = ArrayDeque<Probe>()
+        var probeThrows = false
+        var selected: Profile? = null
+        val locked = mutableSetOf<String>()
+        var paused = false
+        var loginResults = ArrayDeque<LoginResult>()
+        val logins = mutableListOf<Profile>()
+        var loggedInCount = 0
+        val samples = mutableListOf<ProbeSample>()
+        val statuses = mutableListOf<ServiceStatus>()
+
+        val loop = ReconnectLoop(
+            policy = ReconnectPolicy(),
+            probe = {
+                now += probeCost
+                if (probeThrows) error("boom")
+                probes.removeFirst()
+            },
+            profile = { selected },
+            isLocked = { it in locked },
+            lock = { locked += it },
+            login = { p ->
+                logins += p
+                loginResults.removeFirst()
+            },
+            onLoggedIn = { loggedInCount++ },
+            isPaused = { paused },
+            clock = { now },
+            wallClock = { now + 5 },
+            onSample = { samples += it },
+            onStatus = { statuses += it },
+        )
+
+        /** One 30 s round. */
+        suspend fun round(probe: Probe, vararg login: LoginResult): StepResult {
+            probes += probe
+            loginResults += login
+            val r = loop.step()
+            now += 30_000
+            return r
+        }
+    }
+
+    @Test fun captiveLogsInOnceThenBacksOff() = runTest {
+        val h = Harness().apply { selected = alice }
+        assertEquals(StepResult.Continue, h.round(Probe.CaptivePortal, LoginResult.Error(RuntimeException("x"))))
+        assertEquals(1, h.logins.size)
+        // 30 s later: still captive, but the 60 s minimum interval has not passed.
+        assertEquals(StepResult.Continue, h.round(Probe.CaptivePortal))
+        assertEquals(1, h.logins.size)
+        assertEquals(ServiceStatus.RetryLater, h.statuses.last())
+        // 60 s after the first attempt: allowed again.
+        assertEquals(StepResult.Continue, h.round(Probe.CaptivePortal, LoginResult.Error(RuntimeException("x"))))
+        assertEquals(2, h.logins.size)
+    }
+
+    @Test fun repeatedFailuresBackOffBeyondSixtySeconds() = runTest {
+        val h = Harness().apply { selected = alice }
+        // Each failed attempt, then idle rounds until the next attempt; count attempts over 20 minutes.
+        repeat(40) {
+            h.probes += Probe.CaptivePortal
+            h.loginResults += LoginResult.Error(RuntimeException("x"))
+            h.loop.step()
+            h.now += 30_000
+        }
+        // Without back-off 20 minutes at 60 s would be 20 attempts; with it clearly fewer.
+        assertTrue("attempts=${h.logins.size}", h.logins.size in 6..11)
+    }
+
+    @Test fun successButStillCaptiveCountsAsFailure() = runTest {
+        val h = Harness().apply { selected = alice }
+        // Every login "succeeds" but the very next probe is captive again: must still back off, not loop at 60 s.
+        repeat(40) {
+            h.probes += Probe.CaptivePortal
+            h.loginResults += LoginResult.Success
+            h.loop.step()
+            h.now += 30_000
+        }
+        assertTrue("attempts=${h.logins.size}", h.logins.size in 6..11)
+    }
+
+    @Test fun successThenOnlineResetsFailures() = runTest {
+        val h = Harness().apply { selected = alice }
+        h.round(Probe.CaptivePortal, LoginResult.Success)
+        assertEquals(1, h.loggedInCount)
+        h.round(Probe.Online)
+        // Session dropped later: the first attempt after being online again is not delayed by old failures.
+        h.now += 120_000
+        h.round(Probe.CaptivePortal, LoginResult.Success)
+        assertEquals(2, h.logins.size)
+        assertEquals(2, h.loggedInCount)
+    }
+
+    @Test fun lockedProfileNeverLogsInAndStops() = runTest {
+        val h = Harness().apply { selected = alice; locked += "a" }
+        val r = h.round(Probe.CaptivePortal)
+        assertEquals(StepResult.Stop(LoopStop.WRONG_CREDENTIALS), r)
+        assertTrue(h.logins.isEmpty())
+    }
+
+    @Test fun lockOfAnotherProfileDoesNotBlock() = runTest {
+        val h = Harness().apply { selected = bob; locked += "a" }
+        assertEquals(StepResult.Continue, h.round(Probe.CaptivePortal, LoginResult.Success))
+        assertEquals(listOf(bob), h.logins)
+    }
+
+    @Test fun userPausedStopsWithoutProbingOrLogin() = runTest {
+        val h = Harness().apply { selected = alice; paused = true }
+        assertEquals(StepResult.Stop(LoopStop.USER_PAUSED), h.loop.step())
+        assertTrue(h.logins.isEmpty())
+        assertTrue(h.samples.isEmpty())
+    }
+
+    @Test fun pauseDuringLoginStopsButStillLocksARefusedPassword() = runTest {
+        val h = Harness()
+        val loop = ReconnectLoop(
+            policy = ReconnectPolicy(), probe = { Probe.CaptivePortal }, profile = { alice },
+            isLocked = { false }, lock = { h.locked += it },
+            login = { h.paused = true; LoginResult.WrongCredentials("x") },
+            onLoggedIn = {}, isPaused = { h.paused }, clock = { h.now }, wallClock = { h.now },
+            onSample = {}, onStatus = {},
+        )
+        assertEquals(StepResult.Stop(LoopStop.USER_PAUSED), loop.step())
+        assertEquals(setOf("a"), h.locked)
+    }
+
+    @Test fun noWifiStops() = runTest {
+        val h = Harness().apply { selected = alice }
+        assertEquals(StepResult.Stop(LoopStop.LEFT_GSB), h.round(Probe.NoWifi))
+        assertEquals(ServiceStatus.NotOnGsb, h.statuses.last())
+        assertTrue(h.logins.isEmpty())
+    }
+
+    @Test fun wrongCredentialsLocksAndStops() = runTest {
+        val h = Harness().apply { selected = alice }
+        val r = h.round(Probe.CaptivePortal, LoginResult.WrongCredentials("x"))
+        assertEquals(StepResult.Stop(LoopStop.WRONG_CREDENTIALS), r)
+        assertEquals(setOf("a"), h.locked)
+        assertEquals(0, h.loggedInCount)
+    }
+
+    @Test fun captiveWithoutProfileStops() = runTest {
+        val h = Harness().apply { selected = null }
+        assertEquals(StepResult.Stop(LoopStop.NO_PROFILE), h.round(Probe.CaptivePortal))
+        assertTrue(h.logins.isEmpty())
+    }
+
+    @Test fun onlineWaitsAndReportsLatency() = runTest {
+        val h = Harness().apply { selected = alice; probeCost = 48 }
+        assertEquals(StepResult.Continue, h.round(Probe.Online))
+        assertEquals(ServiceStatus.Connected(48), h.statuses.last())
+        assertEquals(listOf(ProbeSample(1_000_048 + 5, 48)), h.samples)
+        assertTrue(h.logins.isEmpty())
+    }
+
+    @Test fun nonOnlineProbesEmitNullLatency() = runTest {
+        val h = Harness().apply { selected = alice; probeCost = 10 }
+        h.round(Probe.CaptivePortal, LoginResult.Error(RuntimeException("x")))
+        assertNull(h.samples.single().latencyMs)
+    }
+
+    @Test fun loggingInStatusIsShownDuringLogin() = runTest {
+        val h = Harness().apply { selected = alice }
+        h.round(Probe.CaptivePortal, LoginResult.Success)
+        assertEquals(listOf(ServiceStatus.LoggingIn, ServiceStatus.Connected(null)), h.statuses)
+    }
+
+    @Test fun probeFailureSkipsTheRound() = runTest {
+        val h = Harness().apply { selected = alice; probeThrows = true }
+        assertEquals(StepResult.Continue, h.loop.step())
+        assertTrue(h.logins.isEmpty())
+        assertNull(h.samples.single().latencyMs)
+    }
+
+    @Test fun changingTheProfileResetsTheBackOff() = runTest {
+        val h = Harness().apply { selected = alice }
+        h.round(Probe.CaptivePortal, LoginResult.Error(RuntimeException("x")))
+        h.selected = bob
+        // 30 s later, normally still inside the 60 s window; a new profile gets its attempt at once.
+        h.round(Probe.CaptivePortal, LoginResult.Success)
+        assertEquals(listOf(alice, bob), h.logins)
+    }
+
+    @Test fun resetClearsBackOff() = runTest {
+        val h = Harness().apply { selected = alice }
+        h.round(Probe.CaptivePortal, LoginResult.Error(RuntimeException("x")))
+        h.loop.reset()
+        h.round(Probe.CaptivePortal, LoginResult.Success)
+        assertEquals(2, h.logins.size)
+        assertFalse(h.locked.isNotEmpty())
+    }
+}

@@ -118,6 +118,9 @@ class HomeViewModelTest {
         gate: PortalGate = PortalGate(),
         portalChanged: Flow<Unit> = emptyFlow(),
         onSessionChanged: () -> Unit = {},
+        onUserDisconnect: () -> Unit = {},
+        onWrongCredentials: suspend (String) -> Unit = {},
+        onLoginSucceeded: suspend (String) -> Unit = {},
     ) = HomeViewModel(
         portal = { providerCalls?.add(Unit); portal },
         probe = probe,
@@ -129,6 +132,9 @@ class HomeViewModelTest {
         gate = gate,
         portalChanged = portalChanged,
         onSessionChanged = onSessionChanged,
+        onUserDisconnect = onUserDisconnect,
+        onWrongCredentials = onWrongCredentials,
+        onLoginSucceeded = onLoginSucceeded,
     )
 
     private fun TestScope.settle() = advanceUntilIdle()
@@ -369,6 +375,50 @@ class HomeViewModelTest {
         assertEquals(R.string.msg_wrong_password, vm.ui.value.message)
         assertEquals("a", vm.ui.value.wrongCredentialsProfileId)
         assertEquals(listOf("login:11111111111:pwA"), api.calls) // no state() after a failed login
+    }
+
+    @Test fun wrongPasswordSetsTheLockAndSuccessLiftsIt() = runTest {
+        val api = FakePortal(login = LoginResult.WrongCredentials("x"), state = loggedIn)
+        val locked = mutableListOf<String>()
+        val lifted = mutableListOf<String>()
+        val vm = vm(api, onWrongCredentials = { locked += it }, onLoginSucceeded = { lifted += it })
+        vm.connect(); settle()
+        assertEquals(listOf("a"), locked)
+        assertTrue(lifted.isEmpty())
+        api.login = LoginResult.Success
+        vm.connect(); settle()
+        assertEquals(listOf("a"), lifted)
+        assertEquals(listOf("a"), locked)
+    }
+
+    @Test fun failingLockStoreDoesNotBreakTheLogin() = runTest {
+        val vm = vm(FakePortal(state = loggedIn), onLoginSucceeded = { error("disk") })
+        vm.connect(); settle()
+        assertEquals(Status.CONNECTED, vm.ui.value.status)
+        assertNull(vm.ui.value.message)
+    }
+
+    @Test fun disconnectPausesAutoReconnectAndDoesNotConfirmGsb() = runTest {
+        val api = FakePortal(state = PortalState.LoginRequired)
+        var pauses = 0
+        var gsb = 0
+        val order = mutableListOf<String>()
+        val vm = vm(
+            api, onGsb = { gsb++ },
+            onUserDisconnect = { pauses++; order += "pause:" + api.calls.joinToString() },
+        )
+        vm.disconnect(); settle()
+        assertEquals(1, pauses)
+        assertEquals(0, gsb) // Kes is not "the app is in use on GSB": it must not (re)start the service
+        assertEquals(listOf("pause:"), order) // paused before the first portal request
+        assertEquals(listOf("logout", "state"), api.calls)
+    }
+
+    @Test fun connectConfirmsGsbForTheService() = runTest {
+        var gsb = 0
+        val vm = vm(FakePortal(state = loggedIn), onGsb = { gsb++ })
+        vm.connect(); settle()
+        assertEquals(1, gsb)
     }
 
     @Test fun rejectedAndErrorAreReported() = runTest {

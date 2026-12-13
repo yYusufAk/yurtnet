@@ -1,0 +1,34 @@
+package io.github.yyusufak.yurtnet.data
+
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class CredentialLockTest {
+    @Test fun nothingLockedByDefault() = runTest {
+        assertFalse(CredentialLock(MemoryDataStore()).isLocked("a"))
+    }
+
+    @Test fun lockIsPerProfileAndClears() = runTest {
+        val lock = CredentialLock(MemoryDataStore())
+        lock.lock("a")
+        assertTrue(lock.isLocked("a"))
+        assertFalse(lock.isLocked("b"))
+        lock.lock("b")
+        lock.clear("a")
+        assertFalse(lock.isLocked("a"))
+        assertEquals(setOf("b"), lock.lockedIds.first())
+        lock.clear("zzz") // unknown id: no-op
+        assertEquals(setOf("b"), lock.lockedIds.first())
+    }
+
+    @Test fun survivesANewInstanceOverTheSameStore() = runTest {
+        // Same store = same file: what a process restart looks like.
+        val store = MemoryDataStore()
+        CredentialLock(store).lock("a")
+        assertTrue(CredentialLock(store).isLocked("a"))
+    }
+}

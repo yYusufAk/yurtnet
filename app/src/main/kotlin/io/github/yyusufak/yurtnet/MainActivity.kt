@@ -1,19 +1,25 @@
 package io.github.yyusufak.yurtnet
 
+import android.Manifest
+import android.content.pm.PackageManager
 import android.graphics.Color
+import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.lifecycle.Lifecycle
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import io.github.yyusufak.yurtnet.ui.YurtNetNavHost
@@ -26,7 +32,9 @@ import io.github.yyusufak.yurtnet.ui.profiles.ProfilesViewModel
 import io.github.yyusufak.yurtnet.ui.theme.ThemeMode
 import io.github.yyusufak.yurtnet.ui.theme.YurtNetTheme
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.merge
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /**
@@ -49,6 +57,10 @@ class MainActivity : ComponentActivity() {
                     gate = c.portalGate,
                     portalChanged = c.portalChanged,
                     onSessionChanged = { c.sessionChanged.tryEmit(Unit) },
+                    onGsbConfirmed = { c.reconnectTrigger.onGsbConfirmed() },
+                    onUserDisconnect = { c.reconnectTrigger.onUserDisconnect() },
+                    onWrongCredentials = c::onWrongCredentials,
+                    onLoginSucceeded = c::onLoginSucceeded,
                 )
             }
         }
@@ -67,6 +79,9 @@ class MainActivity : ComponentActivity() {
                     gate = c.portalGate,
                     onPortalChanged = { c.portalChanged.tryEmit(Unit) },
                     defaultAlias = { app.getString(R.string.profile_default_alias, it) },
+                    onWrongCredentials = c::onWrongCredentials,
+                    onLoginSucceeded = c::onLoginSucceeded,
+                    onProfileRemoved = c::clearCredentialLock,
                 )
             }
         }
@@ -86,9 +101,34 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    /** The answer does not matter: without the permission the service still runs, only its notification is hidden. */
+    private val notificationPermission =
+        registerForActivityResult(ActivityResultContracts.RequestPermission()) { }
+
+    /** Asks for POST_NOTIFICATIONS (API 33+) at the first Connect, once ever, so denial is not nagged. */
+    private fun askNotificationPermissionOnce() {
+        if (Build.VERSION.SDK_INT < 33) return
+        val granted = ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) ==
+            PackageManager.PERMISSION_GRANTED
+        if (granted) return
+        lifecycleScope.launch {
+            val settings = container.appSettings
+            if (settings.notificationPermissionAsked.first()) return@launch
+            settings.markNotificationPermissionAsked()
+            notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        if (savedInstanceState == null) {
+            // Cold start: the start probe path (fresh cache) never calls onGsbConfirmed, so check once here, off the
+            // main thread, whether we are on GSB Wi-Fi and let the trigger start the reconnect service.
+            lifecycleScope.launch(Dispatchers.IO) {
+                if (container.gsbDetector.gsbNetwork() != null) container.reconnectTrigger.onGsbConfirmed()
+            }
+        }
         val vm = home
         val themeSettings = container.themeSettings
         setContent {
@@ -110,7 +150,10 @@ class MainActivity : ComponentActivity() {
                     home = { navigate ->
                         HomeScreen(
                             state = state,
-                            onConnect = vm::connect,
+                            onConnect = {
+                                askNotificationPermissionOnce()
+                                vm.connect()
+                            },
                             onDisconnect = vm::disconnect,
                             onSelectProfile = vm::selectProfile,
                             onNavigate = navigate,

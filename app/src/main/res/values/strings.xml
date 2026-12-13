@@ -76,6 +76,19 @@
     <string name="activity_transfer_description">İndirme %1$s, yükleme %2$s</string>
     <string name="activity_transfer">%1$s ↓ %2$s ↑</string>
 
+    <!-- Oto-bağlanma servisi -->
+    <string name="notif_channel_status">Bağlantı durumu</string>
+    <string name="notif_channel_status_desc">GSBWIFI oturumu düşünce yeniden giriş yapan servisin durumu</string>
+    <string name="notif_channel_alert">Uyarılar</string>
+    <string name="notif_channel_alert_desc">Oto-bağlanma durduğunda bildirir</string>
+    <string name="notif_connected">Bağlı</string>
+    <string name="notif_connected_ms">Bağlı · %1$d ms</string>
+    <string name="notif_logging_in">Giriş yapılıyor…</string>
+    <string name="notif_retry_later">Giriş yapılamadı, tekrar denenecek</string>
+    <string name="notif_not_on_gsb">GSBWIFI\'a bağlı değil</string>
+    <string name="notif_wrong_password">Şifre hatalı, oto-bağlanma durdu</string>
+    <string name="notif_wrong_password_text">Profilini düzeltip Bağlan\'a bas. Hesabın kilitlenmesin diye tekrar denenmeyecek</string>
+
     <!-- Gezinme -->
     <string name="nav_home">Ana ekran</string>
     <string name="nav_profiles">Profiller</string>

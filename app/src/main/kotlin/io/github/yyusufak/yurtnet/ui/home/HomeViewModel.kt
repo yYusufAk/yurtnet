@@ -29,7 +29,8 @@ import kotlinx.coroutines.launch
  *
  * [portal] yields a client bound to the GSB Wi-Fi network, or null when we are not on it; a null result ends
  * the action without any request. [profiles] is a suspend getter because the profile store is built off the
- * main thread. [onGsbConfirmed] fires whenever a portal client was obtained, i.e. we are on GSB Wi-Fi.
+ * main thread. [onGsbConfirmed] fires whenever a portal client was obtained for something other than a
+ * disconnect, i.e. we are on GSB Wi-Fi and the app is in use (it starts the auto-reconnect service).
  * [probe] is the cheap connectivity check (null result = unknown); it is used on start when the cached quota
  * is fresh, so that opening the app does not cost a portal request. With a stale or empty cache one
  * `state()` call is made, which is also the quota fetch. Later [refresh] calls are throttled the same way.
@@ -53,6 +54,12 @@ class HomeViewModel(
     portalChanged: Flow<Unit> = emptyFlow(),
     /** Fired after a user connect or disconnect finished (also when it failed: the session may have changed). */
     private val onSessionChanged: () -> Unit = {},
+    /** The user tapped Kes: the auto-reconnect service must stop and stay off until the next [onGsbConfirmed]. */
+    private val onUserDisconnect: () -> Unit = {},
+    /** The portal refused this profile's password (any login: lets the service never retry it). */
+    private val onWrongCredentials: suspend (profileId: String) -> Unit = {},
+    /** A login with this profile worked: whatever lock it had is lifted. */
+    private val onLoginSucceeded: suspend (profileId: String) -> Unit = {},
 ) : ViewModel() {
 
     private val _ui = MutableStateFlow(HomeUiState())
@@ -80,6 +87,8 @@ class HomeViewModel(
     }
 
     fun disconnect() = launchExclusive(userAction = true) {
+        // Before the gate: nothing may log back in between our logout and the service learning about it.
+        onUserDisconnect()
         gate.withPortal { doDisconnect() }
         onSessionChanged()
     }
@@ -161,10 +170,12 @@ class HomeViewModel(
         when (val result = api.login(profile.tc, profile.password)) {
             LoginResult.Success -> {
                 _ui.update { it.copy(wrongCredentialsProfileId = null) }
+                ignoringFailure { onLoginSucceeded(profile.id) }
                 apply(api.state(), announce = true)
             }
-            is LoginResult.WrongCredentials -> _ui.update {
-                it.copy(message = R.string.msg_wrong_password, wrongCredentialsProfileId = profile.id)
+            is LoginResult.WrongCredentials -> {
+                ignoringFailure { onWrongCredentials(profile.id) }
+                _ui.update { it.copy(message = R.string.msg_wrong_password, wrongCredentialsProfileId = profile.id) }
             }
             is LoginResult.Rejected -> _ui.update {
                 it.copy(message = R.string.msg_login_rejected, messageDetail = result.message.ifBlank { null })
@@ -174,11 +185,22 @@ class HomeViewModel(
     }
 
     private suspend fun doDisconnect() {
-        val api = gsbApi(announce = true) ?: return
+        val api = gsbApi(announce = true, confirmGsb = false) ?: return
         if (api.logout()) {
             apply(api.state(), announce = true)
         } else {
             _ui.update { it.copy(message = R.string.msg_disconnect_failed) }
+        }
+    }
+
+    /** The lock store failing must not break a login that already happened. */
+    private suspend fun ignoringFailure(block: suspend () -> Unit) {
+        try {
+            block()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            // Nothing sensible to do; the next login attempt sets or clears the lock again.
         }
     }
 
@@ -200,7 +222,7 @@ class HomeViewModel(
         apply(api.state(), announce = false)
     }
 
-    private suspend fun gsbApi(announce: Boolean): PortalApi? {
+    private suspend fun gsbApi(announce: Boolean, confirmGsb: Boolean = true): PortalApi? {
         val api = try {
             portal()
         } catch (e: CancellationException) {
@@ -214,7 +236,7 @@ class HomeViewModel(
             }
             return null
         }
-        onGsbConfirmed()
+        if (confirmGsb) onGsbConfirmed()
         return api
     }
 

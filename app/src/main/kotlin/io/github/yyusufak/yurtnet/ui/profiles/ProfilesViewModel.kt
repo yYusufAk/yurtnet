@@ -34,7 +34,7 @@ data class ProfilesUiState(
     @StringRes val formError: Int? = null,
     /** Bumped after each successful add so the form can clear itself. */
     val formVersion: Int = 0,
-    /** Set when the portal refused this profile's password (Task 11 builds the per-profile lock on it). */
+    /** Set when the portal refused this profile's password; the persistent lock lives in CredentialLock. */
     val wrongCredentialsProfileId: String? = null,
     val loadFailed: Boolean = false,
     val loaded: Boolean = false,
@@ -61,6 +61,12 @@ class ProfilesViewModel(
     private val gate: PortalGate = PortalGate(),
     private val onPortalChanged: () -> Unit = {},
     private val defaultAlias: (Int) -> String = { "Profil $it" },
+    /** The portal refused this profile's password: it gets the persistent lock the service respects. */
+    private val onWrongCredentials: suspend (profileId: String) -> Unit = {},
+    /** A login with this profile worked: its lock is lifted. */
+    private val onLoginSucceeded: suspend (profileId: String) -> Unit = {},
+    /** The profile was deleted: its lock goes with it. */
+    private val onProfileRemoved: suspend (profileId: String) -> Unit = {},
 ) : ViewModel() {
 
     private val _ui = MutableStateFlow(ProfilesUiState())
@@ -98,6 +104,7 @@ class ProfilesViewModel(
         viewModelScope.launch {
             try {
                 if (store().remove(id)) {
+                    ignoringFailure { onProfileRemoved(id) }
                     onPortalChanged() // the selected profile may have changed under the home screen
                 } else {
                     _ui.update { it.copy(message = R.string.msg_profile_action_failed) }
@@ -174,9 +181,13 @@ class ProfilesViewModel(
             return loggedOut
         }
         when (val result = api.login(target.tc, target.password)) {
-            LoginResult.Success -> _ui.update { it.copy(wrongCredentialsProfileId = null) }
-            is LoginResult.WrongCredentials -> _ui.update {
-                it.copy(message = R.string.msg_wrong_password, wrongCredentialsProfileId = target.id)
+            LoginResult.Success -> {
+                _ui.update { it.copy(wrongCredentialsProfileId = null) }
+                ignoringFailure { onLoginSucceeded(target.id) }
+            }
+            is LoginResult.WrongCredentials -> {
+                ignoringFailure { onWrongCredentials(target.id) }
+                _ui.update { it.copy(message = R.string.msg_wrong_password, wrongCredentialsProfileId = target.id) }
             }
             is LoginResult.Rejected -> _ui.update {
                 it.copy(message = R.string.msg_login_rejected, messageDetail = result.message.ifBlank { null })
@@ -184,6 +195,17 @@ class ProfilesViewModel(
             is LoginResult.Error -> _ui.update { it.copy(message = R.string.msg_connect_failed) }
         }
         return true
+    }
+
+    /** The lock store failing must not break a login that already happened. */
+    private suspend fun ignoringFailure(block: suspend () -> Unit) {
+        try {
+            block()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            // Nothing sensible to do; the next login attempt sets or clears the lock again.
+        }
     }
 
     @StringRes

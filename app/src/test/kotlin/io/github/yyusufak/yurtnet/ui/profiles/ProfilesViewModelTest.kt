@@ -100,7 +100,13 @@ class ProfilesViewModelTest {
         store: FakeStore = FakeStore(listOf(alice, bob)),
         changed: MutableList<Unit> = mutableListOf(),
         gate: PortalGate = PortalGate(),
-    ) = ProfilesViewModel(portal = { portal }, store = { store }, gate = gate, onPortalChanged = { changed += Unit })
+        onWrong: suspend (String) -> Unit = {},
+        onSuccess: suspend (String) -> Unit = {},
+        onRemoved: suspend (String) -> Unit = {},
+    ) = ProfilesViewModel(
+        portal = { portal }, store = { store }, gate = gate, onPortalChanged = { changed += Unit },
+        onWrongCredentials = onWrong, onLoginSucceeded = onSuccess, onProfileRemoved = onRemoved,
+    )
 
     private fun TestScope.settle() = advanceUntilIdle()
 
@@ -162,6 +168,35 @@ class ProfilesViewModelTest {
         assertEquals(R.string.msg_wrong_password, vm.ui.value.message)
         assertEquals("b", vm.ui.value.wrongCredentialsProfileId)
         assertEquals(1, changed.size) // we are logged out now; home must re-read
+    }
+
+    @Test fun switchSetsAndLiftsTheLock() = runTest {
+        val api = FakePortal(state = loggedIn, login = LoginResult.WrongCredentials("x"))
+        val locked = mutableListOf<String>()
+        val lifted = mutableListOf<String>()
+        val vm = vm(api, onWrong = { locked += it }, onSuccess = { lifted += it })
+        vm.switchTo("b"); settle()
+        assertEquals(listOf("b"), locked)
+        assertTrue(lifted.isEmpty())
+        api.login = LoginResult.Success
+        api.state = PortalState.LoginRequired
+        vm.switchTo("b"); settle()
+        assertEquals(listOf("b"), lifted)
+    }
+
+    @Test fun removingAProfileDropsItsLock() = runTest {
+        val removed = mutableListOf<String>()
+        val vm = vm(null, onRemoved = { removed += it })
+        vm.remove("b"); settle()
+        assertEquals(listOf("b"), removed)
+    }
+
+    @Test fun failedRemoveKeepsTheLock() = runTest {
+        val removed = mutableListOf<String>()
+        val store = FakeStore(listOf(alice, bob)).also { it.removeReturnsFalse = true }
+        val vm = vm(null, store, onRemoved = { removed += it })
+        vm.remove("b"); settle()
+        assertTrue(removed.isEmpty())
     }
 
     @Test fun unreachableOrUnknownPortalChangesNothing() = runTest {
