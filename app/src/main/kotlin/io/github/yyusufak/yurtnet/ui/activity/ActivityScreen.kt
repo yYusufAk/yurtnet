@@ -45,6 +45,7 @@ import io.github.yyusufak.yurtnet.ui.currentLocale
 import io.github.yyusufak.yurtnet.ui.durationUnits
 import io.github.yyusufak.yurtnet.ui.theme.YurtNetTheme
 import java.time.format.DateTimeFormatter
+import java.time.format.FormatStyle
 
 @Composable
 fun ActivityScreen(
@@ -137,7 +138,7 @@ private fun ShowEmptyToggle(checked: Boolean, onChange: (Boolean) -> Unit) {
 @Composable
 private fun ActivityRowCard(row: ActivityRow, open: Boolean) {
     val locale = currentLocale()
-    val time = remember(locale) { DateTimeFormatter.ofPattern("d MMM yyyy HH:mm", locale) }.format(row.loginTime)
+    val time = remember(locale) { DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM, FormatStyle.SHORT).withLocale(locale) }.format(row.loginTime)
     val transfer = stringResource(
         R.string.activity_transfer,
         formatMegabytes(row.downloadMb.toDouble(), locale),

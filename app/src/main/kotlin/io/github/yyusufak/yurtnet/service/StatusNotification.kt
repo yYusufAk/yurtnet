@@ -110,11 +110,13 @@ object StatusNotification {
 
     fun cancelDeviceLimit(context: Context) = manager(context).cancel(DEVICE_LIMIT_ID)
 
+    /** The language the channels were last registered in: a language switch registers them again (names and descriptions only). */
     @Volatile
-    private var channelsCreated = false
+    private var channelsLocale: String? = null
 
-    private fun ensureChannels(context: Context) {
-        if (channelsCreated) return
+    fun ensureChannels(context: Context) {
+        val locale = context.resources.configuration.locales.toLanguageTags()
+        if (channelsLocale == locale) return
         val m = manager(context)
         m.createNotificationChannel(
             NotificationChannel(
@@ -130,7 +132,7 @@ object StatusNotification {
                 NotificationManager.IMPORTANCE_DEFAULT,
             ).apply { description = context.getString(R.string.notif_channel_alert_desc) },
         )
-        channelsCreated = true
+        channelsLocale = locale
     }
 
     private fun manager(context: Context) = context.getSystemService(NotificationManager::class.java)

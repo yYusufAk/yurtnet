@@ -50,6 +50,7 @@ import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOn
 import java.util.Date
 
@@ -67,24 +68,28 @@ class QuotaWidget : GlanceAppWidget() {
     override val sizeMode = SizeMode.Responsive(setOf(SMALL, WIDE))
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
-        val container = (context.applicationContext as YurtNetApp).container
-        val labels = WidgetLabels(
-            total = context.getString(R.string.widget_label_total),
-            social = context.getString(R.string.widget_label_social),
-            progressDescription = { line, percent -> context.getString(R.string.widget_progress_description, line, percent) },
-            locale = context.resources.configuration.locales[0],
-        )
-        val timeFormat = DateFormat.getTimeFormat(context) // follows the phone's 12/24 hour setting
-        val live = widgetUiFlow(
-            cache = container.stateCache.last(),
-            lockedIds = container.credentialLock.lockedIds,
-            selectedId = flow { emitAll(container.profiles().selectedId) }.catch { emit(null) },
-            status = container.widgetStatus,
-            labels = labels,
-            formatTime = { synchronized(timeFormat) { timeFormat.format(Date(it)) } },
-            conn = container.connState,
-            clock = System::currentTimeMillis,
-        ).flowOn(Dispatchers.IO).catch { emit(WidgetUi.Empty) } // an unreadable store shows the empty state
+        val app = context.applicationContext as YurtNetApp
+        val container = app.container
+        // Restarted on a language change: the labels, number format and time format are read again for the new locale.
+        val live = app.localeTag.flatMapLatest {
+            val labels = WidgetLabels(
+                total = context.getString(R.string.widget_label_total),
+                social = context.getString(R.string.widget_label_social),
+                progressDescription = { line, percent -> context.getString(R.string.widget_progress_description, line, percent) },
+                locale = context.resources.configuration.locales[0],
+            )
+            val timeFormat = DateFormat.getTimeFormat(context) // follows the phone's 12/24 hour setting
+            widgetUiFlow(
+                cache = container.stateCache.last(),
+                lockedIds = container.credentialLock.lockedIds,
+                selectedId = flow { emitAll(container.profiles().selectedId) }.catch { emit(null) },
+                status = container.widgetStatus,
+                labels = labels,
+                formatTime = { synchronized(timeFormat) { timeFormat.format(Date(it)) } },
+                conn = container.connState,
+                clock = System::currentTimeMillis,
+            )
+        }.flowOn(Dispatchers.IO).catch { emit(WidgetUi.Empty) } // an unreadable store shows the empty state
         // The first frame is ready before the content is composed, so nothing flashes empty.
         val first = try {
             live.first()

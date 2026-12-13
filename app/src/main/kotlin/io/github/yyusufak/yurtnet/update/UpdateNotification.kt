@@ -74,7 +74,7 @@ object UpdateNotification {
         manager(context).notify(READY_ID, n)
     }
 
-    private fun ensureChannels(context: Context) {
+    fun ensureChannels(context: Context) {
         val m = manager(context)
         m.createNotificationChannel(
             NotificationChannel(

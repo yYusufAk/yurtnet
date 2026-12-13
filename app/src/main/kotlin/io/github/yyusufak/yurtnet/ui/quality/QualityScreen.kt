@@ -52,6 +52,7 @@ import io.github.yyusufak.yurtnet.core.Bucket
 import io.github.yyusufak.yurtnet.core.QualityLog
 import io.github.yyusufak.yurtnet.ui.currentLocale
 import io.github.yyusufak.yurtnet.ui.theme.YurtNetTheme
+import java.util.Locale
 
 @Composable
 fun QualityScreen(
@@ -141,7 +142,7 @@ private fun Banner(@StringRes message: Int) {
 }
 
 @Composable
-private fun daySummary(state: QualityUiState, locale: java.util.Locale = currentLocale()): String = when {
+private fun daySummary(state: QualityUiState, locale: Locale = currentLocale()): String = when {
     state.dayCount == 0 -> stringResource(R.string.quality_summary_day_none)
     state.dayMedianMs == null ->
         stringResource(R.string.quality_summary_day_no_latency, formatPercent(state.dayFailures.toDouble() / state.dayCount, locale))

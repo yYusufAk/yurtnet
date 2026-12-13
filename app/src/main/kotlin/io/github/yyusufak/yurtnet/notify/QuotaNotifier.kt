@@ -64,6 +64,19 @@ class QuotaNotifier(
             AlertKind.SOCIAL_EMPTY -> R.string.notif_quota_social_empty
         }
 
+        /**
+         * Registers the channel with the current language's name and description. Calling it again for an existing
+         * channel only updates those two (the user's importance choice is kept), so a language switch is picked up.
+         */
+        fun ensureChannel(context: Context) {
+            NotificationManagerCompat.from(context).createNotificationChannel(
+                NotificationChannelCompat.Builder(CHANNEL_ID, NotificationManagerCompat.IMPORTANCE_DEFAULT)
+                    .setName(context.getString(R.string.notif_channel_quota))
+                    .setDescription(context.getString(R.string.notif_channel_quota_desc))
+                    .build(),
+            )
+        }
+
         private fun post(context: Context, alert: QuotaAlert): Boolean {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
                 ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) !=
@@ -73,14 +86,7 @@ class QuotaNotifier(
             }
             val manager = NotificationManagerCompat.from(context)
             if (!manager.areNotificationsEnabled()) return false
-            if (manager.getNotificationChannelCompat(CHANNEL_ID) == null) { // created once
-                manager.createNotificationChannel(
-                    NotificationChannelCompat.Builder(CHANNEL_ID, NotificationManagerCompat.IMPORTANCE_DEFAULT)
-                        .setName(context.getString(R.string.notif_channel_quota))
-                        .setDescription(context.getString(R.string.notif_channel_quota_desc))
-                        .build(),
-                )
-            }
+            ensureChannel(context)
             val message = context.getString(text(alert.kind))
             val id = if (alert.kind == AlertKind.SOCIAL_EMPTY) SOCIAL_ID else GENERAL_ID
             val tap = PendingIntent.getActivity(

@@ -73,11 +73,12 @@ import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.YearMonth
 import java.time.format.DateTimeFormatter
+import java.time.format.FormatStyle
 import java.time.format.TextStyle
 import java.util.Locale
 
 @Composable
-private fun dayTitle(locale: Locale): DateTimeFormatter = remember(locale) { DateTimeFormatter.ofPattern("d MMMM yyyy", locale) }
+private fun dayTitle(locale: Locale): DateTimeFormatter = remember(locale) { DateTimeFormatter.ofLocalizedDate(FormatStyle.LONG).withLocale(locale) }
 
 @Composable
 private fun monthTitle(locale: Locale): DateTimeFormatter = remember(locale) { DateTimeFormatter.ofPattern("LLLL yyyy", locale) }
@@ -317,6 +318,7 @@ private fun MonthView(
     onChangeCity: () -> Unit,
 ) {
     val locale = currentLocale()
+    val dayFormat = dayTitle(locale) // one formatter for all the cells
     val month = state.calendarMonth
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp),
@@ -350,7 +352,7 @@ private fun MonthView(
         val cells: List<LocalDate?> = List(leading) { null } + (1..month.lengthOfMonth()).map { month.atDay(it) }
         cells.chunked(7).forEach { week ->
             Row(Modifier.fillMaxWidth()) {
-                week.forEach { date -> DayCell(date, state, onPickDay, Modifier.weight(1f)) }
+                week.forEach { date -> DayCell(date, state, dayFormat, onPickDay, Modifier.weight(1f)) }
                 repeat(7 - week.size) { Box(Modifier.weight(1f)) }
             }
         }
@@ -359,7 +361,7 @@ private fun MonthView(
 }
 
 @Composable
-private fun DayCell(date: LocalDate?, state: MenuUiState, onPick: (LocalDate) -> Unit, modifier: Modifier) {
+private fun DayCell(date: LocalDate?, state: MenuUiState, dayFormat: DateTimeFormatter, onPick: (LocalDate) -> Unit, modifier: Modifier) {
     if (date == null) {
         Box(modifier.heightIn(min = 52.dp))
         return
@@ -368,7 +370,7 @@ private fun DayCell(date: LocalDate?, state: MenuUiState, onPick: (LocalDate) ->
     val selected = date == state.selected
     val label = stringResource(
         if (hasMenu) R.string.menu_cell_with_menu else R.string.menu_cell_without_menu,
-        dayTitle(currentLocale()).format(date),
+        dayFormat.format(date),
     )
     val primary = MaterialTheme.colorScheme.primaryContainer
     Box(

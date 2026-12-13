@@ -110,6 +110,15 @@ class QualityViewModelTest {
         assertEquals("%3,5", formatPercent(0.035))
         assertEquals("%12", formatPercent(0.123))
         assertEquals("%100", formatPercent(1.0))
+        // English: sign last, decimal point, same boundaries
+        val en = java.util.Locale.US
+        assertEquals("0%", formatPercent(0.0, en))
+        assertEquals("0.4%", formatPercent(0.004, en))
+        assertEquals("<0.1%", formatPercent(0.0004, en))
+        assertEquals("3%", formatPercent(0.03, en))
+        assertEquals("3.5%", formatPercent(0.035, en))
+        assertEquals("10%", formatPercent(0.0996, en))
+        assertEquals("100%", formatPercent(1.0, en))
     }
 
     @Test fun axisMaxIsANiceRoundNumber() {
