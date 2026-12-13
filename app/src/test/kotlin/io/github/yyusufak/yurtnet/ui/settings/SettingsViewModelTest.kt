@@ -67,6 +67,19 @@ class SettingsViewModelTest {
         assertEquals(ThemeMode.DARK, ThemeSettings(store).mode.first())
     }
 
+    @Test fun backgroundRestrictionShowsOnlyWhileClosedAppLoginIsOn() = runTest {
+        val v = vm(); settle()
+        assertFalse(v.ui.value.backgroundRestricted)
+        AppSettings(store).setBackgroundRestricted(true)
+        settle()
+        assertTrue(v.ui.value.backgroundRestricted) // "Arka plan kısıtlı: 15 dk'da bir kontrol"
+        assertTrue(v.ui.value.closedAppAutoLogin)
+        v.setAutoConnectWhenClosed(false); settle()
+        assertFalse(v.ui.value.closedAppAutoLogin) // the screen hides the note, the sync drops the fallback
+        v.setAutoConnectWhenClosed(true); v.setAutoReconnect(false); settle()
+        assertFalse(v.ui.value.closedAppAutoLogin)
+    }
+
     @Test fun savedValuesAreLoadedIntoANewViewModel() = runTest {
         AppSettings(store).setQuotaAlerts(false)
         ThemeSettings(store).set(ThemeMode.LIGHT)

@@ -5,6 +5,7 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 
 /** User-facing switches kept in DataStore. The settings screen (Task 12) is built on this. */
@@ -38,6 +39,33 @@ class AppSettings(private val dataStore: DataStore<Preferences>) {
         dataStore.edit { it[AUTO_CONNECT_WHEN_CLOSED] = enabled }
     }
 
+    /**
+     * Whether the app may log in on its own while it is closed: both "Düşünce otomatik bağlan" and "Uygulama
+     * kapalıyken de bağlan" must be on. The Wi-Fi watch and the 15-minute fallback follow this one flow.
+     */
+    val closedAppAutoLogin: Flow<Boolean> =
+        dataStore.data.map { (it[AUTO_RECONNECT] ?: true) && (it[AUTO_CONNECT_WHEN_CLOSED] ?: true) }.distinctUntilChanged()
+
+    /**
+     * True while the system refuses to start the reconnect service from the background, so closed-app login
+     * falls back to a check every 15 minutes (the settings screen says so). Also means "that periodic work is scheduled".
+     */
+    val backgroundRestricted: Flow<Boolean> = dataStore.data.map { it[BACKGROUND_RESTRICTED] ?: false }
+
+    suspend fun setBackgroundRestricted(restricted: Boolean) {
+        dataStore.edit { it[BACKGROUND_RESTRICTED] = restricted }
+    }
+
+    /**
+     * The user pressed Kes (disconnected on purpose) and has not connected on purpose since. Persisted so that
+     * the closed-app login, which runs in a process of its own, respects it. See ReconnectTrigger.
+     */
+    val userPaused: Flow<Boolean> = dataStore.data.map { it[USER_PAUSED] ?: false }
+
+    suspend fun setUserPaused(paused: Boolean) {
+        dataStore.edit { it[USER_PAUSED] = paused }
+    }
+
     /** "Otomatik güncelle": look for a new release on its own (the updater task reads it). On by default. */
     val autoUpdate: Flow<Boolean> = dataStore.data.map { it[AUTO_UPDATE] ?: true }
 
@@ -53,6 +81,8 @@ class AppSettings(private val dataStore: DataStore<Preferences>) {
     }
 
     private companion object {
+        val BACKGROUND_RESTRICTED = booleanPreferencesKey("background_restricted")
+        val USER_PAUSED = booleanPreferencesKey("user_paused")
         val QUOTA_ALERTS = booleanPreferencesKey("quota_alerts")
         val AUTO_CONNECT_WHEN_CLOSED = booleanPreferencesKey("auto_connect_when_closed")
         val AUTO_UPDATE = booleanPreferencesKey("auto_update")

@@ -67,4 +67,70 @@ class ReconnectTriggerTest {
         advanceUntilIdle()
         assertEquals(2, r.starts)
     }
+
+    /** A trigger wired to a persisted pause flag, like the closed-app login reads it. */
+    private class PersistRig(scope: TestScope, var stored: Boolean = false) {
+        var starts = 0
+        var failWrites = false
+        val writes = mutableListOf<Boolean>()
+        val trigger = ReconnectTrigger(
+            autoReconnect = { true },
+            start = { starts++ },
+            stop = {},
+            scope = CoroutineScope(StandardTestDispatcher(scope.testScheduler)),
+            persistPause = { if (failWrites) error("disk"); writes += it; stored = it },
+            persistedPause = { stored },
+        )
+    }
+
+    @Test fun kesIsPersistedAndConnectClearsIt() = runTest {
+        val r = PersistRig(this)
+        r.trigger.onUserDisconnect()
+        advanceUntilIdle()
+        assertTrue(r.stored)
+        r.trigger.onUserConnect()
+        advanceUntilIdle()
+        assertFalse(r.stored)
+        assertEquals(1, r.starts)
+    }
+
+    @Test fun quickKesThenConnectEndsUnpaused() = runTest {
+        val r = PersistRig(this)
+        r.trigger.onUserDisconnect()
+        r.trigger.onUserConnect() // both writes are queued, neither has run
+        advanceUntilIdle()
+        assertFalse(r.stored) // every write stores the latest in-memory value, so the order cannot matter
+    }
+
+    @Test fun aFailingWriteDoesNotBreakTheTrigger() = runTest {
+        val r = PersistRig(this)
+        r.failWrites = true
+        r.trigger.onUserDisconnect()
+        advanceUntilIdle()
+        assertTrue(r.trigger.userPaused)
+    }
+
+    @Test fun passiveSightingRespectsAPauseFromAnEarlierProcess() = runTest {
+        // Kes in a previous process, then the app is opened while not on GSB and later joins it.
+        val r = PersistRig(this, stored = true)
+        r.trigger.onGsbSeen()
+        advanceUntilIdle()
+        assertEquals(0, r.starts)
+        assertTrue(r.trigger.userPaused)
+        r.trigger.onUserConnect()
+        advanceUntilIdle()
+        assertEquals(1, r.starts)
+        assertFalse(r.stored)
+    }
+
+    @Test fun anUnreadablePauseFlagDoesNotBlockTheInProcessBehaviour() = runTest {
+        val r = PersistRig(this)
+        val t = ReconnectTrigger(
+            { true }, { r.starts++ }, {}, CoroutineScope(StandardTestDispatcher(testScheduler)),
+            persistedPause = { error("disk") },
+        )
+        t.onGsbSeen()
+        advanceUntilIdle()
+        assertEquals(1, r.starts)
+    }
 }

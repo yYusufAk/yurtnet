@@ -37,15 +37,21 @@ data class SettingsUiState(
     val autoConnectWhenClosed: Boolean = true,
     val quotaAlerts: Boolean = true,
     val autoUpdate: Boolean = true,
+    /** The system refused a background start of the service: closed-app login only checks every 15 minutes. */
+    val backgroundRestricted: Boolean = false,
     val theme: ThemeMode = ThemeMode.SYSTEM,
     val speed: SpeedUiState = SpeedUiState.Idle,
     val update: UpdateUiState = UpdateUiState.Idle,
-)
+) {
+    /** Closed-app login needs both switches (see AppSettings.closedAppAutoLogin). */
+    val closedAppAutoLogin: Boolean get() = autoReconnect && autoConnectWhenClosed
+}
 
 /**
  * Settings switches (persisted by [AppSettings] and [ThemeSettings]) and the user-started speed test.
  * Turning auto-reconnect off needs nothing more here: the running reconnect service watches the setting and
- * ends itself. [speedTest] receives a callback for the phase it is in and throws on failure. [checkUpdate] runs the
+ * ends itself, and AppContainer.startClosedAppAutoLoginSync follows both auto-login switches (register or
+ * unregister the Wi-Fi watch, drop the 15-minute fallback) for as long as the process lives. [speedTest] receives a callback for the phase it is in and throws on failure. [checkUpdate] runs the
  * "check for updates now" work and reports how it ended.
  */
 class SettingsViewModel(
@@ -69,14 +75,15 @@ class SettingsViewModel(
                     appSettings.autoConnectWhenClosed,
                     appSettings.quotaAlerts,
                     appSettings.autoUpdate,
-                    themeSettings.mode,
-                ) { reconnect, whenClosed, quota, update, theme ->
+                    combine(themeSettings.mode, appSettings.backgroundRestricted) { theme, restricted -> theme to restricted },
+                ) { reconnect, whenClosed, quota, update, (theme, restricted) ->
                     { s: SettingsUiState ->
                         s.copy(
                             autoReconnect = reconnect,
                             autoConnectWhenClosed = whenClosed,
                             quotaAlerts = quota,
                             autoUpdate = update,
+                            backgroundRestricted = restricted,
                             theme = theme,
                         )
                     }

@@ -195,6 +195,11 @@ class MainActivity : ComponentActivity() {
                 if (container.gsbDetector.gsbNetwork() != null) container.reconnectTrigger.onUserConnect()
             }
         }
+        // The closed-app login's Wi-Fi watch follows both auto-login switches (and survives this activity).
+        lifecycleScope.launch(Dispatchers.IO) {
+            delay(1_000)
+            container.startClosedAppAutoLoginSync()
+        }
         // The daily update check follows the "Otomatik güncelle" switch. WorkManager starts here, off the main
         // thread and a little after the first frame, so the cold start does not pay for it.
         lifecycleScope.launch(Dispatchers.IO) {

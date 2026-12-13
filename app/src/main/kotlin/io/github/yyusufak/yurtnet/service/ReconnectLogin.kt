@@ -31,21 +31,34 @@ class ReconnectLogin(
     /** Persisted right before the login request; see [CredentialLock.pendingAutoLogin]. */
     private val markPending: suspend (String) -> Unit = {},
     private val clearPending: suspend () -> Unit = {},
+    /**
+     * Runs inside the gate right before the marker would be written: true means a leftover marker of a login
+     * that died mid-request was found (and its profile locked), so no login is sent. Used by the closed-app
+     * login, whose process may be fresh; see [failClosedOnPendingLogin]. Inside the gate a marker is never live.
+     */
+    private val failClosedOnStale: suspend () -> Boolean = { false },
 ) {
-    suspend fun login(expected: Profile): LoginResult = gate.withPortal {
-        if (isPaused()) return@withPortal LoginResult.Error(IOException("paused by user"))
+    /** Waits for the portal gate (the service: nothing else may run meanwhile, and it has all the time). */
+    suspend fun login(expected: Profile): LoginResult = gate.withPortal { attempt(expected) }
+
+    /** Same checked login, but only if the gate is free right now; null when something else holds it. */
+    suspend fun tryLogin(expected: Profile): LoginResult? = gate.tryWithPortal { attempt(expected) }
+
+    private suspend fun attempt(expected: Profile): LoginResult {
+        if (isPaused()) return LoginResult.Error(IOException("paused by user"))
         val profile = selectedProfile()
         if (profile == null || profile.id != expected.id) {
-            return@withPortal LoginResult.Error(IOException("selected profile changed"))
+            return LoginResult.Error(IOException("selected profile changed"))
         }
-        if (isLocked(profile.id)) return@withPortal LoginResult.WrongCredentials("profile is locked")
-        val api = portal() ?: return@withPortal LoginResult.Error(IOException("not on the GSB network"))
-        when (val state = api.state()) {
+        if (isLocked(profile.id)) return LoginResult.WrongCredentials("profile is locked")
+        val api = portal() ?: return LoginResult.Error(IOException("not on the GSB network"))
+        return when (val state = api.state()) {
             is PortalState.LoggedIn -> {
                 saveState(state, profile.id)
                 LoginResult.Success
             }
             PortalState.LoginRequired -> {
+                if (failClosedOnStale()) return LoginResult.WrongCredentials("unknown outcome of an earlier login")
                 // Failing to write the marker aborts before any request is sent (fail closed).
                 markPending(profile.id)
                 // The outcome of a sent login must be recorded even if the service is cancelled meanwhile

@@ -96,6 +96,7 @@
     <string name="notif_connected_ms">Bağlı · %1$d ms</string>
     <string name="notif_logging_in">Giriş yapılıyor…</string>
     <string name="notif_retry_later">Giriş yapılamadı, tekrar denenecek</string>
+    <string name="notif_auto_login">GSBWIFI\'a bağlanılıyor…</string>
     <string name="notif_not_on_gsb">GSBWIFI\'a bağlı değil</string>
     <string name="notif_wrong_password">Şifre hatalı, oto-bağlanma durdu</string>
     <string name="notif_wrong_password_text">Profilini düzeltip Bağlan\'a bas. Hesabın kilitlenmesin diye tekrar denenmeyecek</string>
@@ -105,6 +106,13 @@
     <string name="settings_auto_reconnect_desc">Oturum düşünce kendiliğinden yeniden giriş yapar</string>
     <string name="settings_auto_connect_closed">Uygulama kapalıyken de bağlan</string>
     <string name="settings_auto_connect_closed_desc">Uygulamayı açmasan da GSBWIFI\'a girince giriş yapar</string>
+    <string name="settings_bg_restricted">Arka plan kısıtlı: 15 dk\'da bir kontrol</string>
+    <string name="closed_title">Uygulama kapalıyken bağlanma</string>
+    <string name="closed_text">Telefon GSBWIFI\'a girince uygulamayı açmadan giriş yapılabilmesi için sistemin uygulamayı arka planda kapatmaması gerekir.</string>
+    <string name="autostart_text">Xiaomi, Redmi ve POCO telefonlarda “Otomatik başlatma” izni kapalıysa sistem uygulamayı durdurur. Uygulama bilgisinde Otomatik başlatma\'yı aç, sonra Pil tasarrufu için “Kısıtlama yok” seç.</string>
+    <string name="autostart_open">Otomatik başlatma iznini aç</string>
+    <string name="battery_open">Pil optimizasyonundan çıkar</string>
+    <string name="battery_hint">Açılan listede YurtNet için “Optimize etme” seç. İzin istemez, sadece ayar ekranını açar.</string>
     <string name="settings_quota_alerts">Kota uyarıları</string>
     <string name="settings_quota_alerts_desc">Kota azalınca bildirim gösterir</string>
     <string name="settings_auto_update">Otomatik güncelle</string>
@@ -168,6 +176,7 @@
     <string name="link_forgot_password">Şifremi unuttum</string>
     <string name="link_change_password">Şifre değiştir</string>
     <string name="links_hint">Bu sayfalar yalnızca GSBWIFI\'a bağlıyken açılır.</string>
+    <string name="msg_no_app_settings">Ayarlar açılamadı, elle aç: Ayarlar › Uygulamalar › YurtNet</string>
     <string name="msg_no_settings">Ayarlar açılamadı, elle aç: Ayarlar › Ağ ve internet</string>
     <string name="msg_no_browser">Bağlantıyı açacak bir uygulama bulunamadı</string>
 

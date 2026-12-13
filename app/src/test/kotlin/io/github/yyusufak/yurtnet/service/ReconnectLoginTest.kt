@@ -217,4 +217,55 @@ class ReconnectLoginTest {
         s.login(alice)
         assertTrue(busyDuring)
     }
+
+    @Test fun tryLoginSkipsWhenTheGateIsBusyAndNeverWaits() = runTest {
+        val api = Api(ArrayDeque(listOf(PortalState.LoginRequired, loggedIn)))
+        val s = Setup(api, alice)
+        var result: LoginResult? = LoginResult.Success
+        s.gate.withPortal {
+            result = s.login.tryLogin(alice) // would deadlock if it waited
+        }
+        assertEquals(null, result)
+        assertTrue(api.calls.isEmpty())
+    }
+
+    @Test fun tryLoginRunsTheSameCheckedPathWhenTheGateIsFree() = runTest {
+        val api = Api(ArrayDeque(listOf(PortalState.LoginRequired, loggedIn)))
+        val s = Setup(api, alice)
+        assertEquals(LoginResult.Success, s.login.tryLogin(alice))
+        assertEquals(listOf("state", "login:11111111111", "state"), api.calls)
+        assertEquals(listOf(alice.id), s.savedFor)
+        assertEquals(null, s.pending)
+
+        val paused = Setup(Api(ArrayDeque()), alice, paused = true)
+        assertTrue(paused.login.tryLogin(alice) is LoginResult.Error)
+        val locked = Setup(Api(ArrayDeque()), alice, locked = true)
+        assertTrue(locked.login.tryLogin(alice) is LoginResult.WrongCredentials)
+    }
+
+    @Test fun aStaleMarkerFoundInsideTheGateBlocksTheLoginAndIsNotOverwritten() = runTest {
+        val api = Api(ArrayDeque(listOf(PortalState.LoginRequired)))
+        var marker: String? = "a" // an earlier login died mid-request
+        var checked = 0
+        val login = ReconnectLogin(
+            PortalGate(), { api }, { alice }, { false }, { false }, { _, _ -> },
+            markPending = { marker = it },
+            failClosedOnStale = { checked++; true },
+        )
+        assertTrue(login.tryLogin(alice) is LoginResult.WrongCredentials)
+        assertEquals(1, checked)
+        assertEquals(listOf("state"), api.calls) // no login request
+        assertEquals("a", marker) // markPending was never reached
+    }
+
+    @Test fun theStaleCheckOnlyRunsRightBeforeARealLogin() = runTest {
+        var checked = 0
+        val api = Api(ArrayDeque(listOf(loggedIn)))
+        val login = ReconnectLogin(
+            PortalGate(), { api }, { alice }, { false }, { false }, { _, _ -> },
+            failClosedOnStale = { checked++; false },
+        )
+        login.tryLogin(alice) // already logged in: no login, no check
+        assertEquals(0, checked)
+    }
 }

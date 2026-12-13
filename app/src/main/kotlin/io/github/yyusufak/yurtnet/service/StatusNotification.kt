@@ -13,6 +13,7 @@ import io.github.yyusufak.yurtnet.R
 object StatusNotification {
     const val STATUS_ID = 1
     private const val ALERT_ID = 2
+    const val AUTO_LOGIN_ID = 5
     private const val CHANNEL_STATUS = "status"
     private const val CHANNEL_ALERT = "alert"
 
@@ -41,6 +42,19 @@ object StatusNotification {
             .setShowWhen(false)
             .setCategory(Notification.CATEGORY_SERVICE)
             .setContentIntent(openApp(context))
+            .build()
+    }
+
+    /** Shown only while the closed-app login runs as an expedited foreground job (Android 8-11). */
+    fun autoLogin(context: Context): Notification {
+        ensureChannels(context)
+        return Notification.Builder(context, CHANNEL_STATUS)
+            .setSmallIcon(R.drawable.ic_stat_wifi)
+            .setContentTitle(context.getString(R.string.app_name))
+            .setContentText(context.getString(R.string.notif_auto_login))
+            .setOngoing(true)
+            .setShowWhen(false)
+            .setCategory(Notification.CATEGORY_PROGRESS)
             .build()
     }
 

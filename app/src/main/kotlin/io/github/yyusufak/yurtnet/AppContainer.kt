@@ -16,6 +16,7 @@ import io.github.yyusufak.yurtnet.data.AppSettings
 import io.github.yyusufak.yurtnet.data.CredentialLock
 import io.github.yyusufak.yurtnet.data.KeystoreCrypto
 import io.github.yyusufak.yurtnet.data.PrefsCookieStore
+import io.github.yyusufak.yurtnet.data.Profile
 import io.github.yyusufak.yurtnet.data.ProfileRepository
 import io.github.yyusufak.yurtnet.data.QualityStore
 import io.github.yyusufak.yurtnet.data.SentAlerts
@@ -26,10 +27,13 @@ import io.github.yyusufak.yurtnet.net.GsbDetector
 import io.github.yyusufak.yurtnet.net.PortalGate
 import io.github.yyusufak.yurtnet.net.WifiNetworks
 import io.github.yyusufak.yurtnet.notify.QuotaNotifier
+import io.github.yyusufak.yurtnet.service.AutoLoginWorker
 import io.github.yyusufak.yurtnet.service.ProbeSample
+import io.github.yyusufak.yurtnet.service.ReconnectLogin
 import io.github.yyusufak.yurtnet.service.ReconnectService
 import io.github.yyusufak.yurtnet.service.ReconnectTrigger
 import io.github.yyusufak.yurtnet.service.StatusNotification
+import io.github.yyusufak.yurtnet.service.WifiWatch
 import java.io.File
 import java.io.IOException
 import android.os.SystemClock
@@ -147,8 +151,63 @@ class AppContainer(context: Context) {
             start = { ReconnectService.start(appContext) },
             stop = { ReconnectService.stop(appContext) },
             scope = scope,
+            // Kes must also hold for the closed-app login, which runs in a process the trigger never sees.
+            persistPause = appSettings::setUserPaused,
+            persistedPause = { appSettings.userPaused.first() },
         )
     }
+
+    /**
+     * Keeps the Wi-Fi watch (closed-app login, [WifiWatch]) in step with "Düşünce otomatik bağlan" AND "Uygulama
+     * kapalıyken de bağlan": registered while both are on, unregistered (and the 15-minute fallback dropped) as
+     * soon as either goes off. Called at app start; the collector lives as long as the process, so a switch in
+     * the settings screen is picked up here too. Boot and app update are handled by BootReceiver.
+     */
+    fun startClosedAppAutoLoginSync() {
+        if (!closedAppSyncStarted.compareAndSet(false, true)) return
+        scope.launch {
+            appSettings.closedAppAutoLogin.collect { enabled ->
+                try {
+                    if (enabled) {
+                        WifiWatch.register(appContext)
+                    } else {
+                        WifiWatch.unregister(appContext)
+                        AutoLoginWorker.dropFallback(appContext, appSettings)
+                    }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    // The next change (or the worker, which checks the setting itself) repairs it.
+                }
+            }
+        }
+    }
+
+    private val closedAppSyncStarted = java.util.concurrent.atomic.AtomicBoolean(false)
+
+    /** The profile the user selected, or null (none yet / selection points nowhere). */
+    suspend fun selectedProfile(): Profile? {
+        val source = profiles()
+        val id = source.selectedId.value
+        return source.profiles.value.firstOrNull { it.id == id }
+    }
+
+    /**
+     * The one checked login (portal gate, pause/profile/lock re-checks, pending marker, lock on a refused
+     * password, quota save with the profile id) used by the reconnect service and the closed-app worker alike.
+     */
+    fun reconnectLogin(failClosedOnStale: suspend () -> Boolean = { false }): ReconnectLogin = ReconnectLogin(
+        gate = portalGate,
+        portal = portal,
+        selectedProfile = ::selectedProfile,
+        isLocked = { credentialLock.isLocked(it) },
+        isPaused = { reconnectTrigger.userPaused },
+        saveState = { state, profileId -> stateCache.save(state, System.currentTimeMillis(), profileId) },
+        lock = { credentialLock.lock(it) },
+        markPending = { credentialLock.setPendingAutoLogin(it) },
+        clearPending = { credentialLock.clearPendingAutoLogin() },
+        failClosedOnStale = failClosedOnStale,
+    )
 
     /** True until the first Activity of this process asked: the cold-start GSB check runs once per process. */
     val coldStartPending = java.util.concurrent.atomic.AtomicBoolean(true)

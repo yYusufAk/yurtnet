@@ -1,0 +1,149 @@
+package io.github.yyusufak.yurtnet.service
+
+import android.content.Context
+import android.content.pm.ServiceInfo
+import android.os.Build
+import androidx.work.CoroutineWorker
+import androidx.work.ExistingPeriodicWorkPolicy
+import androidx.work.ExistingWorkPolicy
+import androidx.work.ForegroundInfo
+import androidx.work.OneTimeWorkRequestBuilder
+import androidx.work.OutOfQuotaPolicy
+import androidx.work.PeriodicWorkRequestBuilder
+import androidx.work.WorkManager
+import androidx.work.WorkerParameters
+import androidx.work.workDataOf
+import io.github.yyusufak.yurtnet.AppContainer
+import io.github.yyusufak.yurtnet.YurtNetApp
+import io.github.yyusufak.yurtnet.data.AppSettings
+import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withContext
+
+/**
+ * Logs in to the GSB portal while the app is closed. Started by [NetworkEventReceiver] (a Wi-Fi event, see
+ * [WifiWatch]) and [BootReceiver] as expedited work, and every 15 minutes as periodic work when the system does
+ * not let a background start the reconnect service (the fallback, see [scheduleFallback]).
+ *
+ * Everything is decided in [AutoLoginRunner]; the login is the very same [ReconnectLogin] the service uses.
+ * No network constraint on purpose: a captive-portal Wi-Fi is not "validated", so a CONNECTED constraint would
+ * hold the work back exactly when it is needed. The worker checks for the GSB network itself.
+ */
+class AutoLoginWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
+
+    override suspend fun doWork(): Result {
+        val container = (applicationContext as YurtNetApp).container
+        return try {
+            run(container)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Result.success() // fail closed: an unreadable store never leads to a login; the next event or tick retries
+        }
+    }
+
+    private suspend fun run(container: AppContainer): Result {
+        val settings = container.appSettings
+        // Boot and app update: the system forgot the Wi-Fi watch. Never on an ordinary event (that would loop).
+        if (inputData.getBoolean(KEY_REREGISTER, false) && settings.closedAppAutoLogin.first()) {
+            WifiWatch.register(applicationContext)
+        }
+        val lock = container.credentialLock
+        val runner = AutoLoginRunner(
+            settingOn = { settings.closedAppAutoLogin.first() },
+            isPaused = { container.reconnectTrigger.userPaused || settings.userPaused.first() },
+            serviceActive = ReconnectService::isActive,
+            selectedProfile = container::selectedProfile,
+            isLocked = lock::isLocked,
+            isGsb = { withContext(Dispatchers.IO) { container.gsbDetector.gsbNetwork() != null } },
+            probe = { withContext(Dispatchers.IO) { container.connectivityProbe.probe() } },
+            tryLogin = { profile ->
+                // The stale-marker check runs inside the portal gate (see ReconnectLogin).
+                container.reconnectLogin(
+                    failClosedOnStale = {
+                        failClosedOnPendingLogin(lock::pendingAutoLogin, lock::lock, lock::clearPendingAutoLogin)
+                    },
+                ).tryLogin(profile)
+            },
+            startService = { ReconnectService.start(applicationContext) },
+            onWrongPassword = { StatusNotification.showWrongPassword(applicationContext) },
+            onLoggedIn = {
+                // Same as the service: the activity list and the home screen changed behind a possibly open app.
+                container.sessionChanged.tryEmit(Unit)
+                container.portalChanged.tryEmit(Unit)
+            },
+            onServiceStart = { started ->
+                if (started) dropFallback(applicationContext, settings) else scheduleFallback(applicationContext, settings)
+            },
+        )
+        return when (runner.run()) {
+            AutoLoginOutcome.DONE -> Result.success()
+            AutoLoginOutcome.RETRY -> if (runAttemptCount < MAX_RETRIES) Result.retry() else Result.success()
+            AutoLoginOutcome.DISABLED -> {
+                WifiWatch.unregister(applicationContext)
+                dropFallback(applicationContext, settings, force = true)
+                Result.success()
+            }
+        }
+    }
+
+    /** Only used for expedited work on Android 8-11, where it runs as a foreground service. */
+    override suspend fun getForegroundInfo(): ForegroundInfo {
+        val notification = StatusNotification.autoLogin(applicationContext)
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            ForegroundInfo(StatusNotification.AUTO_LOGIN_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
+        } else {
+            ForegroundInfo(StatusNotification.AUTO_LOGIN_ID, notification)
+        }
+    }
+
+    companion object {
+        private const val KEY_REREGISTER = "reregister"
+        private const val EVENT_NAME = "auto-login-event"
+        private const val BOOT_NAME = "auto-login-boot"
+        private const val PERIODIC_NAME = "auto-login-periodic"
+        private const val MAX_RETRIES = 3
+
+        /**
+         * One expedited run (unique, KEEP: events that arrive while one is queued or running are not piled up).
+         * [reregister] (boot, app update) uses a name of its own so that it is never dropped in favour of an
+         * ordinary event run. Over the expedited quota it still runs, just not immediately.
+         */
+        fun enqueue(context: Context, reregister: Boolean = false) {
+            val request = OneTimeWorkRequestBuilder<AutoLoginWorker>()
+                .setInputData(workDataOf(KEY_REREGISTER to reregister))
+                .setExpedited(OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST)
+                .build()
+            WorkManager.getInstance(context)
+                .enqueueUniqueWork(if (reregister) BOOT_NAME else EVENT_NAME, ExistingWorkPolicy.KEEP, request)
+        }
+
+        /**
+         * The system refused to start the service from the background: check every 15 minutes (the shortest
+         * period WorkManager allows) and let the settings screen say so. Idempotent. The flag is written after
+         * the work is queued; a flag without work is harmless, work without a flag cancels itself when the
+         * setting is off.
+         */
+        suspend fun scheduleFallback(context: Context, settings: AppSettings) {
+            val request = PeriodicWorkRequestBuilder<AutoLoginWorker>(15, TimeUnit.MINUTES).build()
+            WorkManager.getInstance(context)
+                .enqueueUniquePeriodicWork(PERIODIC_NAME, ExistingPeriodicWorkPolicy.KEEP, request)
+            if (!settings.backgroundRestricted.first()) settings.setBackgroundRestricted(true)
+        }
+
+        /**
+         * Removes the fallback and its flag: the setting went off, or a start of the service worked after all.
+         * Touches WorkManager only when the flag says the fallback exists (or [force], from the worker itself),
+         * so a cold start does not pay for it. The flag goes first: this may run inside the periodic work itself,
+         * and cancelling it cancels the caller at its next suspension point.
+         */
+        suspend fun dropFallback(context: Context, settings: AppSettings, force: Boolean = false) {
+            val scheduled = settings.backgroundRestricted.first()
+            if (!scheduled && !force) return
+            if (scheduled) settings.setBackgroundRestricted(false)
+            WorkManager.getInstance(context).cancelUniqueWork(PERIODIC_NAME)
+        }
+    }
+}

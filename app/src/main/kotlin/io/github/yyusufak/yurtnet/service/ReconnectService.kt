@@ -15,7 +15,6 @@ import androidx.core.content.ContextCompat
 import io.github.yyusufak.yurtnet.AppContainer
 import io.github.yyusufak.yurtnet.YurtNetApp
 import io.github.yyusufak.yurtnet.core.ReconnectPolicy
-import io.github.yyusufak.yurtnet.data.Profile
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
@@ -160,7 +159,12 @@ class ReconnectService : Service() {
         }
         val lock = container.credentialLock
         // A login request whose outcome was never recorded (process died): treat that profile as locked.
-        if (failClosedOnPendingLogin(lock::pendingAutoLogin, lock::lock, lock::clearPendingAutoLogin)) {
+        // Inside the portal gate: the closed-app worker may be mid-login right now, and its live marker must
+        // not be mistaken for a stale one (the marker is only ever set inside a gate hold).
+        val stale = container.portalGate.withPortal {
+            failClosedOnPendingLogin(lock::pendingAutoLogin, lock::lock, lock::clearPendingAutoLogin)
+        }
+        if (stale) {
             StatusNotification.showWrongPassword(this)
             finish()
             return
@@ -190,23 +194,11 @@ class ReconnectService : Service() {
     }
 
     private fun buildLoop(container: AppContainer): ReconnectLoop {
-        val login = ReconnectLogin(
-            gate = container.portalGate,
-            portal = container.portal,
-            selectedProfile = { selectedProfile(container) },
-            isLocked = { container.credentialLock.isLocked(it) },
-            isPaused = { container.reconnectTrigger.userPaused },
-            saveState = { state, profileId ->
-                container.stateCache.save(state, System.currentTimeMillis(), profileId)
-            },
-            lock = { container.credentialLock.lock(it) },
-            markPending = { container.credentialLock.setPendingAutoLogin(it) },
-            clearPending = { container.credentialLock.clearPendingAutoLogin() },
-        )
+        val login = container.reconnectLogin()
         return ReconnectLoop(
             policy = ReconnectPolicy(),
             probe = { withContext(Dispatchers.IO) { container.connectivityProbe.probe() } },
-            profile = { selectedProfile(container) },
+            profile = container::selectedProfile,
             isLocked = { container.credentialLock.isLocked(it) },
             lock = { container.credentialLock.lock(it) },
             login = login::login,
@@ -221,12 +213,6 @@ class ReconnectService : Service() {
             onSample = { container.probeSamples.tryEmit(it) },
             onStatus = ::show,
         )
-    }
-
-    private suspend fun selectedProfile(container: AppContainer): Profile? {
-        val source = container.profiles()
-        val id = source.selectedId.value
-        return source.profiles.value.firstOrNull { it.id == id }
     }
 
     private fun show(status: ServiceStatus) {
@@ -269,6 +255,9 @@ class ReconnectService : Service() {
         } catch (e: SecurityException) {
             false
         }
+
+        /** The service runs or a start is on its way (process-wide); the closed-app worker then leaves everything to it. */
+        fun isActive(): Boolean = activity.shouldSendStop()
 
         /**
          * Asks the service to end. Delivered as a start command (not stopService) so that a stop right after a

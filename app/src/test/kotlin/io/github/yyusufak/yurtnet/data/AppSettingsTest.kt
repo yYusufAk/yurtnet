@@ -48,4 +48,30 @@ class AppSettingsTest {
         settings.dismissDisclaimer()
         assertTrue(AppSettings(store).disclaimerDismissed.first())
     }
+
+    @Test fun closedAppAutoLoginNeedsBothSwitches() = runTest {
+        val settings = AppSettings(MemoryDataStore())
+        assertTrue(settings.closedAppAutoLogin.first())
+        settings.setAutoReconnect(false)
+        assertFalse(settings.closedAppAutoLogin.first())
+        settings.setAutoReconnect(true)
+        settings.setAutoConnectWhenClosed(false)
+        assertFalse(settings.closedAppAutoLogin.first())
+        settings.setAutoConnectWhenClosed(true)
+        assertTrue(settings.closedAppAutoLogin.first())
+    }
+
+    @Test fun backgroundRestrictedAndUserPauseDefaultOffAndPersist() = runTest {
+        val store = MemoryDataStore()
+        val settings = AppSettings(store)
+        assertFalse(settings.backgroundRestricted.first())
+        assertFalse(settings.userPaused.first())
+        settings.setBackgroundRestricted(true)
+        settings.setUserPaused(true)
+        assertTrue(AppSettings(store).backgroundRestricted.first())
+        assertTrue(AppSettings(store).userPaused.first())
+        settings.setUserPaused(false)
+        assertFalse(AppSettings(store).userPaused.first())
+        assertTrue(AppSettings(store).backgroundRestricted.first())
+    }
 }

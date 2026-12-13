@@ -10,6 +10,8 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <!-- Self-update: installs the new APK downloaded from GitHub Releases through PackageInstaller. -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <!-- Re-registers the Wi-Fi watch (closed-app login) after a reboot; the system forgets PendingIntent callbacks then. -->
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <!-- WorkManager runs the expedited "check now" work as a foreground service on Android 8-11 only. -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
 
@@ -47,6 +49,24 @@
         <receiver
             android:name=".update.InstallResultReceiver"
             android:exported="false" />
+
+        <!-- Target of WifiWatch's own PendingIntent: the system delivers it with our identity, no other app may reach it. -->
+        <receiver
+            android:name=".service.NetworkEventReceiver"
+            android:exported="false" />
+
+        <!--
+          Exported only because system broadcasts must reach it, and only for two protected actions that no other
+          app can send. Not directBootAware, so LOCKED_BOOT_COMPLETED is deliberately not listed.
+        -->
+        <receiver
+            android:name=".service.BootReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
 
         <service
             android:name="androidx.work.impl.foreground.SystemForegroundService"

@@ -6,6 +6,7 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import androidx.core.net.toUri
+import android.os.Build
 import android.provider.Settings
 import android.widget.Toast
 import androidx.annotation.StringRes
@@ -102,9 +103,17 @@ fun SettingsScreen(
             SectionCard {
                 SwitchRow(R.string.settings_auto_reconnect, R.string.settings_auto_reconnect_desc, state.autoReconnect, onAutoReconnect)
                 SwitchRow(R.string.settings_auto_connect_closed, R.string.settings_auto_connect_closed_desc, state.autoConnectWhenClosed, onAutoConnectWhenClosed)
+                if (state.closedAppAutoLogin && state.backgroundRestricted) {
+                    Text(
+                        stringResource(R.string.settings_bg_restricted),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = YurtNetTheme.colors.bad,
+                    )
+                }
                 SwitchRow(R.string.settings_quota_alerts, R.string.settings_quota_alerts_desc, state.quotaAlerts, onQuotaAlerts)
                 SwitchRow(R.string.settings_auto_update, R.string.settings_auto_update_desc, state.autoUpdate, onAutoUpdate)
             }
+            if (state.closedAppAutoLogin) ClosedAppCard()
             UpdateCard(state.update, onCheckUpdate)
             ThemeCard(state.theme, onTheme)
             if (AppLanguage.selectable) LanguageCard()
@@ -159,6 +168,43 @@ private fun SwitchRow(
                 uncheckedBorderColor = onSurface.copy(alpha = 0.38f),
             ),
         )
+    }
+}
+
+/** Keeps the system from killing the app, which would silence the closed-app login: battery list, and on Xiaomi autostart. */
+@Composable
+private fun ClosedAppCard() {
+    val context = LocalContext.current
+    SectionCard(stringResource(R.string.closed_title)) {
+        Text(stringResource(R.string.closed_text), style = MaterialTheme.typography.bodyMedium)
+        if (AutostartGuide.appliesTo(Build.MANUFACTURER, Build.BRAND)) {
+            Text(stringResource(R.string.autostart_text), style = MaterialTheme.typography.bodySmall)
+            OutlinedButton(
+                onClick = {
+                    startSafely(
+                        context,
+                        listOf(
+                            Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, "package:${context.packageName}".toUri()),
+                            Intent(Settings.ACTION_SETTINGS),
+                        ),
+                        R.string.msg_no_app_settings,
+                    )
+                },
+                Modifier.fillMaxWidth(),
+            ) { Text(stringResource(R.string.autostart_open)) }
+        }
+        Text(stringResource(R.string.battery_hint), style = MaterialTheme.typography.bodySmall)
+        OutlinedButton(
+            onClick = {
+                // Opens the list only (no REQUEST_IGNORE_BATTERY_OPTIMIZATIONS needed); some builds lack it.
+                startSafely(
+                    context,
+                    listOf(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS), Intent(Settings.ACTION_SETTINGS)),
+                    R.string.msg_no_app_settings,
+                )
+            },
+            Modifier.fillMaxWidth(),
+        ) { Text(stringResource(R.string.battery_open)) }
     }
 }
 
