@@ -31,6 +31,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -63,7 +65,11 @@ fun ActivityScreen(
             TextButton(onClick = onBack) { Text(stringResource(R.string.nav_back)) }
             Text(stringResource(R.string.nav_activity), Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
             if (state.loading) {
-                CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+                val loadingDescription = stringResource(R.string.activity_loading)
+                CircularProgressIndicator(
+                    Modifier.size(20.dp).semantics { contentDescription = loadingDescription },
+                    strokeWidth = 2.dp,
+                )
             }
             TextButton(onClick = onRefresh, enabled = !state.loading) { Text(stringResource(R.string.activity_refresh)) }
         }
@@ -78,7 +84,7 @@ fun ActivityScreen(
         ) {
             if (state.message != null) Banner(state.message)
             ShowEmptyToggle(state.showEmpty, onShowEmptyChange)
-            if (state.loaded && state.rows.isEmpty()) {
+            if (state.showEmptyState) {
                 Text(
                     stringResource(R.string.activity_empty),
                     Modifier.fillMaxWidth().padding(vertical = 24.dp),
@@ -137,6 +143,11 @@ private fun ActivityRowCard(row: ActivityRow, open: Boolean) {
         formatMegabytes(row.downloadMb.toDouble()),
         formatMegabytes(row.uploadMb.toDouble()),
     )
+    val transferDescription = stringResource(
+        R.string.activity_transfer_description,
+        formatMegabytes(row.downloadMb.toDouble()),
+        formatMegabytes(row.uploadMb.toDouble()),
+    )
     val duration = row.durationSec?.let(::formatDuration)
     Card(
         Modifier.fillMaxWidth(),
@@ -149,7 +160,11 @@ private fun ActivityRowCard(row: ActivityRow, open: Boolean) {
                 if (open) OpenBadge()
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Text(transfer, style = MaterialTheme.typography.bodyMedium)
+                Text(
+                    transfer,
+                    Modifier.semantics { contentDescription = transferDescription },
+                    style = MaterialTheme.typography.bodyMedium,
+                )
                 if (duration != null) Text(duration, style = MaterialTheme.typography.bodyMedium)
             }
         }

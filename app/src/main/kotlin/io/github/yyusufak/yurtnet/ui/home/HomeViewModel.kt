@@ -51,6 +51,8 @@ class HomeViewModel(
     private val probe: suspend () -> Probe? = { null },
     private val gate: PortalGate = PortalGate(),
     portalChanged: Flow<Unit> = emptyFlow(),
+    /** Fired after a user connect or disconnect finished (also when it failed: the session may have changed). */
+    private val onSessionChanged: () -> Unit = {},
 ) : ViewModel() {
 
     private val _ui = MutableStateFlow(HomeUiState())
@@ -72,9 +74,15 @@ class HomeViewModel(
         }
     }
 
-    fun connect() = launchExclusive(userAction = true) { gate.withPortal { doConnect() } }
+    fun connect() = launchExclusive(userAction = true) {
+        gate.withPortal { doConnect() }
+        onSessionChanged()
+    }
 
-    fun disconnect() = launchExclusive(userAction = true) { gate.withPortal { doDisconnect() } }
+    fun disconnect() = launchExclusive(userAction = true) {
+        gate.withPortal { doDisconnect() }
+        onSessionChanged()
+    }
 
     /** Re-reads the portal unless the cached state is younger than 5 minutes; [force] skips that check. */
     fun refresh(force: Boolean = false) = launchExclusive(userAction = false) {

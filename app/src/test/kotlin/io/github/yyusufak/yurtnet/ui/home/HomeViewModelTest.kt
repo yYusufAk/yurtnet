@@ -117,6 +117,7 @@ class HomeViewModelTest {
         probe: suspend () -> Probe? = { null },
         gate: PortalGate = PortalGate(),
         portalChanged: Flow<Unit> = emptyFlow(),
+        onSessionChanged: () -> Unit = {},
     ) = HomeViewModel(
         portal = { providerCalls?.add(Unit); portal },
         probe = probe,
@@ -127,6 +128,7 @@ class HomeViewModelTest {
         checkOnStart = checkOnStart,
         gate = gate,
         portalChanged = portalChanged,
+        onSessionChanged = onSessionChanged,
     )
 
     private fun TestScope.settle() = advanceUntilIdle()
@@ -390,6 +392,15 @@ class HomeViewModelTest {
         settle()
         assertEquals(listOf("logout", "state"), api.calls)
         assertEquals(Status.LOGIN_REQUIRED, vm.ui.value.status)
+    }
+
+    @Test fun connectAndDisconnectAnnounceSessionChange() = runTest {
+        var changes = 0
+        val vm = vm(FakePortal(state = loggedIn), onSessionChanged = { changes++ })
+        vm.connect(); settle()
+        assertEquals(1, changes)
+        vm.disconnect(); settle()
+        assertEquals(2, changes)
     }
 
     @Test fun failedDisconnectShowsError() = runTest {

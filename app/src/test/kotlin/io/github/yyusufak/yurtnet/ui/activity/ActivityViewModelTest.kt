@@ -11,6 +11,9 @@ import java.time.LocalDateTime
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
@@ -65,7 +68,8 @@ class ActivityViewModelTest {
         portal: PortalApi?,
         gate: PortalGate = PortalGate(),
         now: () -> Long = { 0L },
-    ) = ActivityViewModel(portal = { portal }, gate = gate, clock = now)
+        changed: Flow<Unit> = emptyFlow(),
+    ) = ActivityViewModel(portal = { portal }, gate = gate, clock = now, portalChanged = changed)
 
     @Test fun loadsAndFilters() = runTest {
         val api = FakePortal(page = page)
@@ -186,5 +190,41 @@ class ActivityViewModelTest {
         assertTrue(vm.ui.value.loaded)
         assertTrue(vm.ui.value.rows.isEmpty())
         assertNull(vm.ui.value.message)
+    }
+
+    @Test fun portalChangeDropsRowsAndForcesRefetchOnNextOpen() = runTest {
+        val changed = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+        val api = FakePortal(page = page)
+        val vm = vm(api, now = { 1_000 }, changed = changed)
+        runCurrent()
+        vm.onOpen(); advanceUntilIdle()
+        assertEquals(2, vm.ui.value.rows.size)
+        changed.tryEmit(Unit); runCurrent()
+        assertTrue(vm.ui.value.rows.isEmpty())
+        assertNull(vm.ui.value.openSessionTime)
+        assertFalse(vm.ui.value.loaded)
+        vm.onOpen(); advanceUntilIdle() // same instant: would be "fresh" without the change
+        assertEquals(2, api.activityCalls)
+        assertEquals(2, vm.ui.value.rows.size)
+    }
+
+    @Test fun fetchInFlightDuringPortalChangeIsDiscarded() = runTest {
+        val changed = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+        val api = FakePortal(page = page, wait = CompletableDeferred())
+        val vm = vm(api, changed = changed)
+        runCurrent()
+        vm.refresh(); runCurrent()
+        changed.tryEmit(Unit); runCurrent()
+        api.wait!!.complete(Unit); advanceUntilIdle()
+        assertTrue(vm.ui.value.rows.isEmpty()) // old profile's rows never show up
+        assertFalse(vm.ui.value.loading)
+        assertFalse(vm.ui.value.loaded)
+    }
+
+    @Test fun emptyStateOnlyWithoutMessage() {
+        assertTrue(ActivityUiState(loaded = true).showEmptyState)
+        assertFalse(ActivityUiState(loaded = true, message = R.string.msg_site_changed).showEmptyState)
+        assertFalse(ActivityUiState(loaded = false).showEmptyState)
+        assertFalse(ActivityUiState(loaded = true, rows = listOf(row(1, 1, 1, 1))).showEmptyState)
     }
 }

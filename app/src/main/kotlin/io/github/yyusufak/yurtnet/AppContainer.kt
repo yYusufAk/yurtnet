@@ -39,6 +39,9 @@ class AppContainer(context: Context) {
     /** Emitted when the portal session or the selected profile was changed behind the home screen's back. */
     val portalChanged = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
 
+    /** Emitted by the home screen after a connect or disconnect: the portal's activity list has a new row. */
+    val sessionChanged = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+
     val cookies: PrefsCookieStore by lazy { PrefsCookieStore(appContext) }
 
     private val dataStore: DataStore<Preferences> by lazy {

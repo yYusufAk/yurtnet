@@ -26,6 +26,7 @@ import io.github.yyusufak.yurtnet.ui.profiles.ProfilesViewModel
 import io.github.yyusufak.yurtnet.ui.theme.ThemeMode
 import io.github.yyusufak.yurtnet.ui.theme.YurtNetTheme
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.withContext
 
 /**
@@ -47,6 +48,7 @@ class MainActivity : ComponentActivity() {
                     clock = System::currentTimeMillis,
                     gate = c.portalGate,
                     portalChanged = c.portalChanged,
+                    onSessionChanged = { c.sessionChanged.tryEmit(Unit) },
                 )
             }
         }
@@ -78,6 +80,7 @@ class MainActivity : ComponentActivity() {
                 ActivityViewModel(
                     portal = { withContext(Dispatchers.IO) { c.portal() } },
                     gate = c.portalGate,
+                    portalChanged = merge(c.portalChanged, c.sessionChanged),
                 )
             }
         }

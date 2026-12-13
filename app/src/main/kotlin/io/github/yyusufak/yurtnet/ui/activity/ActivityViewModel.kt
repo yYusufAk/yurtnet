@@ -13,9 +13,11 @@ import java.time.LocalDateTime
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
@@ -29,7 +31,10 @@ data class ActivityUiState(
     /** A fetch finished at least once (successfully or not), so the empty state may be shown. */
     val loaded: Boolean = false,
     @StringRes val message: Int? = null,
-)
+) {
+    /** "Nothing to show" only for a successful empty list, never next to an error banner. */
+    val showEmptyState: Boolean get() = loaded && rows.isEmpty() && message == null
+}
 
 /** Implicit loads (screen opened again) reuse data younger than this; the refresh button always fetches. */
 private const val FRESH_MS = 60_000L
@@ -39,11 +44,14 @@ private const val FRESH_MS = 60_000L
  * the last result is fresh) and on an explicit [refresh]; it never polls. The site only returns the last 10
  * records, so there is no paging. [portal] is null when we are not on the GSB Wi-Fi: then no request is made.
  * The fetch runs inside [gate] and waits for it, like every other user-visible portal action.
+ * [portalChanged] emits when the portal session or the profile changed (switch, connect, disconnect): what is
+ * shown belongs to the old session, so it is dropped and the next open fetches again.
  */
 class ActivityViewModel(
     private val portal: suspend () -> PortalApi?,
     private val gate: PortalGate = PortalGate(),
     private val clock: () -> Long = System::currentTimeMillis,
+    portalChanged: Flow<Unit> = emptyFlow(),
 ) : ViewModel() {
 
     private val _ui = MutableStateFlow(ActivityUiState())
@@ -52,6 +60,20 @@ class ActivityViewModel(
     private var allRows: List<ActivityRow> = emptyList()
     private var fetchJob: Job? = null
     private var lastFetchMs: Long? = null
+
+    /** Bumped when the portal session changes; a fetch that started before that must not publish its result. */
+    private var generation = 0
+
+    init {
+        viewModelScope.launch { portalChanged.collect { invalidate() } }
+    }
+
+    private fun invalidate() {
+        generation++
+        allRows = emptyList()
+        lastFetchMs = null
+        _ui.update { it.copy(rows = emptyList(), openSessionTime = null, message = null, loaded = false) }
+    }
 
     /** Called whenever the screen enters composition: loads unless data from the last minute is at hand. */
     fun onOpen() {
@@ -62,17 +84,18 @@ class ActivityViewModel(
 
     fun refresh() {
         if (fetchJob?.isActive == true) return // double taps must not queue two fetches
+        val started = generation
         _ui.update { it.copy(loading = true) }
         // Lazy so `fetchJob` is set before the body can run (Main.immediate may run it to completion at once).
         val job = viewModelScope.launch(start = CoroutineStart.LAZY) {
             try {
-                fetch()
+                fetch(started)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 _ui.update { it.copy(message = R.string.msg_activity_failed) }
             } finally {
-                _ui.update { it.copy(loading = false, loaded = true) }
+                _ui.update { it.copy(loading = false, loaded = it.loaded || started == generation) }
             }
         }
         fetchJob = job
@@ -83,11 +106,12 @@ class ActivityViewModel(
         _ui.update { it.copy(showEmpty = show, rows = visibleActivities(allRows, show)) }
     }
 
-    private suspend fun fetch() {
+    private suspend fun fetch(started: Int) {
         val result = gate.withPortal {
             val api = portal()
             if (api == null) Fetched.NotOnGsb else Fetched.Page(api.activities())
         }
+        if (started != generation) return // the session changed while we fetched: this belongs to the old one
         val page = when (result) {
             Fetched.NotOnGsb -> {
                 _ui.update { it.copy(message = R.string.msg_not_on_gsb) }
