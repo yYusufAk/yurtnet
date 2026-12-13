@@ -111,3 +111,17 @@ Adım 0'da CAPTCHA, SMS ya da cihaz sınırı gibi bir engel çıkarsa sahibe d�
 - Konum: `C:\Users\akyus\claude\yurtnet`, git deposu. Açık kaynak lisans (MIT önerisi). Kodun açık olması güvenin parçası.
 - GitHub deposu açmak, push etmek ve sürüm (Release) yayımlamak için her seferinde sahibe sorulur.
 - Release APK, sahibe ait bir imza anahtarıyla imzalanır. Anahtar depoya girmez; yedeklenmesi gerekir, kaybolursa güncellemeler kurulamaz.
+
+## 11. Ek kapsam (sahibin 2026-12-13 gece kararları)
+
+Sahip v1'e şunları ekledi. "Tüketim tahmini" ve "Hızlı Ayarlar kutucuğu" istenmedi.
+
+1. **Kota uyarıları:** Genel kota %80 ve %95 dolunca, Sosyal Medya kotası bitince bildirim. Her eşik, her paket dönemi (paket türü + bitiş tarihi) için yalnızca bir kez gönderilir. Ayarlardan kapatılabilir.
+2. **Ana ekran widget'ı:** Kalan kota (iki paket) ve Bağlan düğmesi. Veriyi önbellekten okur, kendi başına siteye istek atmaz; Bağlan'a basınca arka planda giriş yapılır.
+3. **Karanlık tema:** Sistem temasını izler; ayarlardan Açık / Koyu / Sistem seçilebilir. Koyu tema sitenin sıcak tonlarını koruyan kendi paletidir.
+4. **Bağlantı kalitesi geçmişi:** Bağlantı kontrolü her yapıldığında gecikme (ms) ve başarısızlık kaydedilir; 5 dakikalık dilimlerde özetlenir, son 7 gün tutulur. Ekranda son 24 saatin grafiği ve "en kötü saatler" özeti yer alır (yurt internetinin hangi saatlerde kötü olduğunu gösteren kanıt). Kayıtlar yalnızca telefonda kalır.
+5. **Uygulama kapalıyken de otomatik bağlan** (Hedef 2'deki "şimdilik b" kararını genişletir; **sahip sabah gözden geçirecek**): Ayar "Uygulama kapalıyken de bağlan", varsayılan açık. Telefon açılınca ve uygulama ilk açıldığında Wi-Fi ağ geri çağrısı (PendingIntent ile) kaydedilir. Telefon bir Wi-Fi'a bağlanınca kısa bir arka plan işi GSB ağı mı diye bakar, giriş gerekiyorsa seçili profille giriş yapar ve mümkünse oturum takibi için ön plan servisini başlatır. Android arka plandan servis başlatmaya izin vermezse 15 dakikalık periyodik kontrol ile yetinilir. Xiaomi/HyperOS gibi sistemler için "otomatik başlatma" izni rehberi gösterilir. Yanlış şifre kilidi (Hedef 2) burada da geçerlidir ve kalıcıdır.
+6. **İngilizce arayüz:** Tüm metinler kaynak dosyalarında; Türkçe varsayılan, İngilizce çeviri. Android 13+ uygulama dili ayarı desteklenir. Siteye giden istekler yine `Accept-Language: tr` ile gider.
+7. **Siteye kısayollar:** "Şifremi unuttum" ve "Şifre değiştir" için siteye ya da e-Devlet'e giden linkler (tarayıcıda açılır; uygulama bu sayfalarda işlem yapmaz).
+8. **Yurt yemek menüsü:** KYK yurtlarının günlük kahvaltı ve akşam yemeği menüsü. Bugün açılır; önceki/sonraki günlere geçilir, ay görünümü vardır. Kaynak araştırması: `.superpowers/sdd/…/research-menu-and-name.md`. Menü verisi kişisel veri içermez.
+9. **Uygulama adı:** "YurtNet" çalışma adıdır; çakışma araştırması yapılır, sahibe seçenek sunulur. Ad tek bir kaynak dizgisinde (`app_name`) tutulur ki değiştirmek ucuz olsun; `applicationId` değişmez.
