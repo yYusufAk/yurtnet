@@ -78,6 +78,9 @@ class AppContainer(context: Context) {
         )
     }
 
+    /** True until the first Activity of this process asked: the cold-start GSB check runs once per process. */
+    val coldStartPending = java.util.concurrent.atomic.AtomicBoolean(true)
+
     /** Any login (service, Connect, profile switch) was refused for a wrong password. */
     suspend fun onWrongCredentials(profileId: String) = credentialLock.lock(profileId)
 

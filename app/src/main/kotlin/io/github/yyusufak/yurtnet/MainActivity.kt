@@ -122,10 +122,12 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        if (savedInstanceState == null) {
-            // Cold start: the start probe path (fresh cache) never calls onGsbConfirmed, so check once here, off the
-            // main thread, whether we are on GSB Wi-Fi. A new process means the user opened the app, which counts
-            // as a user action (it lifts an old pause); the trigger starts the reconnect service.
+        if (container.coldStartPending.compareAndSet(true, false)) {
+            // Cold start of the PROCESS (not of every Activity instance: reopening the app in the same process
+            // after Kes must keep the pause). The start probe path (fresh cache) never calls onGsbConfirmed, so
+            // check once here, off the main thread, whether we are on GSB Wi-Fi. A new process means the user
+            // opened the app, which counts as a user action (the pause flag is in memory and starts cleared);
+            // the trigger starts the reconnect service.
             lifecycleScope.launch(Dispatchers.IO) {
                 if (container.gsbDetector.gsbNetwork() != null) container.reconnectTrigger.onUserConnect()
             }

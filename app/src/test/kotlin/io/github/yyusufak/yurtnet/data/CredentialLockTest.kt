@@ -34,6 +34,15 @@ class CredentialLockTest {
         assertEquals(null, lock.pendingAutoLogin())
     }
 
+    @Test fun clearAlsoDropsThatProfilesPendingMarkerOnly() = runTest {
+        val lock = CredentialLock(MemoryDataStore())
+        lock.setPendingAutoLogin("a")
+        lock.clear("b") // another profile: marker stays
+        assertEquals("a", lock.pendingAutoLogin())
+        lock.clear("a") // manual success / credential edit / removal, even though "a" was not locked
+        assertEquals(null, lock.pendingAutoLogin())
+    }
+
     @Test fun survivesANewInstanceOverTheSameStore() = runTest {
         // Same store = same file: what a process restart looks like.
         val store = MemoryDataStore()

@@ -107,6 +107,7 @@ class ReconnectService : Service() {
         if (!stopSelfResult(lastStartId)) {
             stopping = false
             clearWatchers()
+            job?.cancel() // never two loops (finish() may also be called from a watcher, not only from the loop)
             job = scope.launch { run() }
         }
     }

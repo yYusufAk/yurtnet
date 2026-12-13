@@ -25,10 +25,15 @@ class CredentialLock(private val dataStore: DataStore<Preferences>) {
         dataStore.edit { it[KEY] = (it[KEY] ?: emptySet()) + id }
     }
 
+    /**
+     * Lifts the lock of [id] and drops its pending-auto-login marker: after a successful manual login (or a
+     * credential edit, or removal) a stale marker must not lock the profile again at the next service start.
+     */
     suspend fun clear(id: String) {
         dataStore.edit { prefs ->
-            val current = prefs[KEY] ?: return@edit
+            val current = prefs[KEY] ?: emptySet()
             if (id in current) prefs[KEY] = current - id
+            if (prefs[PENDING] == id) prefs.remove(PENDING)
         }
     }
 
