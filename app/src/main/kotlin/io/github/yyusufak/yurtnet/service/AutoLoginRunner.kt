@@ -32,6 +32,7 @@ class AutoLoginRunner(
     /** The reconnect service runs or is about to: it does all of this itself. */
     private val serviceActive: () -> Boolean,
     private val selectedProfile: suspend () -> Profile?,
+    /** Locked for a wrong password, or its login was refused (see [io.github.yyusufak.yurtnet.data.CredentialLock.isAutoBlocked]): nothing automatic logs in. */
     private val isLocked: suspend (String) -> Boolean,
     private val isGsb: suspend () -> Boolean,
     private val probe: suspend () -> Probe,
@@ -40,6 +41,8 @@ class AutoLoginRunner(
     /** [ReconnectService.start]: false when the system refuses a background start. */
     private val startService: () -> Boolean,
     private val onWrongPassword: () -> Unit,
+    /** The portal refused the login and it is not a recognised wrong password: no retry by itself, the user is told. */
+    private val onLoginRefused: () -> Unit = {},
     private val onLoggedIn: () -> Unit,
     /** The account is open on another device (nothing is ended automatically; the user decides in the app). */
     private val onDeviceLimit: () -> Unit = {},
@@ -81,13 +84,23 @@ class AutoLoginRunner(
                             onWrongPassword()
                             return AutoLoginOutcome.DONE
                         }
+                        // The profile is blocked for automatic logins (recorded by the login itself); only the user retries.
+                        is LoginResult.Rejected -> {
+                            onLoginRefused()
+                            return AutoLoginOutcome.DONE
+                        }
                         LoginResult.Success -> onLoggedIn()
                         is LoginResult.DeviceLimit -> onDeviceLimit()
                         // A failed attempt is not fatal: the service has the back-off for retrying.
-                        is LoginResult.Rejected, is LoginResult.Error -> Unit
+                        is LoginResult.Error -> Unit
                     }
+                    // A login that was not even sent (a pre-flight check said no) is not an attempt.
+                    if (result.wasSkipped()) return AutoLoginOutcome.DONE
                     // Recorded even if the work is cancelled right now: the next run must see this attempt.
                     withContext(NonCancellable) { saveAttempt(attempt.after(result, wallClock())) }
+                    // The account is open on another device: nothing to keep alive. The service would only try again;
+                    // the budget (AutoAttempt.gaveUp) is shared by every automatic path, so stop here.
+                    if (result is LoginResult.DeviceLimit) return AutoLoginOutcome.DONE
                 }
                 // Inside the rate-limit window the service takes over; its first step honours the same state.
             }

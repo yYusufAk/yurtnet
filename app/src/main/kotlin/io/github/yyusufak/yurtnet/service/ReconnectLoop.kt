@@ -18,6 +18,9 @@ sealed interface ServiceStatus {
     data class Connected(val latencyMs: Long?) : ServiceStatus
     data object LoggingIn : ServiceStatus
     data object RetryLater : ServiceStatus
+
+    /** The account is open on another device and the budget of automatic tries is used up: probing only, no login. */
+    data object DeviceLimitHeld : ServiceStatus
     data object NotOnGsb : ServiceStatus
 }
 
@@ -28,6 +31,9 @@ enum class LoopStop {
 
     /** The selected profile's password is wrong (just now or earlier). Never retried. */
     WRONG_CREDENTIALS,
+
+    /** The portal refused the login and it is not a recognised wrong password: not retried automatically either. */
+    LOGIN_REFUSED,
 
     /** Session dropped but there is no profile to log in with. */
     NO_PROFILE,
@@ -55,6 +61,13 @@ sealed interface StepResult {
  *   a login that ran meanwhile (its result is dropped, except that a refused password is still locked).
  * - A login that reported Success but is followed by a probe that is still captive counts as a failure for
  *   the back-off, so a portal that accepts and then ignores us is not hammered every minute.
+ * - A login the portal refused without it being a recognised wrong password (`Rejected`: `?error=true` is a
+ *   credential-side refusal) is treated like a wrong password for automation: the profile is blocked for automatic
+ *   logins ([blockAuto]) and the loop stops ([LoopStop.LOGIN_REFUSED]); only the user may try again.
+ * - After [deviceLimitBudget] device-limit answers in one episode no more credentials are sent ([ServiceStatus.DeviceLimitHeld]);
+ *   probing goes on, and automatic logins resume only when the probe is online again (the user connected, or the
+ *   other device let go), the selected profile changes, [reset] is called, or a new loop starts (a new GSB Wi-Fi join).
+ * - A login that was not even sent (pre-flight check said no, see [LoginSkipped]) is not a failed attempt.
  * - Changing the selected profile starts the back-off from scratch.
  */
 class ReconnectLoop(
@@ -63,6 +76,9 @@ class ReconnectLoop(
     private val profile: suspend () -> Profile?,
     private val isLocked: suspend (String) -> Boolean,
     private val lock: suspend (String) -> Unit,
+    /** The login of this profile was refused (not a wrong password) earlier; see [blockAuto]. */
+    private val isRefused: suspend (String) -> Boolean = { false },
+    private val blockAuto: suspend (String) -> Unit = {},
     private val login: suspend (Profile) -> LoginResult,
     private val onLoggedIn: suspend () -> Unit,
     private val isPaused: () -> Boolean,
@@ -74,8 +90,11 @@ class ReconnectLoop(
     private val onStatus: (ServiceStatus) -> Unit,
     /** The account is open on another device. Called at most once per episode (until a login works or the probe is online). */
     private val onDeviceLimit: () -> Unit = {},
+    /** How many device-limit answers of one episode are tried before the credentials are held back (the worker's budget). */
+    private val deviceLimitBudget: Int = ReconnectPolicy().maxFailures,
 ) {
     private var deviceLimitNotified = false
+    private var deviceLimitCount = 0
     private var lastResult: LoginResult? = null
     private var lastProfileId: String? = null
     private var seenProfile = false
@@ -84,7 +103,7 @@ class ReconnectLoop(
     private var resetRequested = false
 
     /** Forget back-off and failures (e.g. the lock was cleared); applied at the start of the next [step]. */
-    fun reset() {
+    fun reset() { // also lifts the device-limit hold
         resetRequested = true
     }
 
@@ -106,6 +125,7 @@ class ReconnectLoop(
             resetRequested = false
             policy.reset()
             lastResult = null
+            deviceLimitCount = 0
         }
 
         val started = clock()
@@ -128,6 +148,8 @@ class ReconnectLoop(
         if (seenProfile && current?.id != lastProfileId) {
             policy.reset()
             lastResult = null
+            deviceLimitCount = 0
+            deviceLimitNotified = false
         }
         seenProfile = true
         lastProfileId = current?.id
@@ -141,11 +163,20 @@ class ReconnectLoop(
             }
         }
         lastResult = null
-        if (result == Probe.Online) deviceLimitNotified = false // not OnlineUnverified: it proves nothing about the episode
+        if (result == Probe.Online) { // not OnlineUnverified: it proves nothing about the episode
+            deviceLimitNotified = false
+            deviceLimitCount = 0
+        }
 
         if (result == Probe.CaptivePortal) {
             if (current == null) return StepResult.Stop(LoopStop.NO_PROFILE)
             if (isLocked(current.id)) return StepResult.Stop(LoopStop.WRONG_CREDENTIALS)
+            if (isRefused(current.id)) return StepResult.Stop(LoopStop.LOGIN_REFUSED)
+            if (deviceLimitCount >= deviceLimitBudget) {
+                // No credentials, no portal page read: only the (credential-free) probe above ran this round.
+                onStatus(ServiceStatus.DeviceLimitHeld)
+                return StepResult.Continue
+            }
         }
 
         return when (val action = policy.next(result, reported, clock())) {
@@ -161,26 +192,33 @@ class ReconnectLoop(
                 val outcome = login(p)
                 // A refused password is recorded even if the user paused meanwhile: it must never be retried.
                 if (outcome is LoginResult.WrongCredentials) lock(p.id)
+                if (outcome is LoginResult.Rejected) blockAuto(p.id)
                 if (isPaused()) return StepResult.Stop(LoopStop.USER_PAUSED)
-                lastResult = outcome
+                // Nothing was sent (a pre-flight check said no): the policy hears of no attempt's result.
+                lastResult = outcome.takeUnless { it.wasSkipped() }
                 when (outcome) {
                     LoginResult.Success -> {
                         deviceLimitNotified = false
+                        deviceLimitCount = 0
                         onStatus(ServiceStatus.Connected(null))
                         onLoggedIn()
                         StepResult.Continue
                     }
                     is LoginResult.WrongCredentials -> StepResult.Stop(LoopStop.WRONG_CREDENTIALS)
                     is LoginResult.DeviceLimit -> {
-                        // Not a credential problem: no lock, no stop. The policy backs off like for any failure.
-                        onStatus(ServiceStatus.RetryLater)
+                        // Not a credential problem: no lock, no stop. The policy backs off like for any failure, and
+                        // after [deviceLimitBudget] answers in this episode the next rounds only probe.
+                        deviceLimitCount++
+                        onStatus(if (deviceLimitCount >= deviceLimitBudget) ServiceStatus.DeviceLimitHeld else ServiceStatus.RetryLater)
                         if (!deviceLimitNotified) {
                             deviceLimitNotified = true
                             onDeviceLimit()
                         }
                         StepResult.Continue
                     }
-                    is LoginResult.Rejected, is LoginResult.Error -> {
+                    // Refused, and not recognised as a wrong password: never retried by itself (see the class doc).
+                    is LoginResult.Rejected -> StepResult.Stop(LoopStop.LOGIN_REFUSED)
+                    is LoginResult.Error -> {
                         onStatus(ServiceStatus.RetryLater)
                         StepResult.Continue
                     }
@@ -192,6 +230,7 @@ class ReconnectLoop(
                     when (action.reason) {
                         StopReason.LEFT_GSB -> LoopStop.LEFT_GSB
                         StopReason.WRONG_CREDENTIALS -> LoopStop.WRONG_CREDENTIALS
+                        StopReason.LOGIN_REFUSED -> LoopStop.LOGIN_REFUSED
                         StopReason.USER_DISABLED -> LoopStop.USER_PAUSED
                     },
                 )

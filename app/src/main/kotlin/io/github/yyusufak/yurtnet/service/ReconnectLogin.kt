@@ -15,6 +15,8 @@ import kotlinx.coroutines.withContext
  * - disconnected on purpose ([isPaused]) -> no login;
  * - switched profile -> no login with the stale one;
  * - the profile got locked (a manual try with a wrong password) -> no second try with the same password;
+ * - a refused login ([isRefused], automatic callers only) -> no second try; a refusal that was just answered is
+ *   recorded through [blockRefused] (also for the user's own widget tap, so nothing automatic repeats it);
  * - already logged in (a manual connect won the race) -> no second login.
  * The login request and the recording of its outcome run non-cancellable. After a successful login the quota is read once and handed to [saveState] (inside the same gate hold).
  */
@@ -37,6 +39,10 @@ class ReconnectLogin(
      * login, whose process may be fresh; see [failClosedOnPendingLogin]. Inside the gate a marker is never live.
      */
     private val failClosedOnStale: suspend () -> Boolean = { false },
+    /** Persists that the login of a profile was refused for another reason than a wrong password: no automatic retry. */
+    private val blockRefused: suspend (String) -> Unit = {},
+    /** True for a profile whose login was refused (not a wrong password). Automatic callers pass the real check, the user's own connect `{ false }`. */
+    private val isRefused: suspend (String) -> Boolean = { false },
 ) {
     /** Waits for the portal gate (the service: nothing else may run meanwhile, and it has all the time). */
     suspend fun login(expected: Profile): LoginResult = gate.withPortal { attempt(expected) }
@@ -45,13 +51,12 @@ class ReconnectLogin(
     suspend fun tryLogin(expected: Profile): LoginResult? = gate.tryWithPortal { attempt(expected) }
 
     private suspend fun attempt(expected: Profile): LoginResult {
-        if (isPaused()) return LoginResult.Error(IOException("paused by user"))
+        if (isPaused()) return skipped("paused by user")
         val profile = selectedProfile()
-        if (profile == null || profile.id != expected.id) {
-            return LoginResult.Error(IOException("selected profile changed"))
-        }
+        if (profile == null || profile.id != expected.id) return skipped("selected profile changed")
         if (isLocked(profile.id)) return LoginResult.WrongCredentials("profile is locked")
-        val api = portal() ?: return LoginResult.Error(IOException("not on the GSB network"))
+        if (isRefused(profile.id)) return LoginResult.Rejected("")
+        val api = portal() ?: return skipped("not on the GSB network")
         return when (val state = api.state()) {
             is PortalState.LoggedIn -> {
                 saveState(state, profile.id)
@@ -66,6 +71,7 @@ class ReconnectLogin(
                 withContext(NonCancellable) {
                     val result = api.login(profile.tc, profile.password)
                     if (result is LoginResult.WrongCredentials) lock(profile.id)
+                    if (result is LoginResult.Rejected) blockRefused(profile.id)
                     clearPending() // only after the outcome is safely recorded
                     if (result == LoginResult.Success) (api.state() as? PortalState.LoggedIn)?.let { saveState(it, profile.id) }
                     result
@@ -76,6 +82,14 @@ class ReconnectLogin(
         }
     }
 }
+
+/** Why no login request was made (a pre-flight check said no). It is not a failed attempt and must not count as one. */
+class LoginSkipped(message: String) : IOException(message)
+
+private fun skipped(why: String): LoginResult = LoginResult.Error(LoginSkipped(why))
+
+/** True when [this] only says that no login was sent (see [LoginSkipped]): it counts neither as a failure nor as an attempt. */
+fun LoginResult.wasSkipped(): Boolean = this is LoginResult.Error && cause is LoginSkipped
 
 /**
  * At service start and in the closed-app login (both inside the portal gate, where a marker is never live): a leftover "pending auto login" marker means a login request was sent and the process died

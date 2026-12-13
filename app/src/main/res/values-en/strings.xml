@@ -118,6 +118,9 @@
     <string name="notif_not_on_gsb">Not on GSBWIFI</string>
     <string name="notif_device_limit">Your account is open on another device. Only one device can connect at a time.</string>
     <string name="notif_wrong_password">Wrong password, auto-connect stopped</string>
+    <string name="notif_device_limit_held">Your account is open on another device, automatic login paused</string>
+    <string name="notif_login_rejected">Login rejected, auto-connect stopped</string>
+    <string name="notif_login_rejected_text">Check your details and tap Connect. It won\'t retry by itself so your account doesn\'t get locked</string>
     <string name="notif_wrong_password_text">Fix your profile and tap Connect. It won\'t retry so your account doesn\'t get locked</string>
 
     <!-- Settings -->
@@ -269,10 +272,10 @@
     <!-- Home screen widget -->
     <string name="widget_description">Shows your remaining quota and connects with one tap</string>
     <string name="widget_label_total">Total</string>
+    <string name="widget_label_social">Social</string>
     <string name="widget_label_other">Other</string>
     <string name="widget_empty">No data yet. Tap to open</string>
     <string name="widget_connected">● Connected</string>
-    <string name="widget_label_social">Social</string>
     <string name="widget_connecting">Connecting…</string>
     <string name="widget_not_on_gsb">No GSBWIFI</string>
     <string name="widget_failed">Failed</string>

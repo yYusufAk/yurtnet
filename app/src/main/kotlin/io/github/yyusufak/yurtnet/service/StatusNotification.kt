@@ -28,6 +28,7 @@ object StatusNotification {
             }
         ServiceStatus.LoggingIn -> context.getString(R.string.notif_logging_in)
         ServiceStatus.RetryLater -> context.getString(R.string.notif_retry_later)
+        ServiceStatus.DeviceLimitHeld -> context.getString(R.string.notif_device_limit_held)
         ServiceStatus.NotOnGsb -> context.getString(R.string.notif_not_on_gsb)
     }
 
@@ -76,6 +77,24 @@ object StatusNotification {
             .setContentTitle(context.getString(R.string.notif_wrong_password))
             .setContentText(context.getString(R.string.notif_wrong_password_text))
             .setStyle(Notification.BigTextStyle().bigText(context.getString(R.string.notif_wrong_password_text)))
+            .setAutoCancel(true)
+            .setCategory(Notification.CATEGORY_ERROR)
+            .setContentIntent(openApp(context))
+            .build()
+        manager(context).notify(ALERT_ID, n)
+    }
+
+    /**
+     * "Giriş reddedildi, oto-bağlanma durdu": the portal refused the login and it is not a recognised wrong password
+     * (it could be a locked account), so nothing retries by itself. Same id as [showWrongPassword]: one of them at a time.
+     */
+    fun showLoginRejected(context: Context) {
+        ensureChannels(context)
+        val n = Notification.Builder(context, CHANNEL_ALERT)
+            .setSmallIcon(R.drawable.ic_stat_wifi)
+            .setContentTitle(context.getString(R.string.notif_login_rejected))
+            .setContentText(context.getString(R.string.notif_login_rejected_text))
+            .setStyle(Notification.BigTextStyle().bigText(context.getString(R.string.notif_login_rejected_text)))
             .setAutoCancel(true)
             .setCategory(Notification.CATEGORY_ERROR)
             .setContentIntent(openApp(context))

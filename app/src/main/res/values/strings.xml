@@ -118,6 +118,9 @@
     <string name="notif_not_on_gsb">GSBWIFI\'a bağlı değil</string>
     <string name="notif_device_limit">Hesabın başka bir cihazda açık. Aynı anda tek cihaz bağlanabilir.</string>
     <string name="notif_wrong_password">Şifre hatalı, oto-bağlanma durdu</string>
+    <string name="notif_device_limit_held">Hesabın başka cihazda açık, otomatik giriş durdu</string>
+    <string name="notif_login_rejected">Giriş reddedildi, oto-bağlanma durdu</string>
+    <string name="notif_login_rejected_text">Bilgilerini kontrol edip Bağlan\'a bas. Hesabın kilitlenmesin diye kendiliğinden tekrar denenmeyecek</string>
     <string name="notif_wrong_password_text">Profilini düzeltip Bağlan\'a bas. Hesabın kilitlenmesin diye tekrar denenmeyecek</string>
 
     <!-- Ayarlar -->

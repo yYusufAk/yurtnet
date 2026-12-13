@@ -44,6 +44,7 @@ import io.github.yyusufak.yurtnet.service.ProbeSample
 import io.github.yyusufak.yurtnet.service.ReconnectLogin
 import io.github.yyusufak.yurtnet.service.ReconnectService
 import io.github.yyusufak.yurtnet.service.ReconnectTrigger
+import io.github.yyusufak.yurtnet.service.wasSkipped
 import io.github.yyusufak.yurtnet.service.StatusNotification
 import io.github.yyusufak.yurtnet.service.WifiWatch
 import io.github.yyusufak.yurtnet.widget.QuotaWidget
@@ -324,11 +325,15 @@ class AppContainer(context: Context) {
         failClosedOnStale: suspend () -> Boolean = { false },
         /** Defaults to Kes; the widget's manual connect passes `{ false }` (the user asked for this login). */
         isPaused: () -> Boolean = { reconnectTrigger.userPaused },
+        /** False for the widget's manual connect: a refused (not wrong-password) login holds back only the automatic paths. */
+        automatic: Boolean = true,
     ): ReconnectLogin = ReconnectLogin(
         gate = portalGate,
         portal = portal,
         selectedProfile = ::selectedProfile,
         isLocked = { credentialLock.isLocked(it) },
+        isRefused = { automatic && credentialLock.isRefused(it) },
+        blockRefused = { onLoginRefused(it) },
         isPaused = isPaused,
         saveState = { state, profileId -> stateCache.save(state, System.currentTimeMillis(), profileId) },
         lock = {
@@ -342,6 +347,15 @@ class AppContainer(context: Context) {
 
     /** True until the first Activity of this process asked: the cold-start GSB check runs once per process. */
     val coldStartPending = java.util.concurrent.atomic.AtomicBoolean(true)
+
+    /**
+     * Any login (service, widget, Connect, profile switch) was refused for a reason that is not a recognised wrong
+     * password: the automatic paths stop for that profile until the user connects successfully (or edits it).
+     */
+    suspend fun onLoginRefused(profileId: String) {
+        credentialLock.blockAuto(profileId)
+        refreshWidget()
+    }
 
     /** Any login (service, Connect, profile switch) was refused for a wrong password. */
     suspend fun onWrongCredentials(profileId: String) {
@@ -365,6 +379,7 @@ class AppContainer(context: Context) {
 
     /** Remembers an automatic login's outcome for the next run's rate limit and back-off (even if cancelled meanwhile). */
     suspend fun recordAutoAttempt(result: LoginResult) {
+        if (result.wasSkipped()) return // a pre-flight check said no: nothing was sent, nothing to back off from
         withContext(NonCancellable) {
             autoAttempts.set(autoAttempts.get().after(result, System.currentTimeMillis()))
         }

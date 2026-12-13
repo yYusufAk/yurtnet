@@ -38,6 +38,12 @@ enum class StopReason {
     /** Portal said the TC/password is wrong. Retrying could lock the account, so we never retry. */
     WRONG_CREDENTIALS,
 
+    /**
+     * Portal refused the login and it was not recognised as a wrong password ([LoginResult.Rejected], e.g. a reworded
+     * error or a locked account). Treated like [WRONG_CREDENTIALS]: automatic logins stop, only the user may retry.
+     */
+    LOGIN_REFUSED,
+
     /** User turned auto-reconnect off. Never produced by [ReconnectPolicy]; the service uses it itself. */
     USER_DISABLED,
 }
@@ -62,8 +68,10 @@ enum class StopReason {
  *   when no attempt is pending or when it was already reported, so replays cannot double count.
  * - [LoginResult.Success] clears the failure counter. [LoginResult.WrongCredentials] latches
  *   [Action.Stop] with [StopReason.WRONG_CREDENTIALS] for all later calls until [reset].
- *   [LoginResult.Error], [LoginResult.Rejected] (portal refused for a non-password reason,
- *   e.g. quota) and [LoginResult.DeviceLimit] (account open on another device; never a lock) are all treated as transient failures and back off alike.
+ *   [LoginResult.Rejected] (a refusal that is not recognised as a wrong password; `?error=true` is a credential-side
+ *   refusal, so retrying could feed a lockout) latches [Action.Stop] with [StopReason.LOGIN_REFUSED] the same way.
+ *   [LoginResult.Error] and [LoginResult.DeviceLimit] (account open on another device; never a lock) are transient
+ *   failures and back off alike (the service additionally gives up on repeated device limits, see ReconnectLoop).
  * - Rate limiting: after an attempt the next [Action.Login] is not returned before
  *   [minLoginIntervalMs] has passed. Once [maxFailures] consecutive failures have happened the
  *   wait doubles with every further failure (min interval, x2, x4, ...), capped at 600 s.
@@ -83,6 +91,7 @@ class ReconnectPolicy(
     private var attemptPending = false
     private var consecutiveFailures = 0
     private var wrongCredentials = false
+    private var refused = false
 
     @Synchronized
     fun next(probe: Probe, lastResult: LoginResult?, nowMs: Long): Action {
@@ -91,10 +100,12 @@ class ReconnectPolicy(
             when (lastResult) {
                 LoginResult.Success -> consecutiveFailures = 0
                 is LoginResult.WrongCredentials -> wrongCredentials = true
-                is LoginResult.Rejected, is LoginResult.DeviceLimit, is LoginResult.Error -> consecutiveFailures++
+                is LoginResult.Rejected -> refused = true
+                is LoginResult.DeviceLimit, is LoginResult.Error -> consecutiveFailures++
             }
         }
         if (wrongCredentials) return Action.Stop(StopReason.WRONG_CREDENTIALS)
+        if (refused) return Action.Stop(StopReason.LOGIN_REFUSED)
         return when (probe) {
             Probe.NoWifi -> Action.Stop(StopReason.LEFT_GSB)
             Probe.Online, Probe.OnlineUnverified -> {
@@ -117,7 +128,7 @@ class ReconnectPolicy(
     /**
      * Continues what an earlier run (another process, see AutoAttempt in the app) learned: the time of its last
      * automatic login (same clock as the `nowMs` of later calls) and how many in a row failed. Clears any
-     * pending attempt and the wrong-credentials latch (the app locks such a profile itself).
+     * pending attempt and the wrong-credentials / refusal latches (the app blocks such a profile itself).
      */
     @Synchronized
     fun restore(lastAttemptAtMs: Long?, consecutiveFailures: Int) {
@@ -125,15 +136,17 @@ class ReconnectPolicy(
         attemptPending = false
         this.consecutiveFailures = consecutiveFailures.coerceAtLeast(0)
         wrongCredentials = false
+        refused = false
     }
 
-    /** Forget every attempt, failure and the wrong-credentials latch. */
+    /** Forget every attempt, failure and the wrong-credentials / refusal latches. */
     @Synchronized
     fun reset() {
         lastAttemptAtMs = null
         attemptPending = false
         consecutiveFailures = 0
         wrongCredentials = false
+        refused = false
     }
 
     private fun requiredWaitMs(): Long {

@@ -25,6 +25,7 @@ class ReconnectLoopTest {
         var probeThrows = false
         var selected: Profile? = null
         val locked = mutableSetOf<String>()
+        val refused = mutableSetOf<String>()
         var paused = false
         var loginResults = ArrayDeque<LoginResult>()
         val logins = mutableListOf<Profile>()
@@ -43,6 +44,8 @@ class ReconnectLoopTest {
             profile = { selected },
             isLocked = { it in locked },
             lock = { locked += it },
+            isRefused = { it in refused },
+            blockAuto = { refused += it },
             login = { p ->
                 logins += p
                 loginResults.removeFirst()
@@ -280,15 +283,92 @@ class ReconnectLoopTest {
         // still inside the 60 s window: no second login
         assertEquals(StepResult.Continue, h.round(Probe.CaptivePortal))
         assertEquals(1, h.logins.size)
-        // Over 20 minutes the back-off keeps the attempts well below one per minute.
-        repeat(40) {
+        assertTrue(h.locked.isEmpty() && h.refused.isEmpty())
+    }
+
+    @Test fun afterThreeDeviceLimitAnswersNoCredentialsAreSentForHours() = runTest {
+        val h = Harness().apply { selected = alice }
+        // Two days of captive rounds, 30 s apart: only the first three tries may ever reach the portal.
+        repeat(2 * 24 * 120) {
             h.probes += Probe.CaptivePortal
             h.loginResults += limit
             assertEquals(StepResult.Continue, h.loop.step())
             h.now += 30_000
         }
-        assertTrue("attempts=${h.logins.size}", h.logins.size in 6..11)
-        assertTrue(h.locked.isEmpty())
+        assertEquals(3, h.logins.size)
+        assertEquals(ServiceStatus.DeviceLimitHeld, h.statuses.last())
+        assertEquals(1, h.deviceLimitCount) // announced once
+        assertTrue(h.locked.isEmpty() && h.refused.isEmpty())
+        // Probing went on all the time.
+        assertTrue(h.samples.size > 5_000)
+    }
+
+    @Test fun theDeviceLimitHoldEndsWhenTheProbeIsOnlineAgain() = runTest {
+        val h = Harness().apply { selected = alice }
+        repeat(3) { h.round(Probe.CaptivePortal, limit); h.now += 120_000 }
+        h.round(Probe.CaptivePortal)
+        assertEquals(3, h.logins.size)
+        h.round(Probe.Online) // the user connected on purpose (or the other device let go)
+        h.now += 120_000
+        h.round(Probe.CaptivePortal, limit)
+        assertEquals(4, h.logins.size)
+    }
+
+    @Test fun theDeviceLimitHoldEndsWhenTheSelectedProfileChanges() = runTest {
+        val h = Harness().apply { selected = alice }
+        repeat(3) { h.round(Probe.CaptivePortal, limit); h.now += 120_000 }
+        h.selected = bob
+        h.round(Probe.CaptivePortal, LoginResult.Success)
+        assertEquals(listOf(alice, alice, alice, bob), h.logins)
+    }
+
+    @Test fun theDeviceLimitHoldEndsOnReset() = runTest {
+        val h = Harness().apply { selected = alice }
+        repeat(3) { h.round(Probe.CaptivePortal, limit); h.now += 120_000 }
+        h.loop.reset()
+        h.round(Probe.CaptivePortal, LoginResult.Success)
+        assertEquals(4, h.logins.size)
+    }
+
+    @Test fun aRefusedLoginBlocksTheProfileAndStopsTheLoopAfterOnePost() = runTest {
+        // An error page with a message nobody knows: one POST, then the loop ends; a restarted loop does not try again.
+        val h = Harness().apply { selected = alice }
+        assertEquals(StepResult.Stop(LoopStop.LOGIN_REFUSED), h.round(Probe.CaptivePortal, LoginResult.Rejected("Hesabınız kilitlendi.")))
+        assertEquals(1, h.logins.size)
+        assertEquals(setOf("a"), h.refused)
+        assertTrue(h.locked.isEmpty()) // not the hard lock: the user may still press Bağlan
+        h.now += 3_600_000
+        assertEquals(StepResult.Stop(LoopStop.LOGIN_REFUSED), h.round(Probe.CaptivePortal))
+        assertEquals(1, h.logins.size)
+    }
+
+    @Test fun aRefusalIsRecordedEvenWhenTheUserPausedMeanwhile() = runTest {
+        val h = Harness().apply { selected = alice }
+        h.probes += Probe.CaptivePortal
+        h.loginResults += LoginResult.Rejected("")
+        // Kes is pressed while the login request is in flight.
+        val loop = ReconnectLoop(
+            policy = ReconnectPolicy(), probe = { h.probes.removeFirst() }, profile = { alice },
+            isLocked = { false }, lock = {}, blockAuto = { h.refused += it },
+            login = { h.paused = true; LoginResult.Rejected("") },
+            onLoggedIn = {}, isPaused = { h.paused }, clock = { h.now }, wallClock = { h.now },
+            onSample = {}, onStatus = {},
+        )
+        assertEquals(StepResult.Stop(LoopStop.USER_PAUSED), loop.step())
+        assertEquals(setOf("a"), h.refused)
+    }
+
+    @Test fun aLoginThatWasNotSentCountsAsNoFailure() = runTest {
+        val h = Harness().apply { selected = alice }
+        // The pre-flight check refuses (e.g. a race with a profile switch): no failure for the back-off.
+        repeat(5) {
+            h.round(Probe.CaptivePortal, LoginResult.Error(LoginSkipped("selected profile changed")))
+            h.now += 120_000
+        }
+        assertEquals(5, h.logins.size)
+        // Had these been failures the wait would have grown to 120 s+ already; the plain 60 s interval is enough.
+        h.round(Probe.CaptivePortal, LoginResult.Success)
+        assertEquals(6, h.logins.size)
     }
 
     @Test fun deviceLimitIsAnnouncedOncePerEpisode() = runTest {

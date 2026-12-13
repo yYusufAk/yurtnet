@@ -61,7 +61,7 @@ class AutoLoginWorker(context: Context, params: WorkerParameters) : CoroutineWor
             isPaused = { container.reconnectTrigger.isPausedNow(unreadableMeansPaused = true) },
             serviceActive = ReconnectService::isActive,
             selectedProfile = container::selectedProfile,
-            isLocked = lock::isLocked,
+            isLocked = lock::isAutoBlocked, // a refused login holds back every automatic path too
             isGsb = { withContext(Dispatchers.IO) { container.gsbDetector.gsbNetwork() != null } },
             probe = { withContext(Dispatchers.IO) { container.connectivityProbe.probe() } },
             tryLogin = { profile ->
@@ -74,6 +74,7 @@ class AutoLoginWorker(context: Context, params: WorkerParameters) : CoroutineWor
             },
             startService = { ReconnectService.start(applicationContext) },
             onWrongPassword = { StatusNotification.showWrongPassword(applicationContext) },
+            onLoginRefused = { StatusNotification.showLoginRejected(applicationContext) },
             onDeviceLimit = { StatusNotification.showDeviceLimit(applicationContext) },
             onLoggedIn = {
                 StatusNotification.cancelDeviceLimit(applicationContext)
@@ -119,6 +120,7 @@ class AutoLoginWorker(context: Context, params: WorkerParameters) : CoroutineWor
                 container.reconnectLogin(
                     // Kes must not block a login the user asked for; a success lifts it (onLoggedIn).
                     isPaused = { false },
+                    automatic = false,
                     failClosedOnStale = {
                         failClosedOnPendingLogin(lock::pendingAutoLogin, lock::lock, lock::clearPendingAutoLogin)
                     },

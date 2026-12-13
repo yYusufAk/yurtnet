@@ -39,7 +39,9 @@ class ReconnectLoginTest {
         var selected: Profile?,
         var locked: Boolean = false,
         var paused: Boolean = false,
+        var refusedAlready: Boolean = false,
     ) {
+        val refusals = mutableListOf<String>()
         val saved = mutableListOf<PortalState.LoggedIn>()
         val savedFor = mutableListOf<String>()
         val gate = PortalGate()
@@ -51,6 +53,8 @@ class ReconnectLoginTest {
             portal = { api },
             selectedProfile = { selected },
             isLocked = { locked },
+            isRefused = { refusedAlready },
+            blockRefused = { refusals += it },
             isPaused = { paused },
             saveState = { s, id -> saved += s; savedFor += id },
             lock = { if (lockFails) error("disk"); locks += it },
@@ -88,6 +92,29 @@ class ReconnectLoginTest {
         val s = Setup(api, alice, locked = true)
         assertTrue(s.login.login(alice) is LoginResult.WrongCredentials)
         assertTrue(api.calls.isEmpty())
+    }
+
+    @Test fun aRefusedProfileGetsNoAutomaticRequestAtAll() = runTest {
+        val api = Api(ArrayDeque())
+        val s = Setup(api, alice, refusedAlready = true)
+        assertTrue(s.login.login(alice) is LoginResult.Rejected)
+        assertTrue(api.calls.isEmpty())
+    }
+
+    @Test fun aRefusalIsRecordedSoNothingAutomaticRepeatsIt() = runTest {
+        val api = Api(ArrayDeque(listOf(PortalState.LoginRequired)), login = LoginResult.Rejected("hesap kilitlendi"))
+        val s = Setup(api, alice)
+        assertTrue(s.login.login(alice) is LoginResult.Rejected)
+        assertEquals(listOf(alice.id), s.refusals)
+        assertTrue(s.locks.isEmpty()) // not the wrong-password lock: the user may try again
+        assertEquals(null, s.pending) // the outcome is known, so the marker is gone
+    }
+
+    @Test fun preflightRefusalsAreMarkedAsNotSent() = runTest {
+        val s = Setup(Api(ArrayDeque()), bob, paused = true)
+        assertTrue(s.login.login(alice).wasSkipped())
+        assertTrue(Setup(null, alice).login.login(alice).wasSkipped()) // not on GSB
+        assertEquals(false, LoginResult.Error(java.io.IOException("x")).wasSkipped())
     }
 
     @Test fun changedProfileMeansNoLoginWithTheStaleOne() = runTest {

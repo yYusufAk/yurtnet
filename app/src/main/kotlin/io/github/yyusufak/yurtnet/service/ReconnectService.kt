@@ -188,7 +188,11 @@ class ReconnectService : Service() {
             when (val result = loop.step()) {
                 StepResult.Continue -> delay(INTERVAL_MS)
                 is StepResult.Stop -> {
-                    if (result.reason == LoopStop.WRONG_CREDENTIALS) StatusNotification.showWrongPassword(this)
+                    when (result.reason) {
+                        LoopStop.WRONG_CREDENTIALS -> StatusNotification.showWrongPassword(this)
+                        LoopStop.LOGIN_REFUSED -> StatusNotification.showLoginRejected(this)
+                        else -> Unit
+                    }
                     finish()
                     return
                 }
@@ -205,6 +209,8 @@ class ReconnectService : Service() {
             profile = container::selectedProfile,
             isLocked = { container.credentialLock.isLocked(it) },
             lock = { container.credentialLock.lock(it) },
+            isRefused = { container.credentialLock.isRefused(it) },
+            blockAuto = { container.onLoginRefused(it) },
             login = { profile -> login.login(profile).also { container.recordAutoAttempt(it) } },
             onDeviceLimit = { StatusNotification.showDeviceLimit(this) },
             onLoggedIn = {

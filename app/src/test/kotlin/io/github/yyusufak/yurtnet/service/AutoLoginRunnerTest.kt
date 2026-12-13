@@ -41,6 +41,7 @@ class AutoLoginRunnerTest {
             tryLogin = { events += "login"; login },
             startService = { events += "start"; serviceStarts },
             onWrongPassword = { events += "wrongPassword" },
+            onLoginRefused = { events += "refused" },
             onLoggedIn = { events += "loggedIn" },
             onDeviceLimit = { events += "deviceLimit" },
             onServiceStart = { events += "serviceStart:$it" },
@@ -171,10 +172,24 @@ class AutoLoginRunnerTest {
         assertEquals(AutoAttempt.NONE, r.attempt) // the profile is locked instead
     }
 
-    @Test fun deviceLimitNotifiesCountsAsAFailureAndHandsOverToTheService() = runTest {
+    @Test fun deviceLimitNotifiesCountsAsAFailureAndDoesNotStartTheService() = runTest {
+        // The service would only try again; the three-try budget is shared by every automatic path.
         val r = Rig(profile = alice, login = LoginResult.DeviceLimit(listOf(ActiveSession("13-12-2026 01:06:24", "02-00-00-00-00-01"))))
         assertEquals(AutoLoginOutcome.DONE, r.runner().run())
-        assertEquals(listOf("gsb", "probe", "login", "deviceLimit", "save:1", "start", "serviceStart:true"), r.events)
+        assertEquals(listOf("gsb", "probe", "login", "deviceLimit", "save:1"), r.events)
+    }
+
+    @Test fun aRefusedLoginNotifiesStopsAndStartsNothing() = runTest {
+        val r = Rig(profile = alice, login = LoginResult.Rejected("Hesabınız kilitlendi."))
+        assertEquals(AutoLoginOutcome.DONE, r.runner().run())
+        assertEquals(listOf("gsb", "probe", "login", "refused"), r.events)
+        assertEquals(AutoAttempt.NONE, r.attempt) // the profile is blocked instead
+    }
+
+    @Test fun aLoginThatWasNotSentIsNotAnAttempt() = runTest {
+        val r = Rig(profile = alice, login = LoginResult.Error(LoginSkipped("selected profile changed")))
+        assertEquals(AutoLoginOutcome.DONE, r.runner().run())
+        assertEquals(AutoAttempt.NONE, r.attempt)
     }
 
     @Test fun afterEnoughDeviceLimitFailuresTheWorkerGivesUp() = runTest {

@@ -83,21 +83,26 @@ class ReconnectPolicyTest {
         assertEquals(Action.Login, p.next(Probe.CaptivePortal, null, t + 60 * sec))
     }
 
-    @Test fun rejectedBacksOffLikeError() {
+    @Test fun rejectedStopsForGoodLikeAWrongPassword() {
         val p = ReconnectPolicy()
-        var t = 0L
-        p.next(Probe.CaptivePortal, null, t)
-        val rejected = LoginResult.Rejected("kota doldu")
-        repeat(4) {
-            p.next(Probe.CaptivePortal, rejected, t)
-            val w = if (it < 3) 60 else 120
-            assertEquals(Action.Wait, p.next(Probe.CaptivePortal, null, t + w * sec - 1))
-            t += w * sec
-            assertEquals(Action.Login, p.next(Probe.CaptivePortal, null, t))
-        }
+        p.next(Probe.CaptivePortal, null, 0)
+        val rejected = LoginResult.Rejected("hesap kilitlendi")
+        assertEquals(Action.Stop(StopReason.LOGIN_REFUSED), p.next(Probe.CaptivePortal, rejected, sec))
+        // latched: neither time nor a captive probe brings a second attempt, until reset
+        assertEquals(Action.Stop(StopReason.LOGIN_REFUSED), p.next(Probe.CaptivePortal, null, 10_000 * sec))
+        p.reset()
+        assertEquals(Action.Login, p.next(Probe.CaptivePortal, null, 10_001 * sec))
     }
 
-    @Test fun deviceLimitBacksOffLikeRejectedAndNeverStops() {
+    @Test fun restoreClearsTheRefusalLatch() {
+        val p = ReconnectPolicy()
+        p.next(Probe.CaptivePortal, null, 0)
+        p.next(Probe.CaptivePortal, LoginResult.Rejected(""), sec)
+        p.restore(null, 0)
+        assertEquals(Action.Login, p.next(Probe.CaptivePortal, null, 2 * sec))
+    }
+
+    @Test fun deviceLimitBacksOffLikeAnErrorAndNeverStops() {
         val p = ReconnectPolicy()
         var t = 0L
         p.next(Probe.CaptivePortal, null, t)

@@ -4,7 +4,11 @@ sealed interface LoginResult {
     data object Success : LoginResult
     data class WrongCredentials(val message: String) : LoginResult
 
-    /** Server refused the login for another reason (quota exhausted, device limit...). */
+    /**
+     * The portal refused the login and the answer is not recognised as a wrong password (`?error=true` with other
+     * wording, a locked account, ...), or the login page came back without a message. Still a refusal of the
+     * credentials' side: the automatic paths never retry it (see ReconnectPolicy); only the user may.
+     */
     data class Rejected(val message: String) : LoginResult
 
     /**

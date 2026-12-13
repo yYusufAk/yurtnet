@@ -25,6 +25,22 @@ class CredentialLockTest {
         assertEquals(setOf("b"), lock.lockedIds.first())
     }
 
+    @Test fun aRefusedLoginBlocksOnlyTheAutomaticPathsAndClearsWithTheLock() = runTest {
+        val lock = CredentialLock(MemoryDataStore())
+        lock.blockAuto("a")
+        assertFalse(lock.isLocked("a")) // the user (Bağlan, widget) may still try
+        assertTrue(lock.isRefused("a"))
+        assertTrue(lock.isAutoBlocked("a"))
+        assertFalse(lock.isAutoBlocked("b"))
+        assertEquals(emptySet<String>(), lock.lockedIds.first()) // no wrong-password banner for it
+        lock.lock("b")
+        assertTrue(lock.isAutoBlocked("b"))
+        assertFalse(lock.isRefused("b"))
+        lock.clear("a") // a successful login, a password edit or a removal
+        assertFalse(lock.isAutoBlocked("a"))
+        assertTrue(lock.isAutoBlocked("b"))
+    }
+
     @Test fun pendingAutoLoginMarker() = runTest {
         val lock = CredentialLock(MemoryDataStore())
         assertEquals(null, lock.pendingAutoLogin())
