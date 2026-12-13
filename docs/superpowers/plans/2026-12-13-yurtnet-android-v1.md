@@ -15,7 +15,7 @@
 - applicationId `io.github.yyusufak.yurtnet`, minSdk 26, targetSdk 36, compileSdk 36.
 - Kaynak paketleri: `io.github.yyusufak.yurtnet.core` (core), `io.github.yyusufak.yurtnet` (app).
 - Derleme ortamı: `JAVA_HOME=C:\Users\akyus\claude\tools\jdk\jdk-17.0.21.1+2`, `ANDROID_HOME=C:\Users\akyus\claude\tools\android-sdk`. Her derleme komutunda bunlar ayarlanır.
-- TC ve şifre yalnızca `https://wifi.gsb.gov.tr/` adresine gönderilir. Analitik, çökme raporu ve reklam SDK'sı yoktur. Diğer ağ hedefleri şunlarla sınırlı: `connectivitycheck.gstatic.com` (yoklama), `speed.cloudflare.com` (hız testi), `api.github.com` ve `github.com` (güncelleme).
+- TC ve şifre yalnızca `https://wifi.gsb.gov.tr/` adresine gönderilir. Analitik, çökme raporu ve reklam SDK'sı yoktur. Diğer ağ hedefleri şunlarla sınırlı: `connectivitycheck.gstatic.com` (yoklama), `speed.cloudflare.com` (hız testi), `api.github.com` ve `github.com` (güncelleme), `raw.githubusercontent.com` (yalnızca yemek menüsü JSON'u, Task 20).
 - Uygulama adında ve görsellerde "GSB" ve KYK logosu yoktur. Hakkında ekranında ve ilk açılışta şu metin yer alır: **"Resmi değildir. GSB/KYK ile bağlantısı yoktur."**
 - Renkler: zemin `#FFF0B3`, buton `#FFDC6E`, başlık degradesi `#FF9F3A`→`#FFD27A`, başlık yazısı `#0B6B0B`.
 - Kota en sık 5 dakikada bir çekilir. Portal çerezleri (JSESSIONID, BIGipServer…) saklanır ve yeniden kullanılır.
@@ -376,7 +376,7 @@ class HomeViewModel(portal: suspend () -> PortalApi?, profiles: ProfileRepositor
 
 ## Ek görevler (spec §11, 2026-12-13)
 
-**Yürütme sırası:** 8, 9, 10, 11, 12, 13, 15, 16, 17, 18, 19, 20, en son 14 (uçtan uca doğrulama ek görevleri de kapsar: Task 14 Step 4 listesine her ek görevin el ile kontrolü eklenir).
+**Yürütme sırası:** 8, 9, 10, 11, 12, 13, 15, 16, 17, 18, 20, 19, en son 14 (uçtan uca doğrulama ek görevleri de kapsar: Task 14 Step 4 listesine her ek görevin el ile kontrolü eklenir).
 
 ### Task 15: Bağlantı kalitesi geçmişi
 
@@ -453,4 +453,27 @@ object QuotaAlerts { fun due(quotas: List<QuotaPackage>, sent: Set<String>): Lis
 
 ### Task 20: Yurt yemek menüsü
 
-(Ayrıntılar kaynak araştırmasından sonra yazılır.)
+Kaynak araştırması (`.superpowers/sdd/2026-12-13-yurtnet-android-v1/research-menu-and-name.md`): KYK'nın resmi merkezi menü sayfası/API'si yok, menüler il bazında; üçüncü taraf siteler kazınmaz. Karar: il + ay başına JSON dosyaları depoda `menus/` altında; uygulama `https://raw.githubusercontent.com/yYusufAk/yurtnet/main/menus/<yyyy-MM>/<il>.json` çeker, APK'da `assets/menus/` altında gömülü yedek bulunur, son başarılı indirme `filesDir/menus/` altında önbelleklenir. Depo henüz yokken indirme 404 verir: sessizce gömülü/önbellek veriye düşülür.
+
+**Files:**
+- Create: `core/src/main/kotlin/.../core/Menu.kt` (model + `MenuParser`), Test: `core/src/test/.../MenuParserTest.kt`, fixture `core/src/test/resources/fixtures/menu_ankara_2026-12.json`
+- Create: `app/src/main/kotlin/.../menu/{MenuRepository.kt}`, `ui/menu/{MenuScreen.kt, MenuViewModel.kt}`, `app/src/main/assets/menus/index.json`
+- Create: `menus/README.md` (biçim ve katkı notu), `menus/index.json`
+
+**Interfaces:**
+```kotlin
+// Bir öğün: sıralı kalemler; her kalem bir ya da daha fazla seçenek ("A / B" seçmeli gösterimi)
+data class Meal(val items: List<List<String>>, val kcal: Int?)
+data class DayMenu(val date: java.time.LocalDate, val breakfast: Meal?, val dinner: Meal?)
+data class MonthMenu(val city: String, val month: java.time.YearMonth, val source: String?, val updated: java.time.LocalDate?, val days: Map<java.time.LocalDate, DayMenu>)
+object MenuParser { fun parse(json: String): MonthMenu? }   // kotlinx-serialization-json; bozuk/eksik → null, tek bozuk gün → o gün atlanır
+```
+JSON şeması: `{"city":"ankara","month":"2026-12","source":"…","updated":"2026-12-11","days":{"2026-12-13":{"breakfast":["Sucuklu Omlet",…] | [["A","B"],…],"dinner":[["Domates Çorbası","Toyga Çorbası"],["Orman Kebabı","Kuşbaşı Tavuk Tava"],…],"kcal":{"breakfast":null,"dinner":null}}}}` — kalem listesinde düz dizgi tek seçenekli kalem demektir.
+`index.json`: `{"cities":{"ankara":["2026-12"], …}}` — il anahtarı küçük harf ASCII (ör. `istanbul`, `izmir`, `sanliurfa`), görünen adlar uygulamadaki 81 il listesinden.
+
+- [ ] **Step 1: Failing tests:** `parsesMixedItems` (düz dizgi ve iç liste karışık), `badDaySkipped`, `garbageReturnsNull`, `kcalOptional`, `datesOutsideMonthIgnored`.
+- [ ] **Step 2-4:** FAIL → uygula → PASS. Fixture araştırma raporundaki Ankara 13 Aralık örneğinden kısa (3 gün) hazırlanır.
+- [ ] **Step 5:** `MenuRepository(city)`: önce önbellek/gömülü veri hemen döner (açılış ağ beklemez), sonra arka planda indirme (günde en fazla 1, yalnızca internet varken — portal girişi yapılmışken; Wi-Fi'a bağlanma zorunluluğu yok, menü kişisel veri içermez). İl seçimi DataStore'da; ilk açılışta il seçtirilir (arama kutulu 81 il listesi).
+- [ ] **Step 6:** Ekran (ana ekrandaki "Yemek menüsü" kartından açılır, kart bugünün akşam yemeğinin ilk iki kalemini gösterir): üstte tarih başlığı ve ‹ › oklarıyla önceki/sonraki gün, yatay kaydırma da gün değiştirir; "Bugün" düğmesi; Kahvaltı ve Akşam kartları (seçmeli kalemler "Domates Çorbası / Toyga Çorbası" biçiminde), kalori varsa küçük etiket; sağ üstte ay görünümü (takvim ızgarası, menüsü olan günler noktalı, dokununca o güne gider). Veri yoksa "Bu ay için {il} menüsü henüz eklenmedi" ve depo katkı notu. Her ekranın altında "Resmi değildir; yurduna göre değişebilir." Metinler strings.xml'de (Task 19 İngilizcesini ekler; Task 19 bu görevden sonra çalışırsa bu dizgileri de kapsar).
+- [ ] **Step 7:** `:core:test`, `:app:testDebugUnitTest`, `:app:assembleDebug` geçer.
+- [ ] **Step 8:** Commit `app: dorm meal menu`.
