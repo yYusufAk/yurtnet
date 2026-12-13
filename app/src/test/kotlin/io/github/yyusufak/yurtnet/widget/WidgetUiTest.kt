@@ -3,6 +3,7 @@ package io.github.yyusufak.yurtnet.widget
 import io.github.yyusufak.yurtnet.core.PackageType
 import io.github.yyusufak.yurtnet.core.PortalState
 import io.github.yyusufak.yurtnet.core.QuotaPackage
+import io.github.yyusufak.yurtnet.net.ConnState
 import java.time.LocalDate
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
@@ -109,5 +110,78 @@ class WidgetUiTest {
         widgetUiFlow(flowOf(state(total) to 1L), flowOf(setOf("a")), flowOf(null), flowOf(WidgetStatus.IDLE), labels, time)
             .toList(seen)
         assertFalse((seen.single() as WidgetUi.Quota).locked)
+    }
+
+    // ---- the chip: connection state x tap status x lock x cache age ----
+
+    private fun chip(
+        conn: ConnState,
+        status: WidgetStatus = WidgetStatus.IDLE,
+        locked: Boolean = false,
+        ageMs: Long? = 10 * 60_000L,
+    ) = widgetChip(conn, status, locked, ageMs)
+
+    @Test fun connectedShowsAStatusNotAnAction() {
+        assertEquals(WidgetChip.CONNECTED, chip(ConnState.CONNECTED))
+    }
+
+    @Test fun notLoggedInOrCaptiveOffersBaglan() {
+        assertEquals(WidgetChip.CONNECT, chip(ConnState.LOGIN_REQUIRED))
+    }
+
+    @Test fun notOnGsbKeepsTheExistingChipAndItsHint() {
+        assertEquals(WidgetChip.CONNECT, chip(ConnState.NOT_ON_GSB))
+        assertEquals(WidgetChip.CONNECT, chip(ConnState.NOT_ON_GSB, WidgetStatus.NOT_ON_GSB))
+    }
+
+    @Test fun connectingBeatsEverythingButALockedProfile() {
+        assertEquals(WidgetChip.CONNECTING, chip(ConnState.CONNECTED, WidgetStatus.CONNECTING))
+        assertEquals(WidgetChip.CONNECTING, chip(ConnState.LOGIN_REQUIRED, WidgetStatus.CONNECTING))
+        assertEquals(WidgetChip.UPDATE_PASSWORD, chip(ConnState.CONNECTED, WidgetStatus.CONNECTING, locked = true))
+    }
+
+    @Test fun lockedProfileAlwaysOpensTheApp() {
+        for (c in ConnState.entries) assertEquals(WidgetChip.UPDATE_PASSWORD, chip(c, locked = true))
+    }
+
+    @Test fun failureHintsDoNotHideTheConnectionState() {
+        assertEquals(WidgetChip.CONNECTED, chip(ConnState.CONNECTED, WidgetStatus.FAILED))
+        assertEquals(WidgetChip.CONNECT, chip(ConnState.LOGIN_REQUIRED, WidgetStatus.DEVICE_LIMIT))
+    }
+
+    @Test fun unknownStateTrustsOnlyAFreshCache() {
+        assertEquals(WidgetChip.CONNECTED, chip(ConnState.UNKNOWN, ageMs = 119_000))
+        assertEquals(WidgetChip.CONNECT, chip(ConnState.UNKNOWN, ageMs = 120_000))
+        assertEquals(WidgetChip.CONNECT, chip(ConnState.UNKNOWN, ageMs = 10 * 60_000))
+        assertEquals(WidgetChip.CONNECT, chip(ConnState.UNKNOWN, ageMs = null))
+        assertEquals(WidgetChip.CONNECT, chip(ConnState.UNKNOWN, ageMs = -5)) // a clock set back is no proof
+    }
+
+    @Test fun aKnownStateIgnoresTheCacheAge() {
+        assertEquals(WidgetChip.CONNECT, chip(ConnState.LOGIN_REQUIRED, ageMs = 1_000))
+        assertEquals(WidgetChip.CONNECTED, chip(ConnState.CONNECTED, ageMs = 99 * 60_000))
+    }
+
+    @Test fun buildCarriesTheChip() {
+        val cache = WidgetCache(listOf(total), atMs = 1_000, locked = false)
+        val q = buildWidgetUi(cache, WidgetStatus.IDLE, labels, time, ConnState.UNKNOWN, nowMs = 1_000 + 30_000) as WidgetUi.Quota
+        assertEquals(WidgetChip.CONNECTED, q.chip)
+        val old = buildWidgetUi(cache, WidgetStatus.IDLE, labels, time, ConnState.UNKNOWN, nowMs = 1_000 + 300_000) as WidgetUi.Quota
+        assertEquals(WidgetChip.CONNECT, old.chip)
+    }
+
+    @Test fun flowRedrawsWhenTheConnectionStateChanges() = runTest(UnconfinedTestDispatcher()) {
+        val conn = MutableStateFlow(ConnState.LOGIN_REQUIRED)
+        val seen = mutableListOf<WidgetUi>()
+        val job = launch {
+            widgetUiFlow(flowOf(state(total) to 1L), flowOf(emptySet()), flowOf("a"), flowOf(WidgetStatus.IDLE), labels, time, conn, { 5L })
+                .toList(seen)
+        }
+        assertEquals(WidgetChip.CONNECT, (seen.last() as WidgetUi.Quota).chip)
+        conn.value = ConnState.CONNECTED
+        assertEquals(WidgetChip.CONNECTED, (seen.last() as WidgetUi.Quota).chip)
+        conn.value = ConnState.NOT_ON_GSB
+        assertEquals(WidgetChip.CONNECT, (seen.last() as WidgetUi.Quota).chip)
+        job.cancel()
     }
 }

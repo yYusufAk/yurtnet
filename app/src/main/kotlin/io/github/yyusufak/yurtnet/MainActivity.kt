@@ -75,6 +75,7 @@ class MainActivity : ComponentActivity() {
                     onUserDisconnect = { c.reconnectTrigger.onUserDisconnect() },
                     onWrongCredentials = c::onWrongCredentials,
                     onLoginSucceeded = c::onLoginSucceeded,
+                    onConnState = c::setConnState,
                     lockedIds = c.credentialLock.lockedIds,
                     disclaimerDismissed = c.appSettings.disclaimerDismissed,
                     onDisclaimerDismissed = c.appSettings::dismissDisclaimer,

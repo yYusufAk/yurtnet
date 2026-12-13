@@ -13,6 +13,7 @@ import io.github.yyusufak.yurtnet.core.takeOverSession
 import io.github.yyusufak.yurtnet.data.Profile
 import io.github.yyusufak.yurtnet.data.ProfileSource
 import io.github.yyusufak.yurtnet.data.StateCache
+import io.github.yyusufak.yurtnet.net.ConnState
 import io.github.yyusufak.yurtnet.net.PortalGate
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineStart
@@ -78,6 +79,8 @@ class HomeViewModel(
     private val onDisclaimerDismissed: suspend () -> Unit = {},
     /** Today's first two dinner items for the home card; reads files only (no network). Empty when there is none. */
     private val menuPreview: suspend () -> List<String> = { emptyList() },
+    /** Told what the portal reads and logins reveal about the connection (the app-wide [ConnState], for the widget). */
+    private val onConnState: (ConnState) -> Unit = {},
     /** Sleeps between the login retries after the other session was ended; tests pass a no-op. */
     private val pollWait: suspend (Long) -> Unit = { delay(it) },
 ) : ViewModel() {
@@ -342,6 +345,7 @@ class HomeViewModel(
             null
         }
         if (api == null) {
+            onConnState(ConnState.NOT_ON_GSB)
             _ui.update {
                 it.copy(status = Status.NOT_ON_GSB, message = if (announce) R.string.msg_not_on_gsb else it.message)
             }
@@ -355,6 +359,7 @@ class HomeViewModel(
     private suspend fun apply(state: PortalState, announce: Boolean, profileId: String?) {
         when (state) {
             is PortalState.LoggedIn -> {
+                onConnState(ConnState.CONNECTED)
                 val now = clock()
                 _ui.update { it.copy(status = Status.CONNECTED, quotas = state.quotas, updatedAtMs = now, deviceLimit = null) }
                 try {
@@ -365,9 +370,15 @@ class HomeViewModel(
                     // A cache that cannot be written only costs the instant start next time.
                 }
             }
-            PortalState.LoginRequired -> _ui.update { it.copy(status = Status.LOGIN_REQUIRED, deviceLimit = null) }
+            PortalState.LoginRequired -> {
+                onConnState(ConnState.LOGIN_REQUIRED)
+                _ui.update { it.copy(status = Status.LOGIN_REQUIRED, deviceLimit = null) }
+            }
             // The account is open elsewhere: a status and the end-it offer (a card, not an error banner).
-            is PortalState.DeviceLimit -> _ui.update { it.copy(status = Status.DEVICE_LIMIT, deviceLimit = state.sessions) }
+            is PortalState.DeviceLimit -> {
+                onConnState(ConnState.LOGIN_REQUIRED)
+                _ui.update { it.copy(status = Status.DEVICE_LIMIT, deviceLimit = state.sessions) }
+            }
             is PortalState.Unknown -> _ui.update {
                 it.copy(status = Status.SITE_CHANGED, message = R.string.msg_site_changed)
             }

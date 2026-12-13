@@ -137,6 +137,7 @@ class HomeViewModelTest {
         menuPreview: suspend () -> List<String> = { emptyList() },
         onDisclaimerDismissed: suspend () -> Unit = {},
         pollWait: suspend (Long) -> Unit = {},
+        onConnState: (io.github.yyusufak.yurtnet.net.ConnState) -> Unit = {},
     ) = HomeViewModel(
         portal = { providerCalls?.add(Unit); portal },
         probe = probe,
@@ -156,6 +157,7 @@ class HomeViewModelTest {
         onDisclaimerDismissed = onDisclaimerDismissed,
         menuPreview = menuPreview,
         pollWait = pollWait,
+        onConnState = onConnState,
     )
 
     private fun TestScope.settle() = advanceUntilIdle()
@@ -816,5 +818,29 @@ class HomeViewModelTest {
         assertFalse("endOther" in api.calls)
         assertEquals(Status.CONNECTED, vm.ui.value.status)
         assertNull(vm.ui.value.message)
+    }
+
+    @Test fun portalReadsFeedTheAppWideConnectionState() = runTest {
+        val seen = mutableListOf<io.github.yyusufak.yurtnet.net.ConnState>()
+        val api = FakePortal(state = loggedIn)
+        val vm = vm(api, onConnState = { seen += it })
+        vm.refresh(force = true); settle()
+        api.state = PortalState.LoginRequired
+        vm.refresh(force = true); settle()
+        api.state = limitState
+        vm.refresh(force = true); settle()
+        api.state = PortalState.Unreachable("x") // says nothing
+        vm.refresh(force = true); settle()
+        val off = vm(null, onConnState = { seen += it })
+        off.refresh(force = true); settle()
+        assertEquals(
+            listOf(
+                io.github.yyusufak.yurtnet.net.ConnState.CONNECTED,
+                io.github.yyusufak.yurtnet.net.ConnState.LOGIN_REQUIRED,
+                io.github.yyusufak.yurtnet.net.ConnState.LOGIN_REQUIRED,
+                io.github.yyusufak.yurtnet.net.ConnState.NOT_ON_GSB,
+            ),
+            seen,
+        )
     }
 }

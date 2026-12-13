@@ -15,6 +15,7 @@ import androidx.core.content.ContextCompat
 import io.github.yyusufak.yurtnet.AppContainer
 import io.github.yyusufak.yurtnet.YurtNetApp
 import io.github.yyusufak.yurtnet.data.AutoAttempt
+import io.github.yyusufak.yurtnet.net.ConnState
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
@@ -208,6 +209,7 @@ class ReconnectService : Service() {
             onDeviceLimit = { StatusNotification.showDeviceLimit(this) },
             onLoggedIn = {
                 StatusNotification.cancelDeviceLimit(this)
+                container.setConnState(ConnState.CONNECTED)
                 // The Activity list has a new row and the home screen's status/quota changed behind its back.
                 container.sessionChanged.tryEmit(Unit)
                 container.portalChanged.tryEmit(Unit)

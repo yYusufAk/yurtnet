@@ -30,7 +30,9 @@ import io.github.yyusufak.yurtnet.data.QualityStore
 import io.github.yyusufak.yurtnet.data.SentAlerts
 import io.github.yyusufak.yurtnet.data.StateCache
 import io.github.yyusufak.yurtnet.data.ThemeSettings
+import io.github.yyusufak.yurtnet.net.ConnState
 import io.github.yyusufak.yurtnet.net.ConnectivityProbe
+import io.github.yyusufak.yurtnet.net.toConnState
 import io.github.yyusufak.yurtnet.net.GsbDetector
 import io.github.yyusufak.yurtnet.net.PortalGate
 import io.github.yyusufak.yurtnet.net.WifiNetworks
@@ -139,6 +141,16 @@ class AppContainer(context: Context) {
 
     /** What the last tap on the widget's Bağlan is doing or did (memory only: it is meaningless after a restart). */
     val widgetStatus = MutableStateFlow(WidgetStatus.IDLE)
+
+    /** What is currently known about the connection (memory only); the widget's chip follows it. */
+    val connState = MutableStateFlow(ConnState.UNKNOWN)
+
+    /** Records what was just learned; a change redraws the widget (the coalesced refresh). */
+    fun setConnState(state: ConnState) {
+        val old = connState.value
+        connState.value = state
+        if (old != state) refreshWidget()
+    }
 
     init {
         // Every freshly fetched quota (home screen, reconnect service, ...) ends in StateCache.save: this
@@ -327,6 +339,7 @@ class AppContainer(context: Context) {
         credentialLock.clear(profileId)
         StatusNotification.cancelWrongPassword(appContext)
         StatusNotification.cancelDeviceLimit(appContext)
+        setConnState(ConnState.CONNECTED)
         refreshWidget()
         autoAttempts.clear() // the user acted: earlier automatic failures no longer hold automatic attempts back
         reconnectTrigger.onUserConnect()
@@ -350,7 +363,7 @@ class AppContainer(context: Context) {
         WifiNetworks(appContext.getSystemService(ConnectivityManager::class.java))
     }
     val gsbDetector: GsbDetector by lazy { GsbDetector(wifi) }
-    val connectivityProbe: ConnectivityProbe by lazy { ConnectivityProbe(wifi, gsbDetector, cookies) }
+    val connectivityProbe: ConnectivityProbe by lazy { ConnectivityProbe(wifi, gsbDetector, cookies) { probe -> probe.toConnState()?.let(::setConnState) } }
 
     // ProfileRepository reads and decrypts its file in its constructor: build it on the IO dispatcher.
     private val profilesDeferred: Deferred<ProfileRepository> by lazy {

@@ -35,9 +35,13 @@ class ConnectivityProbe(
     private val wifi: WifiNetworks,
     private val gsb: GsbDetector,
     private val cookies: CookieStore,
+    /** Told every result (the app-wide connection state, see [ConnState]). */
+    private val onResult: (Probe) -> Unit = {},
 ) {
 
-    suspend fun probe(): Probe {
+    suspend fun probe(): Probe = probeOnce().also(onResult)
+
+    private suspend fun probeOnce(): Probe {
         // NoWifi only when there is no Wi-Fi at all. Prefer the detected GSB network (same one the portal uses).
         val network = gsb.gsbNetwork() ?: wifi.current() ?: return Probe.NoWifi
         val http = wifi.httpFor(network)

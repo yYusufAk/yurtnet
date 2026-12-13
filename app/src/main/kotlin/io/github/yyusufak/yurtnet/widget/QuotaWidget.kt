@@ -81,6 +81,8 @@ class QuotaWidget : GlanceAppWidget() {
             status = container.widgetStatus,
             labels = labels,
             formatTime = { synchronized(timeFormat) { timeFormat.format(Date(it)) } },
+            conn = container.connState,
+            clock = System::currentTimeMillis,
         ).flowOn(Dispatchers.IO).catch { emit(WidgetUi.Empty) } // an unreadable store shows the empty state
         // The first frame is ready before the content is composed, so nothing flashes empty.
         val first = try {
@@ -214,26 +216,33 @@ private fun QuotaLine(line: WidgetUi.Line) {
 
 /**
  * The tap target. Compact text chip instead of the Glance Button (which has a large minimum size):
- * Bağlan; "Bağlanıyor…" (not tappable) while a run is going; or, when the profile's password was refused, a
- * text that opens the app, because no button may log in with a locked profile.
+ * Bağlan; "● Bağlı" (a status: it only opens the app, never logs in or out) while connected; "Bağlanıyor…"
+ * (not tappable) while a run is going; or, when the profile's password was refused, a text that opens the app,
+ * because no button may log in with a locked profile. The mapping is [widgetChip].
  */
 @Composable
 private fun ConnectArea(ui: WidgetUi.Quota) {
     val colors = GlanceTheme.colors
-    when {
-        ui.locked -> Text(
+    when (ui.chip) {
+        WidgetChip.UPDATE_PASSWORD -> Text(
             str(R.string.widget_update_password),
             GlanceModifier.clickable(openApp()),
             style = TextStyle(color = colors.error, fontSize = 12.sp, fontWeight = FontWeight.Bold),
             maxLines = 1,
         )
-        ui.status == WidgetStatus.CONNECTING -> Text(
+        WidgetChip.CONNECTING -> Text(
             str(R.string.widget_connecting),
             GlanceModifier.padding(vertical = 3.dp),
             style = TextStyle(color = colors.onBackground, fontSize = 12.sp, fontWeight = FontWeight.Bold),
             maxLines = 1,
         )
-        else -> Text(
+        WidgetChip.CONNECTED -> Text(
+            str(R.string.widget_connected),
+            GlanceModifier.padding(vertical = 3.dp).clickable(openApp()),
+            style = TextStyle(color = colors.secondary, fontSize = 12.sp, fontWeight = FontWeight.Bold),
+            maxLines = 1,
+        )
+        WidgetChip.CONNECT -> Text(
             str(R.string.action_connect),
             GlanceModifier.background(colors.primary).cornerRadius(14.dp)
                 .padding(horizontal = 10.dp, vertical = 3.dp)

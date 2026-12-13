@@ -16,6 +16,7 @@ import androidx.work.workDataOf
 import io.github.yyusufak.yurtnet.AppContainer
 import io.github.yyusufak.yurtnet.YurtNetApp
 import io.github.yyusufak.yurtnet.data.AppSettings
+import io.github.yyusufak.yurtnet.net.ConnState
 import io.github.yyusufak.yurtnet.widget.WidgetStatus
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CancellationException
@@ -76,6 +77,7 @@ class AutoLoginWorker(context: Context, params: WorkerParameters) : CoroutineWor
             onDeviceLimit = { StatusNotification.showDeviceLimit(applicationContext) },
             onLoggedIn = {
                 StatusNotification.cancelDeviceLimit(applicationContext)
+                container.setConnState(ConnState.CONNECTED)
                 // Same as the service: the activity list and the home screen changed behind a possibly open app.
                 container.sessionChanged.tryEmit(Unit)
                 container.portalChanged.tryEmit(Unit)
