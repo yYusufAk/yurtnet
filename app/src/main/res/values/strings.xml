@@ -135,6 +135,11 @@
     <string name="notif_update_ready">YurtNet güncellemesi hazır, kurmak için dokun</string>
     <string name="notif_update_permission">YurtNet güncellemesi hazır, kurmak için dokun ve “Bu kaynaktan izin ver” seçeneğini aç</string>
     <string name="notif_update_checking">Güncelleme denetleniyor…</string>
+    <string name="notif_channel_quota">Kota</string>
+    <string name="notif_channel_quota_desc">Kotan azalınca haber verir</string>
+    <string name="notif_quota_80" formatted="false">Genel kotanın %80\'ini kullandın</string>
+    <string name="notif_quota_95" formatted="false">Genel kotanın %95\'ini kullandın</string>
+    <string name="notif_quota_social_empty">Sosyal medya kotan bitti</string>
 
     <!-- Hız testi -->
     <string name="speed_title">Hız testi</string>

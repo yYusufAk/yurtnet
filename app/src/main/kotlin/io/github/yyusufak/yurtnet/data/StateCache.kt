@@ -9,13 +9,27 @@ import io.github.yyusufak.yurtnet.core.PackageType
 import io.github.yyusufak.yurtnet.core.PortalState
 import io.github.yyusufak.yurtnet.core.QuotaPackage
 import java.time.LocalDate
+import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.map
 import org.json.JSONArray
 import org.json.JSONObject
 
 /** Last known quota, so the home screen can paint instantly from disk. Holds no credentials. */
 class StateCache(private val dataStore: DataStore<Preferences>) {
+
+    private val savedFlow = MutableSharedFlow<PortalState.LoggedIn>(
+        extraBufferCapacity = 8,
+        onBufferOverflow = BufferOverflow.DROP_OLDEST,
+    )
+
+    /**
+     * Emits every freshly fetched quota right after [save] stored it (never the value read from disk at
+     * start-up). Whoever fetched it, this is the one place that sees it: the quota alerts hang here.
+     */
+    val saved: SharedFlow<PortalState.LoggedIn> = savedFlow
 
     suspend fun save(state: PortalState.LoggedIn, atMs: Long) {
         val json = JSONObject().put("name", state.fullName).put(
@@ -34,6 +48,7 @@ class StateCache(private val dataStore: DataStore<Preferences>) {
             it[STATE] = json
             it[AT] = atMs
         }
+        savedFlow.tryEmit(state)
     }
 
     /** Forgets the cached quota, e.g. when the selected profile changes (the cache is not per profile). */

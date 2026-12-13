@@ -18,12 +18,14 @@ import io.github.yyusufak.yurtnet.data.KeystoreCrypto
 import io.github.yyusufak.yurtnet.data.PrefsCookieStore
 import io.github.yyusufak.yurtnet.data.ProfileRepository
 import io.github.yyusufak.yurtnet.data.QualityStore
+import io.github.yyusufak.yurtnet.data.SentAlerts
 import io.github.yyusufak.yurtnet.data.StateCache
 import io.github.yyusufak.yurtnet.data.ThemeSettings
 import io.github.yyusufak.yurtnet.net.ConnectivityProbe
 import io.github.yyusufak.yurtnet.net.GsbDetector
 import io.github.yyusufak.yurtnet.net.PortalGate
 import io.github.yyusufak.yurtnet.net.WifiNetworks
+import io.github.yyusufak.yurtnet.notify.QuotaNotifier
 import io.github.yyusufak.yurtnet.service.ProbeSample
 import io.github.yyusufak.yurtnet.service.ReconnectService
 import io.github.yyusufak.yurtnet.service.ReconnectTrigger
@@ -78,7 +80,25 @@ class AppContainer(context: Context) {
     /** Seven days of 5-minute buckets in `filesDir/quality.json`; the file is read on first use. */
     val qualityStore: QualityStore by lazy { QualityStore(File(appContext.filesDir, "quality.json")) }
 
+    /** Shows the quota alerts (Task 16); fed by every save of the quota cache. */
+    val quotaNotifier: QuotaNotifier by lazy {
+        QuotaNotifier.create(appContext, appSettings, SentAlerts(dataStore))
+    }
+
     init {
+        // Every freshly fetched quota (home screen, reconnect service, ...) ends in StateCache.save: this
+        // one collector sees them all. The cached value read at start-up is not a save, so it never alerts.
+        scope.launch(start = CoroutineStart.UNDISPATCHED) {
+            stateCache.saved.collect { state ->
+                try {
+                    quotaNotifier.onQuota(state)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    // An alert that cannot be shown must never disturb fetching the quota.
+                }
+            }
+        }
         // App-wide, for as long as the process lives: every probe is recorded whoever made it. UNDISPATCHED
         // subscribes before the constructor returns, so no sample emitted right after can be missed.
         scope.launch(start = CoroutineStart.UNDISPATCHED) {
