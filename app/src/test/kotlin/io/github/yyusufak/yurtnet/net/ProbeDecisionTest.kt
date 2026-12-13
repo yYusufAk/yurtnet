@@ -33,18 +33,18 @@ class ProbeDecisionTest {
     }
 
     @Test fun `logged in portal means online`() = runTest {
-        assertEquals(Probe.Online, decide(302, loggedIn))
-        assertEquals(Probe.Online, decide(null, loggedIn))
+        assertEquals(Probe.OnlineUnverified, decide(302, loggedIn))
+        assertEquals(Probe.OnlineUnverified, decide(null, loggedIn))
     }
 
     @Test fun `unreachable portal never triggers a login`() = runTest {
-        assertEquals(Probe.Online, decide(302, PortalState.Unreachable("x")))
-        assertEquals(Probe.Online, decide(null, PortalState.Unreachable("x")))
+        assertEquals(Probe.OnlineUnverified, decide(302, PortalState.Unreachable("x")))
+        assertEquals(Probe.OnlineUnverified, decide(null, PortalState.Unreachable("x")))
     }
 
     @Test fun `unknown portal state never triggers a login`() = runTest {
-        assertEquals(Probe.Online, decide(302, PortalState.Unknown("x")))
-        assertEquals(Probe.Online, decide(null, PortalState.Unknown("x")))
+        assertEquals(Probe.OnlineUnverified, decide(302, PortalState.Unknown("x")))
+        assertEquals(Probe.OnlineUnverified, decide(null, PortalState.Unknown("x")))
     }
 
     @Test fun `device limit page is not online and not a credential problem`() = runTest {

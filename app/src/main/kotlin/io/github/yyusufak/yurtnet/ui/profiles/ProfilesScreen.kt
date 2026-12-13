@@ -321,8 +321,8 @@ private fun AddForm(@StringRes formError: Int?, formVersion: Int, onAdd: (String
                 onClick = { onAdd(alias, tc, password) },
                 modifier = Modifier.fillMaxWidth(),
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = MaterialTheme.colorScheme.primary,
-                    contentColor = MaterialTheme.colorScheme.onPrimary,
+                    containerColor = MaterialTheme.colorScheme.primaryContainer,
+                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
                 ),
             ) { Text(stringResource(R.string.profile_add)) }
         }

@@ -277,8 +277,8 @@ private fun <T> ChoiceRow(options: List<Pair<T, Int>>, selected: T, onSelect: (T
                 onClick = { onSelect(value) },
                 label = { Text(stringResource(label)) },
                 colors = FilterChipDefaults.filterChipColors(
-                    selectedContainerColor = MaterialTheme.colorScheme.primary,
-                    selectedLabelColor = MaterialTheme.colorScheme.onPrimary,
+                    selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                    selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer,
                 ),
             )
         }
@@ -322,8 +322,8 @@ private fun SpeedCard(speed: SpeedUiState, onStart: () -> Unit, onCancel: () -> 
                     onClick = onStart,
                     modifier = Modifier.fillMaxWidth(),
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = MaterialTheme.colorScheme.primary,
-                        contentColor = MaterialTheme.colorScheme.onPrimary,
+                        containerColor = MaterialTheme.colorScheme.primaryContainer,
+                        contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
                     ),
                 ) { Text(stringResource(R.string.speed_button)) }
             }

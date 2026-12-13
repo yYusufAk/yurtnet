@@ -323,4 +323,29 @@ class ReconnectLoopTest {
         h.round(Probe.CaptivePortal, limit)
         assertEquals(2, h.deviceLimitCount)
     }
+
+    @Test fun anUnverifiedOnlineProbeIsAFailedSampleNotALatency() = runTest {
+        val h = Harness().apply { selected = alice; probeCost = 5_000 }
+        assertEquals(StepResult.Continue, h.round(Probe.OnlineUnverified))
+        assertEquals(1, h.samples.size)
+        assertNull(h.samples.single().latencyMs) // the ~5 s was a generate_204 timeout
+        assertTrue(h.logins.isEmpty()) // and it is still "nothing to log in for"
+        assertEquals(ServiceStatus.Connected(null), h.statuses.last())
+    }
+
+    @Test fun aProvenOnlineProbeKeepsItsLatency() = runTest {
+        val h = Harness().apply { selected = alice; probeCost = 42 }
+        h.round(Probe.Online)
+        assertEquals(42L, h.samples.single().latencyMs)
+    }
+
+    @Test fun unverifiedOnlineEndsADeviceLimitEpisodeLikeOnline() = runTest {
+        val h = Harness().apply { selected = alice }
+        h.round(Probe.CaptivePortal, limit)
+        h.now += 120_000
+        h.round(Probe.OnlineUnverified)
+        h.now += 120_000
+        h.round(Probe.CaptivePortal, limit)
+        assertEquals(2, h.deviceLimitCount)
+    }
 }

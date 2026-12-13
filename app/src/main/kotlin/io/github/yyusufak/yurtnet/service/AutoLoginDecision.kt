@@ -35,7 +35,7 @@ object AutoLoginDecision {
         if (!isGsb()) return AutoLoginAction.Nothing
         return when (probe()) {
             Probe.CaptivePortal -> AutoLoginAction.LogIn
-            Probe.Online -> AutoLoginAction.StartWatch
+            Probe.Online, Probe.OnlineUnverified -> AutoLoginAction.StartWatch
             Probe.NoWifi -> AutoLoginAction.Nothing
         }
     }

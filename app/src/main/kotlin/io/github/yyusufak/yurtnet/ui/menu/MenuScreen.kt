@@ -365,7 +365,7 @@ private fun DayCell(date: LocalDate?, state: MenuUiState, onPick: (LocalDate) ->
         if (hasMenu) R.string.menu_cell_with_menu else R.string.menu_cell_without_menu,
         DayTitle.format(date),
     )
-    val primary = MaterialTheme.colorScheme.primary
+    val primary = MaterialTheme.colorScheme.primaryContainer
     Box(
         modifier
             // 52 dp minus the 2 dp frame leaves a 48 dp touch height; the width is a seventh of the screen.
@@ -383,7 +383,7 @@ private fun DayCell(date: LocalDate?, state: MenuUiState, onPick: (LocalDate) ->
                 date.dayOfMonth.toString(),
                 style = MaterialTheme.typography.bodyMedium,
                 fontWeight = if (date == state.today) FontWeight.Bold else FontWeight.Normal,
-                color = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
+                color = if (selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface,
             )
             Box(
                 Modifier
@@ -393,7 +393,7 @@ private fun DayCell(date: LocalDate?, state: MenuUiState, onPick: (LocalDate) ->
                     .background(
                         when {
                             !hasMenu -> Color.Transparent
-                            selected -> MaterialTheme.colorScheme.onPrimary
+                            selected -> MaterialTheme.colorScheme.onPrimaryContainer
                             else -> MaterialTheme.colorScheme.onSurface
                         },
                     ),

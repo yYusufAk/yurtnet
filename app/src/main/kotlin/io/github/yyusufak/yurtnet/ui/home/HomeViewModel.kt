@@ -212,7 +212,7 @@ class HomeViewModel(
                 null
             }
             when (result) {
-                Probe.Online -> _ui.update { it.copy(status = Status.CONNECTED) }
+                Probe.Online, Probe.OnlineUnverified -> _ui.update { it.copy(status = Status.CONNECTED) }
                 Probe.CaptivePortal -> _ui.update { it.copy(status = Status.LOGIN_REQUIRED) }
                 Probe.NoWifi -> _ui.update { it.copy(status = Status.NOT_ON_GSB) }
                 null -> Unit

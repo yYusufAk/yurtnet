@@ -117,9 +117,11 @@ class ReconnectLoop(
             onSample(ProbeSample(wallClock(), null))
             return StepResult.Continue // unknown this round, try again next time
         }
+        // Only a proven 204 is a success with a latency. OnlineUnverified (generate_204 failed, the portal page
+        // looked fine) is a failed sample: its few seconds are a timeout, not a latency. CaptivePortal counts as a
+        // failed probe too (the internet was not reachable).
+        // NoWifi says nothing about the Wi-Fi's quality (there was none to measure), so it is not a sample.
         val latency = if (result == Probe.Online) clock() - started else null
-        // Online is a success with a latency; CaptivePortal counts as a failed probe (the internet was not
-        // reachable). NoWifi says nothing about the Wi-Fi's quality (there was none to measure), so it is not a sample.
         if (result != Probe.NoWifi) onSample(ProbeSample(wallClock(), latency))
 
         val current = profile()
@@ -139,7 +141,7 @@ class ReconnectLoop(
             }
         }
         lastResult = null
-        if (result == Probe.Online) deviceLimitNotified = false
+        if (result == Probe.Online || result == Probe.OnlineUnverified) deviceLimitNotified = false
 
         if (result == Probe.CaptivePortal) {
             if (current == null) return StepResult.Stop(LoopStop.NO_PROFILE)
@@ -149,7 +151,7 @@ class ReconnectLoop(
         return when (val action = policy.next(result, reported, clock())) {
             Action.Wait -> {
                 onStatus(
-                    if (result == Probe.Online) ServiceStatus.Connected(latency) else ServiceStatus.RetryLater,
+                    if (result == Probe.Online || result == Probe.OnlineUnverified) ServiceStatus.Connected(latency) else ServiceStatus.RetryLater,
                 )
                 StepResult.Continue
             }

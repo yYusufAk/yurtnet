@@ -110,6 +110,14 @@ class ReconnectPolicyTest {
         }
     }
 
+    @Test fun unverifiedOnlineWaitsAndClearsFailuresLikeOnline() {
+        val p = ReconnectPolicy()
+        p.next(Probe.CaptivePortal, null, 0)
+        assertEquals(Action.Wait, p.next(Probe.OnlineUnverified, err, sec))
+        // failures were cleared: the next attempt is only held back by the plain 60 s interval
+        assertEquals(Action.Login, p.next(Probe.CaptivePortal, null, 61 * sec))
+    }
+
     @Test fun noWifiStops() {
         assertEquals(Action.Stop(StopReason.LEFT_GSB), ReconnectPolicy().next(Probe.NoWifi, null, 0))
     }

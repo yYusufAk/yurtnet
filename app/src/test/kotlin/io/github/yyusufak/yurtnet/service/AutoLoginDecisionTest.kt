@@ -60,6 +60,10 @@ class AutoLoginDecisionTest {
         assertEquals(AutoLoginAction.StartWatch, Rig(probe = Probe.Online).decide())
     }
 
+    @Test fun unverifiedOnlineAlsoStartsWatchOnly() = runTest {
+        assertEquals(AutoLoginAction.StartWatch, Rig(probe = Probe.OnlineUnverified).decide())
+    }
+
     @Test fun noWifiDoesNothing() = runTest {
         // The network went away between the GSB check and the probe.
         assertEquals(AutoLoginAction.Nothing, Rig(probe = Probe.NoWifi).decide())

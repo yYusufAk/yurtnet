@@ -145,7 +145,13 @@ private fun Header(status: Status, busy: Boolean, onMenu: () -> Unit) {
                     color = colors.headerText,
                 )
             }
-            Surface(onClick = onMenu, shape = RoundedCornerShape(50), color = MaterialTheme.colorScheme.surface) {
+            val menuDescription = stringResource(R.string.nav_menu_description)
+            Surface(
+                onClick = onMenu,
+                shape = RoundedCornerShape(50),
+                color = MaterialTheme.colorScheme.surface,
+                modifier = Modifier.semantics { contentDescription = menuDescription },
+            ) {
                 Text(
                     stringResource(R.string.nav_menu),
                     Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
@@ -294,8 +300,8 @@ private fun ConnectButton(connected: Boolean, busy: Boolean, onClick: () -> Unit
             onClick = onClick,
             enabled = !busy,
             shape = CircleShape,
-            color = if (connected) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.primary,
-            contentColor = if (connected) colors.bad else MaterialTheme.colorScheme.onPrimary,
+            color = if (connected) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.primaryContainer,
+            contentColor = if (connected) colors.bad else MaterialTheme.colorScheme.onPrimaryContainer,
             border = if (connected) BorderStroke(3.dp, colors.bad) else null,
             shadowElevation = 6.dp,
             modifier = Modifier.size(156.dp),
@@ -342,9 +348,9 @@ private fun ProfilePicker(
                         null
                     },
                     colors = FilterChipDefaults.filterChipColors(
-                        selectedContainerColor = MaterialTheme.colorScheme.primary,
-                        selectedLabelColor = MaterialTheme.colorScheme.onPrimary,
-                        selectedLeadingIconColor = MaterialTheme.colorScheme.onPrimary,
+                        selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                        selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                        selectedLeadingIconColor = MaterialTheme.colorScheme.onPrimaryContainer,
                     ),
                 )
             }

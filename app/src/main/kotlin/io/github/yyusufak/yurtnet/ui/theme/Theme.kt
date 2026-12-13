@@ -37,9 +37,11 @@ class YurtNetColors(
 
 val LocalYurtNetColors = staticCompositionLocalOf<YurtNetColors> { error("YurtNetTheme missing") }
 
-private val LightColors = lightColorScheme(
-    primary = LightAccent,
-    onPrimary = LightOnSurface,
+// primary is the colour of text/icon accents (TextButton, OutlinedButton, links): it must read on the cream
+// background (#FFF0B3), so it is the dark green; the yellow accent stays the FILLED container (primaryContainer).
+internal val LightColors = lightColorScheme(
+    primary = LightHeaderText,
+    onPrimary = LightSurface,
     primaryContainer = LightAccent,
     onPrimaryContainer = LightOnSurface,
     secondary = LightHeaderText,
@@ -54,7 +56,7 @@ private val LightColors = lightColorScheme(
     error = BadLight,
 )
 
-private val DarkColors = darkColorScheme(
+internal val DarkColors = darkColorScheme(
     primary = DarkAccent,
     onPrimary = DarkBackground,
     primaryContainer = DarkAccent,

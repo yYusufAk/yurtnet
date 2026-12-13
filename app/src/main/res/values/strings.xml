@@ -223,7 +223,8 @@
     <string name="nav_activity">Son hareketler</string>
     <string name="nav_quality">Bağlantı kalitesi</string>
     <string name="nav_settings">Ayarlar</string>
-    <string name="nav_menu">Menü</string>
+    <string name="nav_menu">Yemek</string>
+    <string name="nav_menu_description">Yemek menüsü</string>
     <string name="nav_back">Geri</string>
 
     <!-- Yemek menüsü -->

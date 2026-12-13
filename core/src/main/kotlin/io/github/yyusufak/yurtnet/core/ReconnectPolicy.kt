@@ -2,8 +2,15 @@ package io.github.yyusufak.yurtnet.core
 
 /** What the periodic connectivity check found. */
 sealed interface Probe {
-    /** Internet reachable, nothing to do. */
+    /** Internet reachable (generate_204 answered 204), nothing to do. */
     data object Online : Probe
+
+    /**
+     * Not captive and nothing to log in for, but internet access was NOT proven: generate_204 failed and the portal
+     * page said logged in / was not understood / was unreachable. Acts like [Online] for every decision, yet its
+     * timing is not a latency and counts as a failed sample in the quality history.
+     */
+    data object OnlineUnverified : Probe
 
     /** On GSBWIFI but the captive portal intercepts traffic: login needed. */
     data object CaptivePortal : Probe
@@ -90,7 +97,7 @@ class ReconnectPolicy(
         if (wrongCredentials) return Action.Stop(StopReason.WRONG_CREDENTIALS)
         return when (probe) {
             Probe.NoWifi -> Action.Stop(StopReason.LEFT_GSB)
-            Probe.Online -> {
+            Probe.Online, Probe.OnlineUnverified -> {
                 consecutiveFailures = 0
                 Action.Wait
             }
