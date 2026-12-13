@@ -42,17 +42,8 @@ class PortalClient(
     private val wait: suspend (Long) -> Unit = { delay(it) },
 ) : PortalApi {
 
-    init {
-        // A JSESSIONID persisted by an earlier version is never sent; remove it from disk too.
-        try {
-            val saved = cookies.load()
-            if (saved.any { it.name == OperationCookieJar.SESSION_COOKIE }) {
-                cookies.save(saved.filter { it.name != OperationCookieJar.SESSION_COOKIE })
-            }
-        } catch (e: Exception) {
-            // The store is only a cache of load-balancer cookies; a failing purge is harmless.
-        }
-    }
+    /** The legacy-JSESSIONID purge runs once, on the first operation (an IO thread), under the cookie lock. */
+    private val purged = java.util.concurrent.atomic.AtomicBoolean(false)
 
     private val base: OkHttpClient = client.newBuilder()
         .addInterceptor { chain ->
@@ -72,6 +63,10 @@ class PortalClient(
 
     /** One operation's HTTP session: its own JSESSIONID jar, the persistent BIGip cookies shared through [cookies]. */
     private inner class Session {
+        init {
+            if (purged.compareAndSet(false, true)) StoreCookieJar.purgeSessionCookies(cookies)
+        }
+
         private val http: OkHttpClient = base.newBuilder().cookieJar(OperationCookieJar(cookies)).build()
 
         suspend fun get(url: HttpUrl): Page = send(Request.Builder().url(url).get().build())
@@ -182,10 +177,10 @@ class PortalClient(
         if (first !is LoginResult.DeviceLimit) return TakeOverResult.Done(first)
         if (freshSessionIsLoggedIn()) return TakeOverResult.Done(LoginResult.Success)
         // Same web session as the login POST: the limit page and its ViewState exist only here.
-        val post = JsfForm.endSessionPost(page.body, confirmed.mac)
+        val post = JsfForm.endSessionPost(page.body, confirmed)
         if (post == null) {
             val listed = first.sessions
-            return if (listed.isNotEmpty() && listed.none { DeviceLimitParser.sameMac(it.mac, confirmed.mac) }) {
+            return if (listed.isNotEmpty() && listed.none { DeviceLimitParser.sameSession(it, confirmed) }) {
                 TakeOverResult.ListChanged(listed)
             } else {
                 TakeOverResult.EndFailed
@@ -210,24 +205,27 @@ class PortalClient(
             }
             if (last !is LoginResult.DeviceLimit && last !is LoginResult.Error) return TakeOverResult.Done(last)
         }
+        // One last look: the final login may have landed on the limit page although the session is up by now.
+        if (freshSessionIsLoggedIn()) return TakeOverResult.Done(LoginResult.Success)
         return TakeOverResult.Done(last)
     }
 
     /**
-     * The end request counts as done only on a recognisable success: HTTP 2xx and a JSF partial-response without
-     * error / ViewExpired / exception markers (a redirect to the login page, which the confirm dialog announces,
-     * is such an answer too). Anything else is a failure, so no credentials are sent for nothing. The exact live
+     * The end request counts as done only on a recognisable success: HTTP 2xx and a JSF `<partial-response>` XML
+     * document with no top-level `<error>` element (ViewExpired and other server errors arrive that way; text
+     * inside an `<update>`'s CDATA, such as a whole page, is ignored), or a redirect to the login page, which the
+     * confirm dialog announces. Anything else is a failure, so no credentials are sent for nothing. The exact live
      * answer is unverified (docs/portal-protocol.md).
      */
     private fun endSucceeded(page: Page): Boolean {
         if (page.code !in 200..299) return false
-        val body = page.body
-        if (body.contains("<error", ignoreCase = true) || body.contains("ViewExpired", ignoreCase = true) ||
-            body.contains("Exception")
-        ) {
-            return false
-        }
-        return body.contains("<partial-response") || page.url.encodedPath.endsWith("login.html")
+        if (page.url.encodedPath.endsWith("login.html")) return true
+        val root = try {
+            Jsoup.parse(page.body, "", org.jsoup.parser.Parser.xmlParser()).selectFirst("partial-response")
+        } catch (e: Exception) {
+            null
+        } ?: return false
+        return root.children().none { it.tagName() == "error" }
     }
 
     override suspend fun logout(): Boolean = io(false) {
@@ -242,7 +240,7 @@ class PortalClient(
             isLoggedOut(parsePage(Session().get(baseUrl)))
     }
 
-        private fun isLoggedOut(state: PortalState) = state == PortalState.LoginRequired
+    private fun isLoggedOut(state: PortalState) = state == PortalState.LoginRequired
 
     override suspend fun activities(): ActivityPage? = io(null) {
         val session = Session()

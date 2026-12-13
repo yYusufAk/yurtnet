@@ -312,7 +312,7 @@ class PortalClientTest {
 
     private val oneSession = listOf(ActiveSession("13-12-2026 01:06:24", "02-00-00-00-00-01"))
 
-    private enum class EndAnswer { OK, VIEW_EXPIRED, ERROR_ELEMENT, SERVER_ERROR, PLAIN_HTML, REDIRECT_TO_LOGIN }
+    private enum class EndAnswer { OK, VIEW_EXPIRED, ERROR_ELEMENT, SERVER_ERROR, PLAIN_HTML, REDIRECT_TO_LOGIN, PAGE_UPDATE_WITH_ERROR_WORDS }
 
     /**
      * Live facts it models: a request without a session cookie from a device that has no portal session gets the
@@ -382,6 +382,8 @@ class PortalClientTest {
                             EndAnswer.SERVER_ERROR -> MockResponse().setResponseCode(500).setBody("<partial-response/>")
                             EndAnswer.PLAIN_HTML -> html("login_page.html")
                             EndAnswer.REDIRECT_TO_LOGIN -> redirect("/login.html")
+                            // A full-page update (like the home page's END_SESSION answer) whose HTML mentions "<error" and "Exception".
+                            EndAnswer.PAGE_UPDATE_WITH_ERROR_WORDS -> MockResponse().setHeader("Content-Type", "text/xml").setBody("<partial-response><changes><update id=\"javax.faces.ViewRoot\"><![CDATA[<html><script>/* <error> NullPointerException */</script></html>]]></update></changes></partial-response>")
                         }
                     }
                 }
@@ -455,10 +457,11 @@ class PortalClientTest {
     }
 
     @Test
-    fun aJsessionidLeftOnDiskByAnEarlierVersionIsRemoved() = runBlocking {
+    fun aJsessionidLeftOnDiskByAnEarlierVersionIsRemovedOnTheFirstOperation() = runBlocking {
+        sim(Sim(loggedIn = true))
         store.saved = listOf(oldCookie(), bigIp())
 
-        PortalClient(PortalClient.defaultHttp(), store, server.url("/"))
+        portal.state()
 
         assertEquals(listOf("BIGipServerpool_aps_portal"), store.saved.map { it.name })
     }
@@ -646,6 +649,40 @@ class PortalClientTest {
         sim(Sim(otherDeviceHolds = true, endAnswer = EndAnswer.REDIRECT_TO_LOGIN))
 
         assertEquals(TakeOverResult.Done(LoginResult.Success), portal.takeOver("12345678901", "pw", confirmed))
+    }
+
+    @Test
+    fun takeOverIgnoresErrorWordsInsideAnUpdatedPage() = runBlocking {
+        sim(Sim(otherDeviceHolds = true, endAnswer = EndAnswer.PAGE_UPDATE_WITH_ERROR_WORDS))
+
+        assertEquals(TakeOverResult.Done(LoginResult.Success), portal.takeOver("12345678901", "pw", confirmed))
+    }
+
+    @Test
+    fun takeOverCanEndARowWithoutAMacByItsStartTime() = runBlocking {
+        val sim = sim(Sim(otherDeviceHolds = true, rowMac = ""))
+
+        val result = portal.takeOver("12345678901", "pw", ActiveSession("13-12-2026 01:06:24", ""))
+
+        assertEquals(TakeOverResult.Done(LoginResult.Success), result)
+        assertEquals(1, sim.endPosts)
+    }
+
+    @Test
+    fun takeOverChecksOnceMoreAfterTheLastLoginBeforeSayingItIsStillOpen() = runBlocking {
+        // The slot frees up between the last login and the final look: no wrong "still open".
+        val sim = sim(Sim(otherDeviceHolds = true, blockedLogins = 99))
+        server.dispatcher = object : Dispatcher() {
+            override fun dispatch(request: RecordedRequest): MockResponse {
+                if (sim.loginPosts >= 6 && request.method == "GET" && request.path == "/") sim.loggedIn = true
+                return sim.dispatch(request)
+            }
+        }
+
+        // After the sixth login post (the first plus five polls) the session comes up; only the final look sees it.
+        val result = portal.takeOver("12345678901", "pw", confirmed)
+
+        assertEquals(TakeOverResult.Done(LoginResult.Success), result)
     }
 
     @Test

@@ -134,7 +134,15 @@ class AutoLoginWorker(context: Context, params: WorkerParameters) : CoroutineWor
         // "Bağlanıyor…" is always lifted again, with a short hint when nothing came of the tap.
         var status = WidgetStatus.FAILED
         try {
-            status = when (runner.run()) {
+            val outcome = runner.run()
+            // What the tap found out is the freshest truth about the connection (a stale "Bağlı" ends here).
+            when (outcome) {
+                ManualConnectOutcome.SUCCESS -> container.setConnState(ConnState.CONNECTED)
+                ManualConnectOutcome.NOT_ON_GSB -> container.setConnState(ConnState.NOT_ON_GSB)
+                ManualConnectOutcome.NO_PROFILE -> Unit
+                else -> container.setConnState(ConnState.LOGIN_REQUIRED)
+            }
+            status = when (outcome) {
                 ManualConnectOutcome.SUCCESS, ManualConnectOutcome.WRONG_PASSWORD, ManualConnectOutcome.LOCKED -> WidgetStatus.IDLE
                 ManualConnectOutcome.NOT_ON_GSB -> WidgetStatus.NOT_ON_GSB
                 ManualConnectOutcome.DEVICE_LIMIT -> {

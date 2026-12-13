@@ -339,13 +339,14 @@ class ReconnectLoopTest {
         assertEquals(42L, h.samples.single().latencyMs)
     }
 
-    @Test fun unverifiedOnlineEndsADeviceLimitEpisodeLikeOnline() = runTest {
+    @Test fun anUnverifiedOnlineProbeDoesNotEndADeviceLimitEpisode() = runTest {
+        // It proves nothing about the episode: a swiped notice must not come back because of one odd probe.
         val h = Harness().apply { selected = alice }
         h.round(Probe.CaptivePortal, limit)
         h.now += 120_000
         h.round(Probe.OnlineUnverified)
         h.now += 120_000
         h.round(Probe.CaptivePortal, limit)
-        assertEquals(2, h.deviceLimitCount)
+        assertEquals(1, h.deviceLimitCount)
     }
 }

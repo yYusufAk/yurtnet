@@ -141,7 +141,7 @@ class ReconnectLoop(
             }
         }
         lastResult = null
-        if (result == Probe.Online || result == Probe.OnlineUnverified) deviceLimitNotified = false
+        if (result == Probe.Online) deviceLimitNotified = false // not OnlineUnverified: it proves nothing about the episode
 
         if (result == Probe.CaptivePortal) {
             if (current == null) return StepResult.Stop(LoopStop.NO_PROFILE)

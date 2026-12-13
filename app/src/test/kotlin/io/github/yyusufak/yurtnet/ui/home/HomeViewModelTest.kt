@@ -801,7 +801,7 @@ class HomeViewModelTest {
         assertEquals(listOf(session), vm.ui.value.deviceLimit)
         vm.refresh(force = true); settle() // state() says LoginRequired (a fresh session sees no limit page)
         assertEquals(listOf(session), vm.ui.value.deviceLimit)
-        assertEquals(Status.DEVICE_LIMIT, vm.ui.value.status)
+        assertEquals(Status.LOGIN_REQUIRED, vm.ui.value.status) // the strip tells what this read found; the card stays
         api.state = loggedIn
         vm.refresh(force = true); settle()
         assertNull(vm.ui.value.deviceLimit) // once online the offer is gone
@@ -842,5 +842,41 @@ class HomeViewModelTest {
             ),
             seen,
         )
+    }
+
+    @Test fun theOfferIsDroppedWhenTheProfileChangesOrWeLeaveTheDormNetwork() = runTest {
+        val profiles = FakeProfiles(listOf(alice, bob))
+        var onWifi = true
+        val api = FakePortal(login = LoginResult.DeviceLimit(listOf(session)))
+        val vm = HomeViewModel(
+            portal = { if (onWifi) api else null },
+            profiles = { profiles },
+            cache = StateCache(MemoryDataStore()),
+            clock = { now },
+            checkOnStart = false,
+        )
+        vm.connect(); settle()
+        assertEquals(listOf(session), vm.ui.value.deviceLimit)
+
+        profiles.selectedId.value = "b" // another account: the offer names the old one's session
+        settle()
+        assertNull(vm.ui.value.deviceLimit)
+
+        vm.connect(); settle()
+        assertEquals(listOf(session), vm.ui.value.deviceLimit)
+        onWifi = false
+        vm.refresh(force = true); settle()
+        assertNull(vm.ui.value.deviceLimit)
+        assertEquals(Status.NOT_ON_GSB, vm.ui.value.status)
+    }
+
+    @Test fun aConnectErrorDropsTheOffer() = runTest {
+        val api = FakePortal(login = LoginResult.DeviceLimit(listOf(session)))
+        val vm = vm(api)
+        vm.connect(); settle()
+        assertEquals(listOf(session), vm.ui.value.deviceLimit)
+        api.login = LoginResult.Error(RuntimeException("x"))
+        vm.connect(); settle()
+        assertNull(vm.ui.value.deviceLimit)
     }
 }

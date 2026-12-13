@@ -286,7 +286,7 @@ class HomeViewModel(
             is LoginResult.Rejected -> _ui.update {
                 it.copy(message = R.string.msg_login_rejected, messageDetail = result.message.ifBlank { null }, deviceLimit = null)
             }
-            is LoginResult.Error -> _ui.update { it.copy(message = R.string.msg_connect_failed) }
+            is LoginResult.Error -> _ui.update { it.copy(message = R.string.msg_connect_failed, deviceLimit = null) }
         }
     }
 
@@ -341,7 +341,8 @@ class HomeViewModel(
         if (api == null) {
             onConnState(ConnState.NOT_ON_GSB)
             _ui.update {
-                it.copy(status = Status.NOT_ON_GSB, message = if (announce) R.string.msg_not_on_gsb else it.message)
+                // The offer belongs to a login on the dorm network: it is meaningless off it.
+                it.copy(status = Status.NOT_ON_GSB, deviceLimit = null, message = if (announce) R.string.msg_not_on_gsb else it.message)
             }
             return null
         }
@@ -368,7 +369,8 @@ class HomeViewModel(
             // user is about to use. A login result or a success replaces it.
             PortalState.LoginRequired -> {
                 onConnState(ConnState.LOGIN_REQUIRED)
-                _ui.update { it.copy(status = if (it.deviceLimit != null) Status.DEVICE_LIMIT else Status.LOGIN_REQUIRED) }
+                // The card (if any) stays, but the strip tells what this read found: not logged in.
+                _ui.update { it.copy(status = Status.LOGIN_REQUIRED) }
             }
             is PortalState.Unknown -> _ui.update {
                 it.copy(status = Status.SITE_CHANGED, message = R.string.msg_site_changed)
@@ -421,7 +423,10 @@ class HomeViewModel(
                 Observed(choices, selected, failed, choices.filter { it.id in locked })
             }.collect { (choices, selected, failed, lockedChoices) ->
                 // The quota on screen and in the cache belongs to the profile that was selected before.
-                if (previous != null && selected != previous) dropQuota()
+                if (previous != null && selected != previous) {
+                    dropQuota()
+                    _ui.update { it.copy(deviceLimit = null) } // the offer names the old profile's account
+                }
                 previous = selected
                 _ui.update {
                     it.copy(

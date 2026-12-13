@@ -3,6 +3,8 @@ package io.github.yyusufak.yurtnet.widget
 import io.github.yyusufak.yurtnet.core.PackageType
 import io.github.yyusufak.yurtnet.core.PortalState
 import io.github.yyusufak.yurtnet.core.QuotaPackage
+import io.github.yyusufak.yurtnet.net.CONNECTED_FRESH_MS
+import io.github.yyusufak.yurtnet.net.ConnSnapshot
 import io.github.yyusufak.yurtnet.net.ConnState
 import java.time.LocalDate
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -112,17 +114,26 @@ class WidgetUiTest {
         assertFalse((seen.single() as WidgetUi.Quota).locked)
     }
 
-    // ---- the chip: connection state x tap status x lock x cache age ----
+    // ---- the chip: connection state x age x tap status x lock x cache age ----
 
     private fun chip(
         conn: ConnState,
         status: WidgetStatus = WidgetStatus.IDLE,
         locked: Boolean = false,
         ageMs: Long? = 10 * 60_000L,
-    ) = widgetChip(conn, status, locked, ageMs)
+        connAgeMs: Long = 1_000L,
+    ) = widgetChip(conn, connAgeMs, status, locked, ageMs)
 
-    @Test fun connectedShowsAStatusNotAnAction() {
+    @Test fun connectedAndRecentlyConfirmedShowsTheStatusChip() {
         assertEquals(WidgetChip.CONNECTED, chip(ConnState.CONNECTED))
+    }
+
+    @Test fun aConnectedThatWasNotConfirmedForTooLongOffersBaglanAgain() {
+        assertEquals(WidgetChip.CONNECTED, chip(ConnState.CONNECTED, connAgeMs = CONNECTED_FRESH_MS - 1))
+        assertEquals(WidgetChip.CONNECT, chip(ConnState.CONNECTED, connAgeMs = CONNECTED_FRESH_MS))
+        assertEquals(WidgetChip.CONNECT, chip(ConnState.CONNECTED, connAgeMs = -1)) // a clock set back is no proof
+        // the 2-minute cache guess is only for UNKNOWN, not a second life for an expired CONNECTED
+        assertEquals(WidgetChip.CONNECT, chip(ConnState.CONNECTED, ageMs = 1_000, connAgeMs = CONNECTED_FRESH_MS + 1))
     }
 
     @Test fun notLoggedInOrCaptiveOffersBaglan() {
@@ -157,30 +168,71 @@ class WidgetUiTest {
         assertEquals(WidgetChip.CONNECT, chip(ConnState.UNKNOWN, ageMs = -5)) // a clock set back is no proof
     }
 
-    @Test fun aKnownStateIgnoresTheCacheAge() {
+    @Test fun aKnownNotConnectedStateIgnoresTheCacheAge() {
         assertEquals(WidgetChip.CONNECT, chip(ConnState.LOGIN_REQUIRED, ageMs = 1_000))
-        assertEquals(WidgetChip.CONNECTED, chip(ConnState.CONNECTED, ageMs = 99 * 60_000))
+    }
+
+    @Test fun ageOutIsWhenTheBelievedBagliExpires() {
+        val connected = ConnSnapshot(ConnState.CONNECTED, atMs = 1_000)
+        assertEquals(CONNECTED_FRESH_MS - 4_000, chipAgeOutMs(connected, cacheAtMs = null, nowMs = 5_000))
+        assertEquals(null, chipAgeOutMs(connected, null, nowMs = 1_000 + CONNECTED_FRESH_MS))
+        val unknown = ConnSnapshot()
+        assertEquals(100_000L, chipAgeOutMs(unknown, cacheAtMs = 0, nowMs = 20_000))
+        assertEquals(null, chipAgeOutMs(unknown, cacheAtMs = null, nowMs = 0))
+        assertEquals(null, chipAgeOutMs(ConnSnapshot(ConnState.LOGIN_REQUIRED, 0), cacheAtMs = 0, nowMs = 0))
     }
 
     @Test fun buildCarriesTheChip() {
         val cache = WidgetCache(listOf(total), atMs = 1_000, locked = false)
-        val q = buildWidgetUi(cache, WidgetStatus.IDLE, labels, time, ConnState.UNKNOWN, nowMs = 1_000 + 30_000) as WidgetUi.Quota
+        val q = buildWidgetUi(cache, WidgetStatus.IDLE, labels, time, ConnSnapshot(), nowMs = 1_000 + 30_000) as WidgetUi.Quota
         assertEquals(WidgetChip.CONNECTED, q.chip)
-        val old = buildWidgetUi(cache, WidgetStatus.IDLE, labels, time, ConnState.UNKNOWN, nowMs = 1_000 + 300_000) as WidgetUi.Quota
+        val old = buildWidgetUi(cache, WidgetStatus.IDLE, labels, time, ConnSnapshot(), nowMs = 1_000 + 300_000) as WidgetUi.Quota
         assertEquals(WidgetChip.CONNECT, old.chip)
     }
 
     @Test fun flowRedrawsWhenTheConnectionStateChanges() = runTest(UnconfinedTestDispatcher()) {
-        val conn = MutableStateFlow(ConnState.LOGIN_REQUIRED)
+        val conn = MutableStateFlow(ConnSnapshot(ConnState.LOGIN_REQUIRED, 0))
         val seen = mutableListOf<WidgetUi>()
         val job = launch {
             widgetUiFlow(flowOf(state(total) to 1L), flowOf(emptySet()), flowOf("a"), flowOf(WidgetStatus.IDLE), labels, time, conn, { 5L })
                 .toList(seen)
         }
         assertEquals(WidgetChip.CONNECT, (seen.last() as WidgetUi.Quota).chip)
-        conn.value = ConnState.CONNECTED
+        conn.value = ConnSnapshot(ConnState.CONNECTED, 5L)
         assertEquals(WidgetChip.CONNECTED, (seen.last() as WidgetUi.Quota).chip)
-        conn.value = ConnState.NOT_ON_GSB
+        conn.value = ConnSnapshot(ConnState.NOT_ON_GSB, 6L)
+        assertEquals(WidgetChip.CONNECT, (seen.last() as WidgetUi.Quota).chip)
+        job.cancel()
+    }
+
+    @Test fun aBelievedBagliFallsBackToBaglanByItselfWhenItAgesOut() = runTest(UnconfinedTestDispatcher()) {
+        var now = 1_000L
+        val seen = mutableListOf<WidgetUi>()
+        val job = launch {
+            widgetUiFlow(
+                flowOf(state(total) to 1L), flowOf(emptySet()), flowOf("a"), flowOf(WidgetStatus.IDLE), labels, time,
+                flowOf(ConnSnapshot(ConnState.CONNECTED, atMs = 1_000)), { now },
+            ).toList(seen)
+        }
+        assertEquals(WidgetChip.CONNECTED, (seen.last() as WidgetUi.Quota).chip)
+        now += CONNECTED_FRESH_MS + 1
+        testScheduler.advanceTimeBy(CONNECTED_FRESH_MS + 1)
+        assertEquals(WidgetChip.CONNECT, (seen.last() as WidgetUi.Quota).chip)
+        job.cancel()
+    }
+
+    @Test fun theProcessStartGuessAlsoAgesOutAfterTwoMinutes() = runTest(UnconfinedTestDispatcher()) {
+        var now = 10_000L
+        val seen = mutableListOf<WidgetUi>()
+        val job = launch {
+            widgetUiFlow(
+                flowOf(state(total) to 5_000L), flowOf(emptySet()), flowOf("a"), flowOf(WidgetStatus.IDLE), labels, time,
+                flowOf(ConnSnapshot()), { now },
+            ).toList(seen)
+        }
+        assertEquals(WidgetChip.CONNECTED, (seen.last() as WidgetUi.Quota).chip)
+        now += 120_000
+        testScheduler.advanceTimeBy(120_000)
         assertEquals(WidgetChip.CONNECT, (seen.last() as WidgetUi.Quota).chip)
         job.cancel()
     }

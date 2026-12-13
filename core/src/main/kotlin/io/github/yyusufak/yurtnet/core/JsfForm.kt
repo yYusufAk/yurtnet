@@ -31,16 +31,17 @@ internal object JsfForm {
     }
 
     /**
-     * The AJAX post of the "Sonlandır" button of the session row whose MAC is [mac] on the device-limit page, or
-     * null when no row has that MAC (or no usable button). The ids come from the rendered `PrimeFaces.ab({s:"<button>",u:"<row form>"})` of the button's
+     * The AJAX post of the "Sonlandır" button of the session row that is [confirmed] (same MAC; same start time when
+     * a MAC is missing) on the device-limit page, or null when no row is (or no usable button). The ids come from the rendered `PrimeFaces.ab({s:"<button>",u:"<row form>"})` of the button's
      * `data-pfconfirmcommand` (the confirm dialog is client side only, nothing is sent for it); when that cannot
      * be read the button's own name and its form's id stand in. Unverified live, see docs/portal-protocol.md.
      */
-    fun endSessionPost(deviceLimitHtml: String, mac: String): AjaxPost? {
+    fun endSessionPost(deviceLimitHtml: String, confirmed: ActiveSession): AjaxPost? {
         val doc = Jsoup.parse(deviceLimitHtml)
         val row = DeviceLimitParser.sessionRows(doc).firstOrNull { row ->
             val cells = row.children().filter { it.tagName() == "td" }
-            DeviceLimitParser.sameMac(cells.getOrNull(1)?.text().orEmpty(), mac)
+            val listed = ActiveSession(cells.getOrNull(0)?.text().orEmpty(), cells.getOrNull(1)?.text().orEmpty())
+            DeviceLimitParser.sameSession(listed, confirmed)
         } ?: return null
         val form = row.selectFirst("form") ?: return null
         val button = form.selectFirst("button[data-pfconfirmcommand]") ?: return null

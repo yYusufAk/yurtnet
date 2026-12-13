@@ -94,7 +94,7 @@ GET  /                         -> 302 Location: https://wifi.gsb.gov.tr/maksimum
 GET  /maksimumCihazHakkiDolu.html -> 200
 ```
 
-**Oturum sahipliği (önemli):** cihaz sınırı sayfası, girişi gönderen POST'un oluşturduğu **web oturumuna (JSESSIONID)** aittir. Giriş yapmamış bir cihazın çerezsiz yeni bir oturumda yaptığı `GET /` sınır sayfasını değil giriş sayfasını (`302 /login.html`) görür, hesap başka cihazda açık olsa bile. Giriş yapılmış bir cihazın çerezsiz `GET /`'i ana sayfayı görür. Bu yüzden sınır yalnızca bir **giriş sonucundan** öğrenilir (`LoginResult.DeviceLimit`); `state()` hiçbir zaman "cihaz sınırı" döndürmez (bu sayfayı gören oturum "giriş yok" sayılır). Eski çerezle görülen "uygulama açılışında da aynı sayfaya yönleniyor" gözlemi, saklanan zehirli JSESSIONID'den kaynaklanıyordu. Örnek sayfa: `device_limit.html` (MAC `02-00-00-00-00-01` olarak değiştirildi).
+**Oturum sahipliği (önemli):** cihaz sınırı sayfası, girişi gönderen POST'un oluşturduğu **web oturumuna (JSESSIONID)** aittir. Giriş yapmamış bir cihazın çerezsiz yeni bir oturumda yaptığı `GET /` sınır sayfasını değil giriş sayfasını (`302 /login.html`) görür (çıkış yapılmış cihazda bu canlıda görüldü; hesabın başka cihazda açık olduğu durumda aynı şeyin geçerli olması ise bir ÇIKARIMDIR, canlıda ayrıca doğrulanmadı). Giriş yapılmış bir cihazın çerezsiz `GET /`'i ana sayfayı görür. Bu yüzden sınır yalnızca bir **giriş sonucundan** öğrenilir (`LoginResult.DeviceLimit`); `state()` hiçbir zaman "cihaz sınırı" döndürmez (bu sayfayı gören oturum "giriş yok" sayılır). Eski çerezle görülen "uygulama açılışında da aynı sayfaya yönleniyor" gözlemi, saklanan zehirli JSESSIONID'den kaynaklanıyordu. Örnek sayfa: `device_limit.html` (MAC `02-00-00-00-00-01` olarak değiştirildi).
 
 - **Tanıma:** son URL yolu `maksimumCihazHakkiDolu` içeriyorsa ya da sayfa yapısı uyuyorsa (tablo satırları + `data-pfconfirmcommand` düğmesi). İstemci: `LoginResult.DeviceLimit(sessions)`; şifre sorunu değildir, profil kilitlenmez.
 - **İleti:** `.ui-message-error-detail`: "Giriş Başarısız: Maksimum giriş sayısına ulaştınız. Aynı anda birden fazla cihazla giriş yapılamamaktadır. Bir önceki oturumunuzu kapatmanız gerekmektedir."
@@ -139,3 +139,9 @@ Telefonda görüldü (2026-12-13): portalın gerçek durumu **IP'ye bağlıdır*
 Karar (plandaki "çerezler saklanıp yeniden gönderilir" kuralını geçersiz kılar): `PortalClient`in her üst düzey işlemi (`state`, `login`, `logout`, `activities`, `takeOver`) **taze bir JSESSIONID ile** başlar. JSESSIONID hiç saklanmaz ve sonraki işleme gönderilmez; `BIGipServer*` (yük dengeleyici) çerezleri saklanıp gönderilmeye devam eder. Tek bir işlemin içinde çerezler normal akar (ViewState POST'ları oturumlarını ister). Ayrıca `login()` cihaz sınırı sayfasında biterse (zaten girişli bir cihazın ikinci girişi de oraya düşer) yeni bir web oturumunda `GET /` yapılır; giriş yapılmış ana sayfaysa giriş geçerlidir (`Success`), değilse gerçek cihaz sınırıdır.
 
 Bağlanmadan önce `state()` okunur: zaten girişliyse `j_spring_security_check` gönderilmez (ikinci giriş cihaz sınırı yaratır). Listelenen oturum bu telefonun kendi eski oturumu da olabilir (MAC eşleşti).
+
+## Bilinmeyenler
+
+- Sonlandırma isteğinin tam yanıt biçimi (partial-response içeriği) kaydedilmedi; kaç saniyede etkili olduğu da bilinmiyor.
+- Kota bitince giriş davranışı.
+- Cihaz sınırı yanıtlarının (tekrarlı giriş POST'ları) portalda bir kısıtlama ya da kilit sayacına işleyip işlemediği.

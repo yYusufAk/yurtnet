@@ -30,6 +30,8 @@ import io.github.yyusufak.yurtnet.data.QualityStore
 import io.github.yyusufak.yurtnet.data.SentAlerts
 import io.github.yyusufak.yurtnet.data.StateCache
 import io.github.yyusufak.yurtnet.data.ThemeSettings
+import io.github.yyusufak.yurtnet.net.CONNECTED_FRESH_MS
+import io.github.yyusufak.yurtnet.net.ConnSnapshot
 import io.github.yyusufak.yurtnet.net.ConnState
 import io.github.yyusufak.yurtnet.net.ConnectivityProbe
 import io.github.yyusufak.yurtnet.net.toConnState
@@ -54,9 +56,11 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.getAndUpdate
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
@@ -143,13 +147,27 @@ class AppContainer(context: Context) {
     val widgetStatus = MutableStateFlow(WidgetStatus.IDLE)
 
     /** What is currently known about the connection (memory only); the widget's chip follows it. */
-    val connState = MutableStateFlow(ConnState.UNKNOWN)
+    val connState = MutableStateFlow(ConnSnapshot())
 
-    /** Records what was just learned; a change redraws the widget (the coalesced refresh). */
+    private var connExpiry: Job? = null
+
+    /**
+     * Records what was just learned (and when); a change redraws the widget (the coalesced refresh). A "connected"
+     * ages out after [CONNECTED_FRESH_MS] unless confirmed again, and the widget is redrawn then too.
+     */
+    @Synchronized
     fun setConnState(state: ConnState) {
-        val old = connState.value
-        connState.value = state
-        if (old != state) refreshWidget()
+        val old = connState.getAndUpdate { ConnSnapshot(state, System.currentTimeMillis()) }
+        connExpiry?.cancel()
+        connExpiry = if (state == ConnState.CONNECTED) {
+            scope.launch {
+                delay(CONNECTED_FRESH_MS + 1_000)
+                refreshWidget()
+            }
+        } else {
+            null
+        }
+        if (old.state != state) refreshWidget()
     }
 
     init {

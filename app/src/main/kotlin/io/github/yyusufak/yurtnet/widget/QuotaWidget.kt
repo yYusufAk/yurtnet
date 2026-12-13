@@ -216,7 +216,8 @@ private fun QuotaLine(line: WidgetUi.Line) {
 
 /**
  * The tap target. Compact text chip instead of the Glance Button (which has a large minimum size):
- * Bağlan; "● Bağlı" (a status: it only opens the app, never logs in or out) while connected; "Bağlanıyor…"
+ * Bağlan; "● Bağlı" while connected and recently confirmed (tapping it runs the same action as Bağlan, which
+ * sends no login when already logged in and so just re-checks the truth); "Bağlanıyor…"
  * (not tappable) while a run is going; or, when the profile's password was refused, a text that opens the app,
  * because no button may log in with a locked profile. The mapping is [widgetChip].
  */
@@ -238,7 +239,7 @@ private fun ConnectArea(ui: WidgetUi.Quota) {
         )
         WidgetChip.CONNECTED -> Text(
             str(R.string.widget_connected),
-            GlanceModifier.padding(vertical = 3.dp).clickable(openApp()),
+            GlanceModifier.padding(vertical = 3.dp).clickable(actionRunCallback<ConnectAction>()),
             style = TextStyle(color = colors.secondary, fontSize = 12.sp, fontWeight = FontWeight.Bold),
             maxLines = 1,
         )
