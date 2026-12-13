@@ -14,6 +14,8 @@ import io.github.yyusufak.yurtnet.data.ProfileSource
 import io.github.yyusufak.yurtnet.data.StateCache
 import io.github.yyusufak.yurtnet.net.ConnState
 import io.github.yyusufak.yurtnet.net.PortalGate
+import io.github.yyusufak.yurtnet.ui.profiles.ProfileSwitch
+import io.github.yyusufak.yurtnet.ui.profiles.SwitchOutcome
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
@@ -79,7 +81,12 @@ class HomeViewModel(
     private val menuPreview: suspend () -> List<String> = { emptyList() },
     /** Told what the portal reads and logins reveal about the connection (the app-wide [ConnState], for the widget). */
     private val onConnState: (ConnState) -> Unit = {},
+    /** The portal refused a login for another reason than a wrong password: automatic logins stop for that profile. */
+    private val onLoginRefused: suspend (profileId: String) -> Unit = {},
 ) : ViewModel() {
+
+    /** The same switch the Profiles screen uses: end the current session, select, log in with the new profile. */
+    private val switcher = ProfileSwitch(portal, onLoginSucceeded, onWrongCredentials, onLoginRefused)
 
     private val _ui = MutableStateFlow(HomeUiState())
     val ui: StateFlow<HomeUiState> = _ui.asStateFlow()
@@ -160,16 +167,59 @@ class HomeViewModel(
         }
     }
 
-    fun selectProfile(id: String) {
-        viewModelScope.launch {
-            try {
-                if (!profiles().select(id)) _ui.update { it.copy(message = R.string.msg_connect_failed) }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                _ui.update { it.copy(message = R.string.msg_connect_failed) }
+    /**
+     * A tap on a profile chip. The chip must not change the selection behind the portal session's back (the status
+     * would say "connected" for the old account, its quota would be saved under the new one): it runs the same switch
+     * as the Profiles screen, inside the gate. When the old session cannot be ended nothing is selected or logged in.
+     */
+    fun selectProfile(id: String) = launchExclusive(userAction = true) {
+        if (id == _ui.value.selectedProfileId) return@launchExclusive
+        val outcome = gate.withPortal { doSwitch(id) }
+        if (outcome.portalChanged) onSessionChanged()
+    }
+
+    /**
+     * The profile id whose selection change a chip switch handles itself: [observeProfiles] must not drop the quota
+     * (or the offer) a second time, possibly after the switch already showed the new account's state.
+     */
+    @Volatile
+    private var selectionHandledBySwitch: String? = null
+
+    private suspend fun doSwitch(id: String): SwitchOutcome {
+        val source = profiles()
+        selectionHandledBySwitch = id
+        val outcome = try {
+            switcher.switchTo(source, id)
+        } catch (e: Exception) {
+            selectionHandledBySwitch = null
+            throw e
+        }
+        if (source.selectedId.value != id) {
+            selectionHandledBySwitch = null // nothing was selected: a later selection of this profile is not ours
+        } else {
+            // The quota on screen and in the cache belongs to the profile that was selected before.
+            dropQuota()
+            _ui.update { it.copy(deviceLimit = null) }
+        }
+        val api = outcome.loggedInApi
+        if (api != null) {
+            _ui.update { it.copy(wrongCredentialsProfileId = null, deviceLimit = null) }
+            // The account that is logged in now is the one just selected: its quota is cached under its id.
+            apply(api.state(), announce = true, profileId = id)
+        } else {
+            val limit = outcome.deviceLimit
+            if (limit != null) onConnState(ConnState.LOGIN_REQUIRED)
+            _ui.update {
+                it.copy(
+                    message = outcome.message,
+                    messageDetail = outcome.messageDetail,
+                    wrongCredentialsProfileId = outcome.wrongCredentialsProfileId ?: it.wrongCredentialsProfileId,
+                    status = if (limit != null) Status.DEVICE_LIMIT else it.status,
+                    deviceLimit = limit ?: it.deviceLimit,
+                )
             }
         }
+        return outcome
     }
 
     /**
@@ -283,8 +333,12 @@ class HomeViewModel(
                 )
                 }
             }
-            is LoginResult.Rejected -> _ui.update {
-                it.copy(message = R.string.msg_login_rejected, messageDetail = result.message.ifBlank { null }, deviceLimit = null)
+            is LoginResult.Rejected -> {
+                // Not a recognised wrong password, but a refusal all the same: nothing automatic retries it.
+                ignoringFailure { onLoginRefused(profile.id) }
+                _ui.update {
+                    it.copy(message = R.string.msg_login_rejected, messageDetail = result.message.ifBlank { null }, deviceLimit = null)
+                }
             }
             is LoginResult.Error -> _ui.update { it.copy(message = R.string.msg_connect_failed, deviceLimit = null) }
         }
@@ -424,8 +478,12 @@ class HomeViewModel(
             }.collect { (choices, selected, failed, lockedChoices) ->
                 // The quota on screen and in the cache belongs to the profile that was selected before.
                 if (previous != null && selected != previous) {
-                    dropQuota()
-                    _ui.update { it.copy(deviceLimit = null) } // the offer names the old profile's account
+                    if (selected != null && selected == selectionHandledBySwitch) {
+                        selectionHandledBySwitch = null // a chip switch drops the quota and the offer itself
+                    } else {
+                        dropQuota()
+                        _ui.update { it.copy(deviceLimit = null) } // the offer names the old profile's account
+                    }
                 }
                 previous = selected
                 _ui.update {

@@ -4,9 +4,7 @@ import androidx.annotation.StringRes
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import io.github.yyusufak.yurtnet.R
-import io.github.yyusufak.yurtnet.core.LoginResult
 import io.github.yyusufak.yurtnet.core.PortalApi
-import io.github.yyusufak.yurtnet.core.PortalState
 import io.github.yyusufak.yurtnet.data.ProfileException
 import io.github.yyusufak.yurtnet.data.ProfileStore
 import io.github.yyusufak.yurtnet.net.PortalGate
@@ -87,7 +85,11 @@ class ProfilesViewModel(
     private val onPasswordEdited: suspend (profileId: String) -> Unit = {},
     /** Ids of the profiles locked for a wrong password (AppContainer.credentialLock.lockedIds). */
     private val lockedIds: Flow<Set<String>> = flowOf(emptySet()),
+    /** The portal refused a login for another reason than a wrong password: automatic logins stop for that profile. */
+    private val onLoginRefused: suspend (profileId: String) -> Unit = {},
 ) : ViewModel() {
+
+    private val switcher = ProfileSwitch(portal, onLoginSucceeded, onWrongCredentials, onLoginRefused)
 
     private val _ui = MutableStateFlow(ProfilesUiState())
     val ui: StateFlow<ProfilesUiState> = _ui.asStateFlow()
@@ -202,62 +204,19 @@ class ProfilesViewModel(
 
     /** Returns true when the portal session was (possibly) changed, i.e. the home screen must re-read it. */
     private suspend fun doSwitch(id: String): Boolean {
-        val source = store()
-        val target = source.profiles.value.firstOrNull { it.id == id } ?: return false
-        val alreadySelected = source.selectedId.value == id
-        val api = portal()
-        if (api == null) {
-            if (alreadySelected) return false
-            if (source.select(id)) {
-                _ui.update { it.copy(message = R.string.msg_switched_not_on_gsb) }
-            } else {
-                _ui.update { it.copy(message = R.string.msg_profile_action_failed) }
-            }
-            return false
+        val outcome = switcher.switchTo(store(), id)
+        _ui.update {
+            it.copy(
+                message = outcome.message ?: it.message,
+                messageDetail = outcome.messageDetail ?: it.messageDetail,
+                wrongCredentialsProfileId = when {
+                    outcome.loggedInApi != null -> null
+                    outcome.wrongCredentialsProfileId != null -> outcome.wrongCredentialsProfileId
+                    else -> it.wrongCredentialsProfileId
+                },
+            )
         }
-        // A fresh read, not the home screen's last known status: it may be minutes old.
-        var loggedOut = false
-        when (api.state()) {
-            is PortalState.LoggedIn -> {
-                if (alreadySelected) return false // already logged in as this profile
-                if (!api.logout()) {
-                    _ui.update { it.copy(message = R.string.msg_logout_failed) }
-                    return false
-                }
-                loggedOut = true
-            }
-            PortalState.LoginRequired -> Unit
-            // Whether a session exists is unknown: touching it could do harm, so change nothing.
-            is PortalState.Unknown -> {
-                _ui.update { it.copy(message = R.string.msg_site_changed) }
-                return false
-            }
-            is PortalState.Unreachable -> {
-                _ui.update { it.copy(message = R.string.msg_unreachable) }
-                return false
-            }
-        }
-        if (!source.select(id)) {
-            _ui.update { it.copy(message = R.string.msg_profile_action_failed) }
-            return loggedOut
-        }
-        when (val result = api.login(target.tc, target.password)) {
-            LoginResult.Success -> {
-                _ui.update { it.copy(wrongCredentialsProfileId = null) }
-                ignoringFailure { onLoginSucceeded(target.id) }
-            }
-            is LoginResult.WrongCredentials -> {
-                ignoringFailure { onWrongCredentials(target.id) }
-                _ui.update { it.copy(message = R.string.msg_wrong_password, wrongCredentialsProfileId = target.id) }
-            }
-            // Ending the other session is the home screen's explicit, confirmed action; here the user is only told.
-            is LoginResult.DeviceLimit -> _ui.update { it.copy(message = R.string.device_limit_message) }
-            is LoginResult.Rejected -> _ui.update {
-                it.copy(message = R.string.msg_login_rejected, messageDetail = result.message.ifBlank { null })
-            }
-            is LoginResult.Error -> _ui.update { it.copy(message = R.string.msg_connect_failed) }
-        }
-        return true
+        return outcome.portalChanged
     }
 
     /** The lock store failing must not break a login that already happened. */

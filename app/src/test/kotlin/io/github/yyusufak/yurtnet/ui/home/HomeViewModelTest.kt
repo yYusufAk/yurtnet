@@ -142,6 +142,7 @@ class HomeViewModelTest {
         menuPreview: suspend () -> List<String> = { emptyList() },
         onDisclaimerDismissed: suspend () -> Unit = {},
         onConnState: (io.github.yyusufak.yurtnet.net.ConnState) -> Unit = {},
+        onLoginRefused: suspend (String) -> Unit = {},
     ) = HomeViewModel(
         portal = { providerCalls?.add(Unit); portal },
         probe = probe,
@@ -161,6 +162,7 @@ class HomeViewModelTest {
         onDisclaimerDismissed = onDisclaimerDismissed,
         menuPreview = menuPreview,
         onConnState = onConnState,
+        onLoginRefused = onLoginRefused,
     )
 
     private fun TestScope.settle() = advanceUntilIdle()
@@ -641,7 +643,93 @@ class HomeViewModelTest {
         val vm = vm(FakePortal(), src)
         vm.selectProfile("b")
         settle()
-        assertEquals(R.string.msg_connect_failed, vm.ui.value.message)
+        assertEquals(R.string.msg_profile_action_failed, vm.ui.value.message)
+        assertEquals("a", src.selectedId.value)
+    }
+
+    @Test fun chipSwitchLogsOutThenLogsInWithTheNewProfile() = runTest {
+        val api = FakePortal(state = loggedIn)
+        val src = FakeProfiles(listOf(alice, bob))
+        val succeeded = mutableListOf<String>()
+        val cache = StateCache(MemoryDataStore())
+        val savedFor = mutableListOf<String?>()
+        backgroundScope.launch { cache.saved.collect { savedFor += it.profileId } }
+        runCurrent()
+        val vm = vm(api, src, cache = cache, onLoginSucceeded = { succeeded += it })
+        settle()
+        vm.selectProfile("b")
+        settle()
+        assertEquals(listOf("state", "logout", "login:22222222222:pwB", "state"), api.calls)
+        assertEquals("b", src.selectedId.value)
+        assertEquals(listOf("b"), succeeded)
+        assertEquals(Status.CONNECTED, vm.ui.value.status)
+        assertEquals(listOf("b"), savedFor) // the quota belongs to the account that is logged in now
+        assertEquals(listOf(quota), vm.ui.value.quotas) // and the observer did not drop it a second time
+        assertEquals(listOf(quota), cache.last().first()?.first?.quotas)
+        assertFalse(vm.ui.value.busy)
+    }
+
+    @Test fun chipSwitchDoesNothingWhenTheOldSessionCannotBeEnded() = runTest {
+        val api = FakePortal(state = loggedIn, logoutOk = false)
+        val src = FakeProfiles(listOf(alice, bob))
+        val vm = vm(api, src)
+        settle()
+        vm.selectProfile("b")
+        settle()
+        assertEquals(listOf("state", "logout"), api.calls) // no login with the new account
+        assertEquals("a", src.selectedId.value)
+        assertEquals(R.string.msg_logout_failed, vm.ui.value.message)
+    }
+
+    @Test fun chipSwitchOnTheSelectedProfileSendsNothing() = runTest {
+        val api = FakePortal(state = loggedIn)
+        val vm = vm(api, FakeProfiles(listOf(alice, bob)))
+        settle()
+        vm.selectProfile("a")
+        settle()
+        assertTrue(api.calls.isEmpty())
+    }
+
+    @Test fun chipSwitchOffTheDormWifiOnlySelects() = runTest {
+        val src = FakeProfiles(listOf(alice, bob))
+        val vm = vm(null, src)
+        settle()
+        vm.selectProfile("b")
+        settle()
+        assertEquals("b", src.selectedId.value)
+        assertEquals(R.string.msg_switched_not_on_gsb, vm.ui.value.message)
+    }
+
+    @Test fun chipSwitchWithAWrongPasswordLocksTheNewProfile() = runTest {
+        val api = FakePortal(state = loggedIn, login = LoginResult.WrongCredentials("x"))
+        val locked = mutableListOf<String>()
+        val vm = vm(api, FakeProfiles(listOf(alice, bob)), onWrongCredentials = { locked += it })
+        settle()
+        vm.selectProfile("b")
+        settle()
+        assertEquals(listOf("b"), locked)
+        assertEquals("b", vm.ui.value.wrongCredentialsProfileId)
+        assertEquals(R.string.msg_wrong_password, vm.ui.value.message)
+    }
+
+    @Test fun chipSwitchIntoTheDeviceLimitOffersTheTakeOver() = runTest {
+        val limit = LoginResult.DeviceLimit(listOf(ActiveSession("13-12-2026 01:06:24", "02-00-00-00-00-01")))
+        val api = FakePortal(state = loggedIn, login = limit)
+        val vm = vm(api, FakeProfiles(listOf(alice, bob)))
+        settle()
+        vm.selectProfile("b")
+        settle()
+        assertEquals(Status.DEVICE_LIMIT, vm.ui.value.status)
+        assertEquals(limit.sessions, vm.ui.value.deviceLimit)
+    }
+
+    @Test fun aRefusedLoginBlocksAutomaticLoginsForThatProfile() = runTest {
+        val refused = mutableListOf<String>()
+        val vm = vm(FakePortal(login = LoginResult.Rejected("Hesabınız kilitlendi.")), onLoginRefused = { refused += it })
+        vm.connect()
+        settle()
+        assertEquals(listOf("a"), refused)
+        assertEquals(R.string.msg_login_rejected, vm.ui.value.message)
     }
 
     @Test fun passiveRefreshSkipsWhileGateIsTaken() = runTest {

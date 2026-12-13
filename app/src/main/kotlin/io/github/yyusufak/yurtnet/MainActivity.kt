@@ -76,6 +76,7 @@ class MainActivity : ComponentActivity() {
                     onWrongCredentials = c::onWrongCredentials,
                     onLoginSucceeded = c::onLoginSucceeded,
                     onConnState = c::setConnState,
+                    onLoginRefused = c::onLoginRefused,
                     lockedIds = c.credentialLock.lockedIds,
                     disclaimerDismissed = c.appSettings.disclaimerDismissed,
                     onDisclaimerDismissed = c.appSettings::dismissDisclaimer,
@@ -104,6 +105,7 @@ class MainActivity : ComponentActivity() {
                     onProfileRemoved = c::clearCredentialLock,
                     onPasswordEdited = c::clearCredentialLock,
                     lockedIds = c.credentialLock.lockedIds,
+                    onLoginRefused = c::onLoginRefused,
                 )
             }
         }
