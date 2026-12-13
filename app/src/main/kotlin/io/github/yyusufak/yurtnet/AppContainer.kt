@@ -18,6 +18,7 @@ import io.github.yyusufak.yurtnet.net.ConnectivityProbe
 import io.github.yyusufak.yurtnet.net.GsbDetector
 import io.github.yyusufak.yurtnet.net.WifiNetworks
 import java.io.File
+import java.io.IOException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
@@ -44,7 +45,7 @@ class AppContainer(context: Context) {
         WifiNetworks(appContext.getSystemService(ConnectivityManager::class.java))
     }
     val gsbDetector: GsbDetector by lazy { GsbDetector(wifi) }
-    val connectivityProbe: ConnectivityProbe by lazy { ConnectivityProbe(wifi, cookies) }
+    val connectivityProbe: ConnectivityProbe by lazy { ConnectivityProbe(wifi, gsbDetector, cookies) }
 
     // ProfileRepository reads and decrypts its file in its constructor: build it on the IO dispatcher.
     private val profilesDeferred: Deferred<ProfileRepository> by lazy {
@@ -57,6 +58,20 @@ class AppContainer(context: Context) {
 
     /** A portal client bound to the GSB Wi-Fi network, or null when no Wi-Fi network reaches the portal. */
     val portal: suspend () -> PortalApi? = {
-        gsbDetector.gsbNetwork()?.let { PortalClient(wifi.httpFor(it), cookies) }
+        gsbDetector.gsbNetwork()?.let { network ->
+            // Shares pool and dispatcher with the cached per-network client; a failed request drops the
+            // remembered GSB network so the next call re-detects.
+            val http = wifi.httpFor(network).newBuilder()
+                .addInterceptor { chain ->
+                    try {
+                        chain.proceed(chain.request())
+                    } catch (e: IOException) {
+                        gsbDetector.invalidate(network)
+                        throw e
+                    }
+                }
+                .build()
+            PortalClient(http, cookies)
+        }
     }
 }

@@ -1,9 +1,11 @@
 package io.github.yyusufak.yurtnet.net
 
+import android.net.Network
 import io.github.yyusufak.yurtnet.core.CookieStore
 import io.github.yyusufak.yurtnet.core.PortalClient
 import io.github.yyusufak.yurtnet.core.PortalState
 import io.github.yyusufak.yurtnet.core.Probe
+import java.io.IOException
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CancellationException
 import okhttp3.Request
@@ -24,16 +26,24 @@ internal suspend fun decideProbe(code: Int?, portalState: suspend () -> PortalSt
 }
 
 /** Periodic connectivity check, always over the Wi-Fi network (never mobile data). */
-class ConnectivityProbe(private val wifi: WifiNetworks, private val cookies: CookieStore) {
+class ConnectivityProbe(
+    private val wifi: WifiNetworks,
+    private val gsb: GsbDetector,
+    private val cookies: CookieStore,
+) {
 
     suspend fun probe(): Probe {
-        val network = wifi.current() ?: return Probe.NoWifi
+        // NoWifi only when there is no Wi-Fi at all. Prefer the detected GSB network (same one the portal uses).
+        val network = gsb.gsbNetwork() ?: wifi.current() ?: return Probe.NoWifi
         val http = wifi.httpFor(network)
-        return decideProbe(generate204(http)) { PortalClient(http, cookies).state() }
+        val code = generate204(http, network)
+        // Bounded: generate_204 (5 s) + portal state (6 s) is about 11 s worst case.
+        val portalHttp = http.newBuilder().callTimeout(6, TimeUnit.SECONDS).build()
+        return decideProbe(code) { PortalClient(portalHttp, cookies).state() }
     }
 
     /** HTTP status of generate_204 with redirects not followed (a captive portal answers 302), null on failure. */
-    private suspend fun generate204(http: okhttp3.OkHttpClient): Int? {
+    private suspend fun generate204(http: okhttp3.OkHttpClient, network: Network): Int? {
         val client = http.newBuilder()
             .followRedirects(false)
             .followSslRedirects(false)
@@ -44,6 +54,7 @@ class ConnectivityProbe(private val wifi: WifiNetworks, private val cookies: Coo
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
+            if (e is IOException) gsb.invalidate(network)
             null
         }
     }

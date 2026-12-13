@@ -26,15 +26,34 @@ import kotlin.coroutines.resumeWithException
 class WifiNetworks(private val cm: ConnectivityManager) {
 
     /** Every connected Wi-Fi network (normally zero or one). */
+    // VPNs running over Wi-Fi also report TRANSPORT_WIFI, hence NOT_VPN. INTERNET/VALIDATED are deliberately not
+    // required: a captive Wi-Fi is exactly the case we care about.
     @Suppress("DEPRECATION") // allNetworks is the only way to list non-default networks without CHANGE_NETWORK_STATE.
     fun all(): List<Network> = cm.allNetworks.filter { network ->
-        cm.getNetworkCapabilities(network)?.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) == true
+        cm.getNetworkCapabilities(network)?.let {
+            it.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) &&
+                it.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_VPN)
+        } == true
     }
 
     fun current(): Network? = all().firstOrNull()
 
-    /** HTTP client whose sockets and DNS lookups go through [network] only. */
-    fun httpFor(network: Network): OkHttpClient {
+    private val clients = PerKeyCache<Long, OkHttpClient> { handle -> build(handle) }
+    private val byHandle = HashMap<Long, Network>()
+
+    /**
+     * HTTP client whose sockets and DNS lookups go through [network] only. One instance (own connection pool and
+     * dispatcher) is kept per network; derive variants with newBuilder() so they share it.
+     */
+    fun httpFor(network: Network): OkHttpClient = synchronized(byHandle) {
+        byHandle[network.networkHandle] = network
+        val alive = all().map { it.networkHandle }
+        byHandle.keys.retainAll((alive + network.networkHandle).toSet())
+        clients.get(network.networkHandle, alive)
+    }
+
+    private fun build(handle: Long): OkHttpClient {
+        val network = checkNotNull(byHandle[handle])
         val builder = PortalClient.defaultHttp().newBuilder()
             .socketFactory(network.socketFactory)
             .dns(object : Dns {
@@ -45,7 +64,7 @@ class WifiNetworks(private val cm: ConnectivityManager) {
             // Logs method, host and network handle only: never path, query, body, headers or cookies.
             builder.addNetworkInterceptor { chain ->
                 val r = chain.request()
-                Log.d(TAG, "net=${network.networkHandle} ${r.method} ${r.url.scheme}://${r.url.host}")
+                Log.d(TAG, "net=$handle ${r.method} ${r.url.scheme}://${r.url.host}")
                 chain.proceed(r)
             }
         }

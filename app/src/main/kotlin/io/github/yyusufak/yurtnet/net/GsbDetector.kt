@@ -3,6 +3,8 @@ package io.github.yyusufak.yurtnet.net
 import android.net.Network
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import okhttp3.Request
 
 /**
@@ -11,12 +13,32 @@ import okhttp3.Request
  */
 class GsbDetector(private val wifi: WifiNetworks) {
 
-    /** The Wi-Fi network on which https://wifi.gsb.gov.tr/ answers (any HTTP response) within 3 s, else null. */
-    suspend fun gsbNetwork(): Network? {
-        for (network in wifi.all()) {
-            if (answers(network)) return network
+    private val mutex = Mutex()
+
+    @Volatile
+    private var cached: Network? = null
+
+    /**
+     * The Wi-Fi network on which https://wifi.gsb.gov.tr/ answers (any HTTP response) within 3 s, else null.
+     * The detected network is remembered until it disappears or [invalidate] is called, so the probe and the
+     * portal client always use the same network.
+     */
+    suspend fun gsbNetwork(): Network? = mutex.withLock {
+        val present = wifi.all()
+        cached?.takeIf { it in present }?.let { return@withLock it }
+        cached = null
+        for (network in present) {
+            if (answers(network)) {
+                cached = network
+                return@withLock network
+            }
         }
-        return null
+        null
+    }
+
+    /** Forget [network] (a request on it failed) so the next [gsbNetwork] call detects again. */
+    fun invalidate(network: Network) {
+        if (cached == network) cached = null
     }
 
     private suspend fun answers(network: Network): Boolean {
