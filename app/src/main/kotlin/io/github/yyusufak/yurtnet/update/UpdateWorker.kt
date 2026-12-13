@@ -38,13 +38,18 @@ class UpdateWorker(context: Context, params: WorkerParameters) : CoroutineWorker
         val container = (applicationContext as YurtNetApp).container
         if (!manual && !container.appSettings.autoUpdate.first()) return Result.success()
 
+        val memory = PrefsUpdateMemory.of(applicationContext)
         val runner = UpdateRunner(
             source = UpdateChecker(PortalClient.defaultHttp()),
             localVersion = BuildConfig.VERSION_NAME,
             dir = File(applicationContext.cacheDir, CACHE_DIR),
-            install = UpdateInstaller(applicationContext)::install,
+            manual = manual,
+            failedTag = { memory.failed()?.tag },
+            install = UpdateInstaller(applicationContext, memory)::install,
         )
         val outcome = runner.run()
+        // The button sends the user to the settings screen itself; the daily run can only leave a notification.
+        if (outcome == UpdateOutcome.PERMISSION_NEEDED && !manual) UpdateNotification.showNeedsPermission(applicationContext)
         val data = workDataOf(KEY_OUTCOME to outcome.name)
         return when {
             outcome != UpdateOutcome.NETWORK_ERROR -> Result.success(data)

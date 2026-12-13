@@ -3,7 +3,11 @@ package io.github.yyusufak.yurtnet.update
 import io.github.yyusufak.yurtnet.core.Release
 import java.io.File
 import java.io.IOException
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.yield
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -29,8 +33,12 @@ class UpdateRunnerTest {
     }
 
     private val installed = mutableListOf<Pair<File, Release>>()
-    private fun runner(source: FakeSource, install: (File, Release) -> Unit = { f, r -> installed += f to r }) =
-        UpdateRunner(source, "0.1.0", tmp.root, install)
+    private fun runner(
+        source: FakeSource,
+        manual: Boolean = false,
+        failedTag: String? = null,
+        install: (File, Release) -> Unit = { f, r -> installed += f to r },
+    ) = UpdateRunner(source, "0.1.0", tmp.root, manual, { failedTag }, install)
 
     @Test fun availableDownloadsAndHandsTheApkToTheInstaller() = runTest {
         val src = FakeSource({ CheckResult.Available(release) })
@@ -80,7 +88,7 @@ class UpdateRunnerTest {
 
     @Test fun installerFailureIsNotRetriedAndFileIsDeleted() = runTest {
         val src = FakeSource({ CheckResult.Available(release) })
-        val out = runner(src) { _, _ -> throw SecurityException("no") }.run()
+        val out = runner(src, install = { _, _ -> throw SecurityException("no") }).run()
         assertEquals(UpdateOutcome.FAILED, out)
         assertFalse(File(tmp.root, "yurtnet-1.1.0.apk").exists())
     }
@@ -91,7 +99,7 @@ class UpdateRunnerTest {
         val s = object : UpdateSource by src {
             override suspend fun check(localVersion: String): CheckResult { seen = localVersion; return CheckResult.UpToDate }
         }
-        UpdateRunner(s, "0.1.0-debug", tmp.root) { _, _ -> }.run()
+        UpdateRunner(s, "0.1.0-debug", tmp.root, install = { _, _ -> }).run()
         assertEquals("0.1.0-debug", seen)
     }
 
@@ -99,5 +107,62 @@ class UpdateRunnerTest {
         for (o in UpdateOutcome.entries) assertEquals(o, UpdateOutcome.parse(o.name))
         assertEquals(UpdateOutcome.FAILED, UpdateOutcome.parse(null))
         assertEquals(UpdateOutcome.FAILED, UpdateOutcome.parse("nonsense"))
+    }
+
+    @Test fun automaticRunSkipsTheReleaseThatFailedToInstall() = runTest {
+        val src = FakeSource({ CheckResult.Available(release) })
+        assertEquals(UpdateOutcome.UP_TO_DATE, runner(src, failedTag = "v1.1.0").run())
+        assertEquals(0, src.downloads)
+        assertTrue(installed.isEmpty())
+    }
+
+    @Test fun aNewerReleaseThanTheFailedOneIsTried() = runTest {
+        val src = FakeSource({ CheckResult.Available(release) })
+        assertEquals(UpdateOutcome.INSTALLING, runner(src, failedTag = "v1.0.9").run())
+        assertEquals(1, installed.size)
+    }
+
+    @Test fun manualRunIgnoresTheFailureMemory() = runTest {
+        val src = FakeSource({ CheckResult.Available(release) })
+        assertEquals(UpdateOutcome.INSTALLING, runner(src, manual = true, failedTag = "v1.1.0").run())
+        assertEquals(1, src.downloads)
+    }
+
+    @Test fun missingInstallPermissionKeepsTheVerifiedFile() = runTest {
+        val src = FakeSource({ CheckResult.Available(release) })
+        val out = runner(src, install = { _, _ -> throw InstallPermissionNeededException() }).run()
+        assertEquals(UpdateOutcome.PERMISSION_NEEDED, out)
+        assertTrue(File(tmp.root, "yurtnet-1.1.0.apk").exists())
+    }
+
+    @Test fun rejectedByTheInstallerDeletesTheFile() = runTest {
+        val src = FakeSource({ CheckResult.Available(release) })
+        val out = runner(src, install = { _, _ -> throw UpdateRejectedException("other package") }).run()
+        assertEquals(UpdateOutcome.REJECTED, out)
+        assertFalse(File(tmp.root, "yurtnet-1.1.0.apk").exists())
+    }
+
+    @Test fun killedRunsPartFilesAreCleanedAtTheStartOfEveryRun() = runTest {
+        File(tmp.root, "yurtnet-123.part").writeText("half")
+        runner(FakeSource({ CheckResult.UpToDate })).run()
+        assertEquals(emptyList<String>(), tmp.root.list()!!.toList())
+    }
+
+    @Test fun runsNeverOverlap() = runTest {
+        val gate = CompletableDeferred<Unit>()
+        val events = mutableListOf<String>()
+        val first = FakeSource(
+            { events += "check1"; CheckResult.Available(release) },
+            { _, f -> events += "download1"; gate.await(); f.writeText("apk"); events += "download1-done"; DownloadResult.Ready(f) },
+        )
+        val second = FakeSource({ events += "check2"; CheckResult.UpToDate })
+        val a = async { runner(first).run() }
+        repeat(5) { yield() }
+        val b = async { runner(second, manual = true).run() }
+        repeat(5) { yield() }
+        assertEquals(listOf("check1", "download1"), events) // the second run waits, it did not even ask GitHub
+        gate.complete(Unit)
+        awaitAll(a, b)
+        assertEquals(listOf("check1", "download1", "download1-done", "check2"), events)
     }
 }

@@ -11,6 +11,8 @@ import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
@@ -59,7 +61,11 @@ interface UpdateSource {
  * Should GitHub change it, the download fails and is retried; an app update then has to be installed by hand.
  *
  * The APK is only handed out ([DownloadResult.Ready]) when its SHA-256 equals the digest of the release's
- * `SHA256SUMS` asset; otherwise the file is deleted.
+ * `SHA256SUMS` asset; otherwise the file is deleted. Note what that protects against: `SHA256SUMS` comes from the
+ * same release as the APK, so it guards against a corrupt or truncated download, not against a tampered release.
+ * The trust anchor is Android's own signature check at install time (an update must be signed with the key of the
+ * installed app): the release signing key must stay stable, and a build signed with another key (such as a debug
+ * build) can never be updated this way.
  */
 class UpdateChecker(
     http: OkHttpClient,
@@ -110,8 +116,8 @@ class UpdateChecker(
             dest.delete()
         }
         dest.parentFile?.mkdirs()
-        val part = File(dest.path + ".part")
-        part.delete()
+        // Unique per call, so two downloads can never write into the same file (see UpdateRunner's lock).
+        val part = File.createTempFile("yurtnet-", ".part", dest.absoluteFile.parentFile)
         try {
             val url = try {
                 release.apkUrl.toHttpUrl()
@@ -221,6 +227,9 @@ enum class UpdateOutcome {
     /** Offline, GitHub unreachable, GSB Wi-Fi without login ...: try again later. */
     NETWORK_ERROR,
 
+    /** The user has not allowed this app to install packages yet; the verified APK waits in the cache. */
+    PERMISSION_NEEDED,
+
     /** The installer refused; retrying right away will not help. */
     FAILED;
 
@@ -229,22 +238,38 @@ enum class UpdateOutcome {
     }
 }
 
+/** Thrown by the installer when the APK must not be installed (wrong package, not newer ...). */
+class UpdateRejectedException(message: String) : Exception(message)
+
+/** Thrown by the installer when the user has not granted "install unknown apps" to this app. */
+class InstallPermissionNeededException : Exception("Install permission missing")
+
 /**
  * The whole flow without Android: ask, download into [dir], verify, hand to [install]. [localVersion] is the
  * running build's versionName. Nothing is installed unless the digest matched.
+ *
+ * Runs never overlap, whoever started them (the daily work or the Settings button): one process-wide lock covers
+ * a whole run, and the stale files of earlier runs are cleaned up only after taking it.
+ * An automatic run (`manual = false`) skips the release [failedTag] names (its install failed or was refused
+ * before) until a newer release appears; a manual run ignores that memory.
  */
 class UpdateRunner(
     private val source: UpdateSource,
     private val localVersion: String,
     private val dir: File,
+    private val manual: Boolean = false,
+    private val failedTag: () -> String? = { null },
     private val install: (apk: File, release: Release) -> Unit,
 ) {
-    suspend fun run(): UpdateOutcome {
+    suspend fun run(): UpdateOutcome = lock.withLock {
+        // Half downloads of a run that was killed; safe to remove here, nobody else is running.
+        dir.listFiles()?.filter { it.name.endsWith(".part") }?.forEach { it.delete() }
         when (val c = source.check(localVersion)) {
-            CheckResult.NoRelease, CheckResult.UpToDate -> return UpdateOutcome.UP_TO_DATE
-            CheckResult.Invalid -> return UpdateOutcome.REJECTED
-            is CheckResult.Failed -> return UpdateOutcome.NETWORK_ERROR
-            is CheckResult.Available -> return fetchAndInstall(c.release)
+            CheckResult.NoRelease, CheckResult.UpToDate -> UpdateOutcome.UP_TO_DATE
+            CheckResult.Invalid -> UpdateOutcome.REJECTED
+            is CheckResult.Failed -> UpdateOutcome.NETWORK_ERROR
+            is CheckResult.Available ->
+                if (!manual && c.release.tag == failedTag()) UpdateOutcome.UP_TO_DATE else fetchAndInstall(c.release)
         }
     }
 
@@ -264,10 +289,19 @@ class UpdateRunner(
         return try {
             install(file, release)
             UpdateOutcome.INSTALLING
+        } catch (e: InstallPermissionNeededException) {
+            UpdateOutcome.PERMISSION_NEEDED // the verified file stays for the next try
+        } catch (e: UpdateRejectedException) {
+            file.delete()
+            UpdateOutcome.REJECTED
         } catch (e: Exception) {
             if (e is kotlinx.coroutines.CancellationException) throw e
             file.delete()
             UpdateOutcome.FAILED
         }
+    }
+
+    private companion object {
+        val lock = Mutex()
     }
 }

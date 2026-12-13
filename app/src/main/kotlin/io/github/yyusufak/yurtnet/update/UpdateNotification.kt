@@ -30,18 +30,20 @@ object UpdateNotification {
 
     /** The app may not install packages yet: tapping opens "install unknown apps" for this app only. */
     fun showNeedsPermission(context: Context) {
-        val settings = Intent(
-            Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
-            "package:${context.packageName}".toUri(),
-        ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         val tap = PendingIntent.getActivity(
             context,
             READY_ID,
-            settings,
+            unknownAppsSettings(context),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
         show(context, R.string.notif_update_permission, tap)
     }
+
+    /** The system's "install unknown apps" screen for this app only. */
+    fun unknownAppsSettings(context: Context): Intent = Intent(
+        Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+        "package:${context.packageName}".toUri(),
+    ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
 
     fun cancelReady(context: Context) = manager(context).cancel(READY_ID)
 
@@ -78,7 +80,7 @@ object UpdateNotification {
             NotificationChannel(
                 CHANNEL_READY,
                 context.getString(R.string.notif_channel_update),
-                NotificationManager.IMPORTANCE_DEFAULT,
+                NotificationManager.IMPORTANCE_LOW,
             ).apply { description = context.getString(R.string.notif_channel_update_desc) },
         )
         m.createNotificationChannel(

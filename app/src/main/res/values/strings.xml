@@ -126,6 +126,7 @@
     <string name="update_check_up_to_date">Son sürümü kullanıyorsun</string>
     <string name="update_check_installing">Yeni sürüm bulundu, kuruluyor. Onay gerekirse bildirim gelecek</string>
     <string name="update_check_rejected">Yeni sürüm doğrulanamadı, kurulmadı</string>
+    <string name="update_check_permission">Kurulum için izin gerekli</string>
     <string name="update_check_failed">Güncelleme denetlenemedi, bağlantını kontrol edip tekrar dene</string>
     <string name="update_note">Yalnızca GitHub\'a bağlanır; kimlik ya da kişisel veri göndermez</string>
     <string name="notif_channel_update">Güncellemeler</string>

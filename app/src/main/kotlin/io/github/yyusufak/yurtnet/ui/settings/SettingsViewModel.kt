@@ -134,6 +134,7 @@ class SettingsViewModel(
                     UpdateOutcome.UP_TO_DATE -> R.string.update_check_up_to_date
                     UpdateOutcome.INSTALLING -> R.string.update_check_installing
                     UpdateOutcome.REJECTED -> R.string.update_check_rejected
+                    UpdateOutcome.PERMISSION_NEEDED -> R.string.update_check_permission
                     UpdateOutcome.NETWORK_ERROR, UpdateOutcome.FAILED -> R.string.update_check_failed
                 }
             } catch (e: CancellationException) {

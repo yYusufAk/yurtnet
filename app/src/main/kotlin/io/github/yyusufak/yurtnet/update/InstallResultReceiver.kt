@@ -15,7 +15,7 @@ enum class InstallAction {
     /** Installed (the app is usually being replaced right now). */
     DONE,
 
-    /** Refused or failed: forget the downloaded file. */
+    /** Refused or failed (signature mismatch, user abort ...): forget the download and the release. */
     DISCARD;
 
     companion object {
@@ -27,27 +27,43 @@ enum class InstallAction {
     }
 }
 
+/**
+ * Applies one install status. Only a status of the session recorded in [memory] counts: the late "aborted" of a
+ * session the installer replaced must neither delete the fresh verified APK nor cancel its notification.
+ * A failed session's release is remembered, so automatic checks skip it until a newer one appears.
+ */
+class InstallResultHandler(
+    private val memory: UpdateMemory,
+    private val cancelReady: () -> Unit,
+    private val deleteApk: (fileName: String) -> Unit,
+) {
+    fun handle(sessionId: Int, status: Int, askUser: () -> Unit) {
+        val session = memory.session()?.takeIf { it.id == sessionId } ?: return
+        val action = InstallAction.of(status)
+        if (action == InstallAction.ASK_USER) {
+            askUser()
+            return
+        }
+        cancelReady()
+        deleteApk(session.fileName)
+        memory.clearSession()
+        if (action == InstallAction.DONE) memory.clearFailure() else memory.recordFailure(FailedUpdate(session.tag, status))
+    }
+}
+
 /** Receives the result of the update's install session. Not exported: only the system's PendingIntent reaches it. */
 class InstallResultReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val status = intent.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE)
-        when (InstallAction.of(status)) {
-            InstallAction.ASK_USER -> {
-                val confirm = IntentCompat.getParcelableExtra(intent, Intent.EXTRA_INTENT, Intent::class.java) ?: return
-                UpdateNotification.showReady(context, confirm)
-            }
-            InstallAction.DONE -> {
-                UpdateNotification.cancelReady(context)
-                cleanUp(context)
-            }
-            InstallAction.DISCARD -> {
-                UpdateNotification.cancelReady(context)
-                cleanUp(context)
-            }
+        val sessionId = intent.getIntExtra(PackageInstaller.EXTRA_SESSION_ID, -1)
+        val handler = InstallResultHandler(
+            memory = PrefsUpdateMemory.of(context),
+            cancelReady = { UpdateNotification.cancelReady(context) },
+            deleteApk = { name -> File(File(context.cacheDir, UpdateWorker.CACHE_DIR), File(name).name).delete() },
+        )
+        handler.handle(sessionId, status) {
+            IntentCompat.getParcelableExtra(intent, Intent.EXTRA_INTENT, Intent::class.java)
+                ?.let { UpdateNotification.showReady(context, it) }
         }
-    }
-
-    private fun cleanUp(context: Context) {
-        File(context.cacheDir, UpdateWorker.CACHE_DIR).listFiles()?.forEach { it.delete() }
     }
 }

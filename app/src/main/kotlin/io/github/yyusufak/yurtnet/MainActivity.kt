@@ -1,6 +1,7 @@
 package io.github.yyusufak.yurtnet
 
 import android.Manifest
+import android.content.ActivityNotFoundException
 import android.content.pm.PackageManager
 import android.graphics.Color
 import android.os.Build
@@ -35,6 +36,8 @@ import io.github.yyusufak.yurtnet.ui.settings.SettingsScreen
 import io.github.yyusufak.yurtnet.ui.settings.SettingsViewModel
 import io.github.yyusufak.yurtnet.ui.theme.ThemeMode
 import io.github.yyusufak.yurtnet.ui.theme.YurtNetTheme
+import io.github.yyusufak.yurtnet.update.UpdateNotification
+import io.github.yyusufak.yurtnet.update.UpdateOutcome
 import io.github.yyusufak.yurtnet.update.UpdateWorker
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -123,7 +126,18 @@ class MainActivity : ComponentActivity() {
                     appSettings = c.appSettings,
                     themeSettings = c.themeSettings,
                     speedTest = { onPhase -> SpeedTest(PortalClient.defaultHttp()).run(onPhase) },
-                    checkUpdate = { UpdateWorker.runNow(applicationContext) },
+                    checkUpdate = {
+                        UpdateWorker.runNow(applicationContext).also { outcome ->
+                            // The button was pressed in the foreground: go straight to the permission screen.
+                            if (outcome == UpdateOutcome.PERMISSION_NEEDED) {
+                                try {
+                                    startActivity(UpdateNotification.unknownAppsSettings(applicationContext))
+                                } catch (e: ActivityNotFoundException) {
+                                    // The message still tells what to allow.
+                                }
+                            }
+                        }
+                    },
                 )
             }
         }

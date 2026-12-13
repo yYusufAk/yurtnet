@@ -157,6 +157,7 @@ class SettingsViewModelTest {
             UpdateOutcome.UP_TO_DATE to R.string.update_check_up_to_date,
             UpdateOutcome.INSTALLING to R.string.update_check_installing,
             UpdateOutcome.REJECTED to R.string.update_check_rejected,
+            UpdateOutcome.PERMISSION_NEEDED to R.string.update_check_permission,
             UpdateOutcome.NETWORK_ERROR to R.string.update_check_failed,
             UpdateOutcome.FAILED to R.string.update_check_failed,
         )
