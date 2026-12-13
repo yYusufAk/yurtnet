@@ -64,6 +64,11 @@ class ReconnectService : Service() {
 
     override fun onBind(intent: Intent?): IBinder? = null
 
+    override fun onCreate() {
+        super.onCreate()
+        activity.markCreated()
+    }
+
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         lastStartId = startId
         // Must come first, also for a stop request: every startForegroundService owes the system a startForeground.
@@ -108,6 +113,7 @@ class ReconnectService : Service() {
 
     override fun onDestroy() {
         stopping = true
+        activity.markDestroyed()
         synchronized(this) { destroyed = true }
         clearWatchers()
         scope.cancel()
@@ -240,6 +246,7 @@ class ReconnectService : Service() {
 
     companion object {
         private const val INTERVAL_MS = 30_000L
+        private val activity = ServiceActivity()
         private const val ACTION_STOP = "io.github.yyusufak.yurtnet.action.STOP_RECONNECT"
 
         /**
@@ -248,6 +255,7 @@ class ReconnectService : Service() {
          */
         fun start(context: Context): Boolean = try {
             ContextCompat.startForegroundService(context, Intent(context, ReconnectService::class.java))
+            activity.markStartRequested()
             true
         } catch (e: IllegalStateException) {
             false
@@ -258,8 +266,10 @@ class ReconnectService : Service() {
         /**
          * Asks the service to end. Delivered as a start command (not stopService) so that a stop right after a
          * start cannot leave a startForegroundService unanswered; the service enters the foreground first.
+         * Does nothing when the service is neither running nor about to start.
          */
         fun stop(context: Context) {
+            if (!activity.shouldSendStop()) return // not running, nothing pending: do not start it just to stop it
             val intent = Intent(context, ReconnectService::class.java).setAction(ACTION_STOP)
             try {
                 ContextCompat.startForegroundService(context, intent)
