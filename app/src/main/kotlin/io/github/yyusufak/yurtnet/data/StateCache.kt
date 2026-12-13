@@ -34,6 +34,11 @@ class StateCache(private val dataStore: DataStore<Preferences>) {
      */
     val saved: SharedFlow<SavedQuota> = savedFlow
 
+    private val clearedFlow = MutableSharedFlow<Unit>(extraBufferCapacity = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
+
+    /** Emits right after [clear] emptied the cache: whatever shows the cached quota (the widget) must redraw. */
+    val cleared: SharedFlow<Unit> = clearedFlow
+
     /** [profileId] is the profile this fetch was made for; it travels with [saved] so alerts are kept per profile. */
     suspend fun save(state: PortalState.LoggedIn, atMs: Long, profileId: String? = null) {
         val json = JSONObject().put("name", state.fullName).put(
@@ -61,6 +66,7 @@ class StateCache(private val dataStore: DataStore<Preferences>) {
             it.remove(STATE)
             it.remove(AT)
         }
+        clearedFlow.tryEmit(Unit)
     }
 
     /** Emits null when nothing is cached or the cached data cannot be parsed. */

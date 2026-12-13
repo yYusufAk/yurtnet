@@ -214,4 +214,14 @@
     <string name="nav_menu">Menü</string>
     <string name="nav_back">Geri</string>
     <string name="placeholder_soon">Bu ekran yakında</string>
+
+    <!-- Ana ekran widget'ı -->
+    <string name="widget_description">Kalan kotayı gösterir ve tek dokunuşla bağlanır</string>
+    <string name="widget_label_total">Genel</string>
+    <string name="widget_label_social">Sosyal</string>
+    <string name="widget_just_now">Az önce</string>
+    <string name="widget_ago">%1$s önce</string>
+    <string name="widget_empty">Henüz veri yok — açmak için dokun</string>
+    <string name="widget_update_password">Şifreyi güncelle</string>
+    <string name="widget_progress_description">%1$s, yüzde %2$d kaldı</string>
 </resources>

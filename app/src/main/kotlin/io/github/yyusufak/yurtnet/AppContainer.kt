@@ -36,6 +36,8 @@ import io.github.yyusufak.yurtnet.service.ReconnectService
 import io.github.yyusufak.yurtnet.service.ReconnectTrigger
 import io.github.yyusufak.yurtnet.service.StatusNotification
 import io.github.yyusufak.yurtnet.service.WifiWatch
+import io.github.yyusufak.yurtnet.widget.QuotaWidget
+import androidx.glance.appwidget.updateAll
 import java.io.File
 import java.io.IOException
 import android.os.SystemClock
@@ -110,6 +112,14 @@ class AppContainer(context: Context) {
                 }
             }
         }
+        // The home screen widget shows the cached quota: redraw it after every save and after the cache was
+        // emptied (profile switch). All work happens on the IO scope; nothing runs on the main thread here.
+        scope.launch(start = CoroutineStart.UNDISPATCHED) {
+            stateCache.saved.collect { updateWidget() }
+        }
+        scope.launch(start = CoroutineStart.UNDISPATCHED) {
+            stateCache.cleared.collect { updateWidget() }
+        }
         // App-wide, for as long as the process lives: every probe is recorded whoever made it. UNDISPATCHED
         // subscribes before the constructor returns, so no sample emitted right after can be missed.
         scope.launch(start = CoroutineStart.UNDISPATCHED) {
@@ -123,6 +133,22 @@ class AppContainer(context: Context) {
                 }
             }
         }
+    }
+
+    /** Redraws every placed [QuotaWidget] from the cache; it can never disturb the caller. */
+    suspend fun updateWidget() {
+        try {
+            QuotaWidget().updateAll(appContext)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            // A widget that cannot be redrawn is not worth any failure elsewhere.
+        }
+    }
+
+    /** Fire-and-forget [updateWidget] for changes the cache does not announce (the wrong-password lock). */
+    fun refreshWidget() {
+        scope.launch { updateWidget() }
     }
 
     /** Writes the waiting samples to disk (the service is stopping). */
@@ -205,14 +231,21 @@ class AppContainer(context: Context) {
      * The one checked login (portal gate, pause/profile/lock re-checks, pending marker, lock on a refused
      * password, quota save with the profile id) used by the reconnect service and the closed-app worker alike.
      */
-    fun reconnectLogin(failClosedOnStale: suspend () -> Boolean = { false }): ReconnectLogin = ReconnectLogin(
+    fun reconnectLogin(
+        failClosedOnStale: suspend () -> Boolean = { false },
+        /** Defaults to Kes; the widget's manual connect passes `{ false }` (the user asked for this login). */
+        isPaused: () -> Boolean = { reconnectTrigger.userPaused },
+    ): ReconnectLogin = ReconnectLogin(
         gate = portalGate,
         portal = portal,
         selectedProfile = ::selectedProfile,
         isLocked = { credentialLock.isLocked(it) },
-        isPaused = { reconnectTrigger.userPaused },
+        isPaused = isPaused,
         saveState = { state, profileId -> stateCache.save(state, System.currentTimeMillis(), profileId) },
-        lock = { credentialLock.lock(it) },
+        lock = {
+            credentialLock.lock(it)
+            refreshWidget() // the widget swaps its button for "Şifreyi güncelle"
+        },
         markPending = { credentialLock.setPendingAutoLogin(it) },
         clearPending = { credentialLock.clearPendingAutoLogin() },
         failClosedOnStale = failClosedOnStale,
@@ -222,7 +255,10 @@ class AppContainer(context: Context) {
     val coldStartPending = java.util.concurrent.atomic.AtomicBoolean(true)
 
     /** Any login (service, Connect, profile switch) was refused for a wrong password. */
-    suspend fun onWrongCredentials(profileId: String) = credentialLock.lock(profileId)
+    suspend fun onWrongCredentials(profileId: String) {
+        credentialLock.lock(profileId)
+        refreshWidget()
+    }
 
     /**
      * A manual login worked: lift the profile's lock and its notification, and (re)start auto-reconnect, which
@@ -231,6 +267,7 @@ class AppContainer(context: Context) {
     suspend fun onLoginSucceeded(profileId: String) {
         credentialLock.clear(profileId)
         StatusNotification.cancelWrongPassword(appContext)
+        refreshWidget()
         autoAttempts.clear() // the user acted: earlier automatic failures no longer hold automatic attempts back
         reconnectTrigger.onUserConnect()
     }
@@ -246,6 +283,7 @@ class AppContainer(context: Context) {
     suspend fun clearCredentialLock(profileId: String) {
         credentialLock.clear(profileId)
         StatusNotification.cancelWrongPassword(appContext)
+        refreshWidget()
     }
 
     val wifi: WifiNetworks by lazy {

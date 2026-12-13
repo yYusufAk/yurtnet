@@ -45,6 +45,7 @@ class AutoLoginWorker(context: Context, params: WorkerParameters) : CoroutineWor
     }
 
     private suspend fun run(container: AppContainer): Result {
+        if (inputData.getBoolean(KEY_MANUAL, false)) return runManual(container)
         val settings = container.appSettings
         // Boot and app update: the system forgot the Wi-Fi watch. Never on an ordinary event (that would loop).
         if (inputData.getBoolean(KEY_REREGISTER, false) && settings.closedAppAutoLogin.first()) {
@@ -98,6 +99,40 @@ class AutoLoginWorker(context: Context, params: WorkerParameters) : CoroutineWor
         }
     }
 
+    /**
+     * The widget's Bağlan: a connect the user asked for, so the auto-login setting, Kes and the back-off do not
+     * apply (and a success lifts them, like the in-app Bağlan); the wrong-password lock still does. The widget
+     * is redrawn at the end whatever happened (a lock or a refused password changes what it shows).
+     */
+    private suspend fun runManual(container: AppContainer): Result {
+        val lock = container.credentialLock
+        val runner = ManualConnectRunner(
+            selectedProfile = container::selectedProfile,
+            isLocked = lock::isLocked,
+            login = { profile ->
+                container.reconnectLogin(
+                    // Kes must not block a login the user asked for; a success lifts it (onLoggedIn).
+                    isPaused = { false },
+                    failClosedOnStale = {
+                        failClosedOnPendingLogin(lock::pendingAutoLogin, lock::lock, lock::clearPendingAutoLogin)
+                    },
+                ).login(profile)
+            },
+            onLoggedIn = { profileId ->
+                container.onLoginSucceeded(profileId)
+                container.sessionChanged.tryEmit(Unit)
+                container.portalChanged.tryEmit(Unit)
+            },
+            onWrongPassword = { StatusNotification.showWrongPassword(applicationContext) },
+        )
+        try {
+            runner.run()
+        } finally {
+            container.updateWidget()
+        }
+        return Result.success()
+    }
+
     /** Only used for expedited work on Android 8-11, where it runs as a foreground service. */
     override suspend fun getForegroundInfo(): ForegroundInfo {
         val notification = StatusNotification.autoLogin(applicationContext)
@@ -110,6 +145,8 @@ class AutoLoginWorker(context: Context, params: WorkerParameters) : CoroutineWor
 
     companion object {
         private const val KEY_REREGISTER = "reregister"
+        private const val KEY_MANUAL = "manual"
+        private const val MANUAL_NAME = "manual-connect"
         private const val EVENT_NAME = "auto-login-event"
         private const val BOOT_NAME = "auto-login-boot"
         private const val PERIODIC_NAME = "auto-login-periodic"
@@ -127,6 +164,18 @@ class AutoLoginWorker(context: Context, params: WorkerParameters) : CoroutineWor
                 .build()
             WorkManager.getInstance(context)
                 .enqueueUniqueWork(if (reregister) BOOT_NAME else EVENT_NAME, ExistingWorkPolicy.KEEP, request)
+        }
+
+        /**
+         * The widget's Bağlan: one expedited manual connect (see [runManual]). Unique and KEEP, so taps while one
+         * is queued or running are not piled up.
+         */
+        fun enqueueManual(context: Context) {
+            val request = OneTimeWorkRequestBuilder<AutoLoginWorker>()
+                .setInputData(workDataOf(KEY_MANUAL to true))
+                .setExpedited(OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST)
+                .build()
+            WorkManager.getInstance(context).enqueueUniqueWork(MANUAL_NAME, ExistingWorkPolicy.KEEP, request)
         }
 
         /**

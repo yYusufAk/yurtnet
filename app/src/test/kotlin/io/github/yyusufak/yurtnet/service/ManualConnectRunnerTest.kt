@@ -1,0 +1,60 @@
+package io.github.yyusufak.yurtnet.service
+
+import io.github.yyusufak.yurtnet.core.LoginResult
+import io.github.yyusufak.yurtnet.data.Profile
+import java.io.IOException
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
+import org.junit.Test
+
+class ManualConnectRunnerTest {
+    private val alice = Profile("a", "Ali", "11111111111", "pwA")
+
+    private class Rig(
+        var profile: Profile? = null,
+        var locked: Boolean = false,
+        var login: LoginResult = LoginResult.Success,
+    ) {
+        val events = mutableListOf<String>()
+
+        fun runner() = ManualConnectRunner(
+            selectedProfile = { profile },
+            isLocked = { events += "locked?"; locked },
+            login = { events += "login:${it.id}"; login },
+            onLoggedIn = { events += "loggedIn:$it" },
+            onWrongPassword = { events += "wrongPassword" },
+        )
+    }
+
+    @Test fun noProfileDoesNothing() = runTest {
+        val r = Rig(profile = null)
+        assertEquals(ManualConnectOutcome.NO_PROFILE, r.runner().run())
+        assertEquals(emptyList<String>(), r.events)
+    }
+
+    @Test fun lockedProfileNeverLogsIn() = runTest {
+        val r = Rig(profile = alice, locked = true)
+        assertEquals(ManualConnectOutcome.LOCKED, r.runner().run())
+        assertEquals(listOf("locked?"), r.events)
+    }
+
+    @Test fun successLiftsPauseAndAttemptsThroughOnLoggedIn() = runTest {
+        val r = Rig(profile = alice)
+        assertEquals(ManualConnectOutcome.SUCCESS, r.runner().run())
+        assertEquals(listOf("locked?", "login:a", "loggedIn:a"), r.events)
+    }
+
+    @Test fun wrongPasswordRaisesTheAlertAndNothingElse() = runTest {
+        val r = Rig(profile = alice, login = LoginResult.WrongCredentials("x"))
+        assertEquals(ManualConnectOutcome.WRONG_PASSWORD, r.runner().run())
+        assertEquals(listOf("locked?", "login:a", "wrongPassword"), r.events)
+    }
+
+    @Test fun rejectedAndErrorAreAFailureWithoutSideEffects() = runTest {
+        for (result in listOf(LoginResult.Rejected("no"), LoginResult.Error(IOException("x")))) {
+            val r = Rig(profile = alice, login = result)
+            assertEquals(ManualConnectOutcome.FAILED, r.runner().run())
+            assertEquals(listOf("locked?", "login:a"), r.events)
+        }
+    }
+}
