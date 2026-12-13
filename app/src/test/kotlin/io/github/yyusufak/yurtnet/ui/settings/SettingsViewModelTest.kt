@@ -7,6 +7,7 @@ import io.github.yyusufak.yurtnet.data.ThemeSettings
 import io.github.yyusufak.yurtnet.speed.SpeedPhase
 import io.github.yyusufak.yurtnet.speed.SpeedResult
 import io.github.yyusufak.yurtnet.ui.theme.ThemeMode
+import io.github.yyusufak.yurtnet.update.UpdateOutcome
 import java.io.IOException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -35,8 +36,11 @@ class SettingsViewModelTest {
     private val result = SpeedResult(18, 92.4, 31.0, 25.0)
     private val store = MemoryDataStore()
 
-    private fun vm(speed: suspend ((SpeedPhase) -> Unit) -> SpeedResult = { result }) =
-        SettingsViewModel(AppSettings(store), ThemeSettings(store), speed)
+    // `speed` stays last so that `vm { ... }` keeps meaning the speed test.
+    private fun vm(
+        update: suspend () -> UpdateOutcome = { UpdateOutcome.UP_TO_DATE },
+        speed: suspend ((SpeedPhase) -> Unit) -> SpeedResult = { result },
+    ) = SettingsViewModel(AppSettings(store), ThemeSettings(store), speed, update)
 
     private fun TestScope.settle() = advanceUntilIdle()
 
@@ -138,5 +142,50 @@ class SettingsViewModelTest {
         v.startSpeedTest()
         assertTrue(v.ui.value.speed is SpeedUiState.Running)
         v.cancelSpeedTest(); settle()
+    }
+
+    @Test fun updateCheckStartsOnlyOnRequest() = runTest {
+        var runs = 0
+        val v = vm(update = { runs++; UpdateOutcome.UP_TO_DATE })
+        settle()
+        assertEquals(0, runs)
+        assertEquals(UpdateUiState.Idle, v.ui.value.update)
+    }
+
+    @Test fun updateCheckShowsRunningThenTheMessageForEachOutcome() = runTest {
+        val expected = mapOf(
+            UpdateOutcome.UP_TO_DATE to R.string.update_check_up_to_date,
+            UpdateOutcome.INSTALLING to R.string.update_check_installing,
+            UpdateOutcome.REJECTED to R.string.update_check_rejected,
+            UpdateOutcome.NETWORK_ERROR to R.string.update_check_failed,
+            UpdateOutcome.FAILED to R.string.update_check_failed,
+        )
+        for ((outcome, message) in expected) {
+            val v = vm(update = { delay(10); outcome }); settle()
+            v.checkForUpdates()
+            assertEquals(UpdateUiState.Running, v.ui.value.update)
+            settle()
+            assertEquals(outcome.name, UpdateUiState.Done(message), v.ui.value.update)
+        }
+    }
+
+    @Test fun updateCheckErrorShowsFailureAndAllowsRetry() = runTest {
+        var fail = true
+        val v = vm(update = { if (fail) throw IOException("x") else UpdateOutcome.UP_TO_DATE })
+        settle()
+        v.checkForUpdates(); settle()
+        assertEquals(UpdateUiState.Done(R.string.update_check_failed), v.ui.value.update)
+        fail = false
+        v.checkForUpdates(); settle()
+        assertEquals(UpdateUiState.Done(R.string.update_check_up_to_date), v.ui.value.update)
+    }
+
+    @Test fun doubleTapChecksOnce() = runTest {
+        var runs = 0
+        val v = vm(update = { runs++; delay(1_000); UpdateOutcome.UP_TO_DATE })
+        settle()
+        v.checkForUpdates(); v.checkForUpdates()
+        settle()
+        assertEquals(1, runs)
     }
 }

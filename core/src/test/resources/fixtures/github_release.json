@@ -1,0 +1,26 @@
+{
+  "url": "https://api.github.com/repos/yYusufAk/yurtnet/releases/1",
+  "html_url": "https://github.com/yYusufAk/yurtnet/releases/tag/v1.1.0",
+  "id": 1,
+  "tag_name": "v1.1.0",
+  "name": "YurtNet 1.1.0",
+  "draft": false,
+  "prerelease": false,
+  "body": "Yenilikler: hizli acilis.",
+  "assets": [
+    {
+      "id": 11,
+      "name": "SHA256SUMS",
+      "size": 94,
+      "content_type": "text/plain",
+      "browser_download_url": "https://github.com/yYusufAk/yurtnet/releases/download/v1.1.0/SHA256SUMS"
+    },
+    {
+      "id": 12,
+      "name": "yurtnet-1.1.0.apk",
+      "size": 6291456,
+      "content_type": "application/vnd.android.package-archive",
+      "browser_download_url": "https://github.com/yYusufAk/yurtnet/releases/download/v1.1.0/yurtnet-1.1.0.apk"
+    }
+  ]
+}

@@ -8,6 +8,7 @@ import io.github.yyusufak.yurtnet.data.AppSettings
 import io.github.yyusufak.yurtnet.data.ThemeSettings
 import io.github.yyusufak.yurtnet.speed.SpeedPhase
 import io.github.yyusufak.yurtnet.speed.SpeedResult
+import io.github.yyusufak.yurtnet.update.UpdateOutcome
 import io.github.yyusufak.yurtnet.ui.theme.ThemeMode
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
@@ -25,6 +26,12 @@ sealed interface SpeedUiState {
     data class Failed(@StringRes val message: Int) : SpeedUiState
 }
 
+sealed interface UpdateUiState {
+    data object Idle : UpdateUiState
+    data object Running : UpdateUiState
+    data class Done(@StringRes val message: Int) : UpdateUiState
+}
+
 data class SettingsUiState(
     val autoReconnect: Boolean = true,
     val autoConnectWhenClosed: Boolean = true,
@@ -32,23 +39,27 @@ data class SettingsUiState(
     val autoUpdate: Boolean = true,
     val theme: ThemeMode = ThemeMode.SYSTEM,
     val speed: SpeedUiState = SpeedUiState.Idle,
+    val update: UpdateUiState = UpdateUiState.Idle,
 )
 
 /**
  * Settings switches (persisted by [AppSettings] and [ThemeSettings]) and the user-started speed test.
  * Turning auto-reconnect off needs nothing more here: the running reconnect service watches the setting and
- * ends itself. [speedTest] receives a callback for the phase it is in and throws on failure.
+ * ends itself. [speedTest] receives a callback for the phase it is in and throws on failure. [checkUpdate] runs the
+ * "check for updates now" work and reports how it ended.
  */
 class SettingsViewModel(
     private val appSettings: AppSettings,
     private val themeSettings: ThemeSettings,
     private val speedTest: suspend (onPhase: (SpeedPhase) -> Unit) -> SpeedResult,
+    private val checkUpdate: suspend () -> UpdateOutcome,
 ) : ViewModel() {
 
     private val _ui = MutableStateFlow(SettingsUiState())
     val ui: StateFlow<SettingsUiState> = _ui.asStateFlow()
 
     private var speedJob: Job? = null
+    private var updateJob: Job? = null
 
     init {
         viewModelScope.launch {
@@ -110,6 +121,28 @@ class SettingsViewModel(
             } catch (e: Exception) {
                 _ui.update { it.copy(speed = SpeedUiState.Failed(R.string.speed_failed)) }
             }
+        }
+    }
+
+    /** "Güncellemeleri şimdi denetle"; ignored while a check runs. The work itself outlives a left screen. */
+    fun checkForUpdates() {
+        if (updateJob?.isActive == true) return
+        _ui.update { it.copy(update = UpdateUiState.Running) }
+        updateJob = viewModelScope.launch {
+            val message = try {
+                when (checkUpdate()) {
+                    UpdateOutcome.UP_TO_DATE -> R.string.update_check_up_to_date
+                    UpdateOutcome.INSTALLING -> R.string.update_check_installing
+                    UpdateOutcome.REJECTED -> R.string.update_check_rejected
+                    UpdateOutcome.NETWORK_ERROR, UpdateOutcome.FAILED -> R.string.update_check_failed
+                }
+            } catch (e: CancellationException) {
+                _ui.update { it.copy(update = UpdateUiState.Idle) }
+                throw e
+            } catch (e: Exception) {
+                R.string.update_check_failed
+            }
+            _ui.update { it.copy(update = UpdateUiState.Done(message)) }
         }
     }
 

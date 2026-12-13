@@ -65,6 +65,7 @@ fun SettingsScreen(
     onAutoConnectWhenClosed: (Boolean) -> Unit,
     onQuotaAlerts: (Boolean) -> Unit,
     onAutoUpdate: (Boolean) -> Unit,
+    onCheckUpdate: () -> Unit,
     onTheme: (ThemeMode) -> Unit,
     onStartSpeedTest: () -> Unit,
     onCancelSpeedTest: () -> Unit,
@@ -104,6 +105,7 @@ fun SettingsScreen(
                 SwitchRow(R.string.settings_quota_alerts, R.string.settings_quota_alerts_desc, state.quotaAlerts, onQuotaAlerts)
                 SwitchRow(R.string.settings_auto_update, R.string.settings_auto_update_desc, state.autoUpdate, onAutoUpdate)
             }
+            UpdateCard(state.update, onCheckUpdate)
             ThemeCard(state.theme, onTheme)
             if (AppLanguage.selectable) LanguageCard()
             SpeedCard(state.speed, onStartSpeedTest, onCancelSpeedTest)
@@ -157,6 +159,30 @@ private fun SwitchRow(
                 uncheckedBorderColor = onSurface.copy(alpha = 0.38f),
             ),
         )
+    }
+}
+
+@Composable
+private fun UpdateCard(update: UpdateUiState, onCheck: () -> Unit) {
+    SectionCard(stringResource(R.string.update_title)) {
+        when (update) {
+            UpdateUiState.Running -> Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 3.dp, color = YurtNetTheme.colors.ok)
+                Text(stringResource(R.string.update_check_running), style = MaterialTheme.typography.bodyMedium)
+            }
+            else -> {
+                if (update is UpdateUiState.Done) {
+                    Text(stringResource(update.message), style = MaterialTheme.typography.bodyMedium)
+                }
+                OutlinedButton(onClick = onCheck, Modifier.fillMaxWidth()) {
+                    Text(stringResource(R.string.update_check_button))
+                }
+            }
+        }
+        Text(stringResource(R.string.update_note), style = MaterialTheme.typography.bodySmall)
     }
 }
 

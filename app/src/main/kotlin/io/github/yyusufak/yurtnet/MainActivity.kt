@@ -35,7 +35,10 @@ import io.github.yyusufak.yurtnet.ui.settings.SettingsScreen
 import io.github.yyusufak.yurtnet.ui.settings.SettingsViewModel
 import io.github.yyusufak.yurtnet.ui.theme.ThemeMode
 import io.github.yyusufak.yurtnet.ui.theme.YurtNetTheme
+import io.github.yyusufak.yurtnet.update.UpdateWorker
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.launch
@@ -120,6 +123,7 @@ class MainActivity : ComponentActivity() {
                     appSettings = c.appSettings,
                     themeSettings = c.themeSettings,
                     speedTest = { onPhase -> SpeedTest(PortalClient.defaultHttp()).run(onPhase) },
+                    checkUpdate = { UpdateWorker.runNow(applicationContext) },
                 )
             }
         }
@@ -155,6 +159,12 @@ class MainActivity : ComponentActivity() {
             lifecycleScope.launch(Dispatchers.IO) {
                 if (container.gsbDetector.gsbNetwork() != null) container.reconnectTrigger.onUserConnect()
             }
+        }
+        // The daily update check follows the "Otomatik güncelle" switch. WorkManager starts here, off the main
+        // thread and a little after the first frame, so the cold start does not pay for it.
+        lifecycleScope.launch(Dispatchers.IO) {
+            delay(3_000)
+            container.appSettings.autoUpdate.distinctUntilChanged().collect { UpdateWorker.sync(applicationContext, it) }
         }
         val vm = home
         val themeSettings = container.themeSettings
@@ -222,6 +232,7 @@ class MainActivity : ComponentActivity() {
                             onAutoConnectWhenClosed = settingsVm::setAutoConnectWhenClosed,
                             onQuotaAlerts = settingsVm::setQuotaAlerts,
                             onAutoUpdate = settingsVm::setAutoUpdate,
+                            onCheckUpdate = settingsVm::checkForUpdates,
                             onTheme = settingsVm::setTheme,
                             onStartSpeedTest = settingsVm::startSpeedTest,
                             onCancelSpeedTest = settingsVm::cancelSpeedTest,

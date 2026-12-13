@@ -119,6 +119,22 @@
     <string name="language_en">English</string>
     <string name="settings_language_hint">Sistem seçiliyken telefonun dilini izler</string>
 
+    <!-- Güncelleme -->
+    <string name="update_title">Güncelleme</string>
+    <string name="update_check_button">Güncellemeleri şimdi denetle</string>
+    <string name="update_check_running">Denetleniyor…</string>
+    <string name="update_check_up_to_date">Son sürümü kullanıyorsun</string>
+    <string name="update_check_installing">Yeni sürüm bulundu, kuruluyor. Onay gerekirse bildirim gelecek</string>
+    <string name="update_check_rejected">Yeni sürüm doğrulanamadı, kurulmadı</string>
+    <string name="update_check_failed">Güncelleme denetlenemedi, bağlantını kontrol edip tekrar dene</string>
+    <string name="update_note">Yalnızca GitHub\'a bağlanır; kimlik ya da kişisel veri göndermez</string>
+    <string name="notif_channel_update">Güncellemeler</string>
+    <string name="notif_channel_update_desc">Yeni sürüm kurulmaya hazır olunca haber verir</string>
+    <string name="notif_channel_update_check">Güncelleme denetimi</string>
+    <string name="notif_update_ready">YurtNet güncellemesi hazır, kurmak için dokun</string>
+    <string name="notif_update_permission">YurtNet güncellemesi hazır, kurmak için dokun ve “Bu kaynaktan izin ver” seçeneğini aç</string>
+    <string name="notif_update_checking">Güncelleme denetleniyor…</string>
+
     <!-- Hız testi -->
     <string name="speed_title">Hız testi</string>
     <string name="speed_button">Hız testi (~25 MB kotadan düşer)</string>

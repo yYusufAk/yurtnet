@@ -1,0 +1,94 @@
+package io.github.yyusufak.yurtnet.update
+
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.content.Context
+import android.content.Intent
+import android.provider.Settings
+import androidx.core.net.toUri
+import io.github.yyusufak.yurtnet.R
+
+/** The update notifications. They never carry anything but fixed texts. */
+object UpdateNotification {
+    private const val READY_ID = 3
+    const val CHECKING_ID = 4
+    private const val CHANNEL_READY = "update"
+    private const val CHANNEL_CHECKING = "update_check"
+
+    /** "YurtNet güncellemesi hazır, kurmak için dokun": tapping opens the system's install confirmation. */
+    fun showReady(context: Context, confirm: Intent) {
+        val tap = PendingIntent.getActivity(
+            context,
+            READY_ID,
+            confirm.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
+        show(context, R.string.notif_update_ready, tap)
+    }
+
+    /** The app may not install packages yet: tapping opens "install unknown apps" for this app only. */
+    fun showNeedsPermission(context: Context) {
+        val settings = Intent(
+            Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+            "package:${context.packageName}".toUri(),
+        ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        val tap = PendingIntent.getActivity(
+            context,
+            READY_ID,
+            settings,
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
+        show(context, R.string.notif_update_permission, tap)
+    }
+
+    fun cancelReady(context: Context) = manager(context).cancel(READY_ID)
+
+    /** Shown only while an expedited check runs as a foreground service (Android 8-11). */
+    fun checking(context: Context): Notification {
+        ensureChannels(context)
+        return Notification.Builder(context, CHANNEL_CHECKING)
+            .setSmallIcon(R.drawable.ic_stat_wifi)
+            .setContentTitle(context.getString(R.string.app_name))
+            .setContentText(context.getString(R.string.notif_update_checking))
+            .setOngoing(true)
+            .setCategory(Notification.CATEGORY_PROGRESS)
+            .build()
+    }
+
+    private fun show(context: Context, @androidx.annotation.StringRes text: Int, tap: PendingIntent) {
+        ensureChannels(context)
+        val message = context.getString(text)
+        val n = Notification.Builder(context, CHANNEL_READY)
+            .setSmallIcon(R.drawable.ic_stat_wifi)
+            .setContentTitle(context.getString(R.string.app_name))
+            .setContentText(message)
+            .setStyle(Notification.BigTextStyle().bigText(message))
+            .setAutoCancel(true)
+            .setCategory(Notification.CATEGORY_RECOMMENDATION)
+            .setContentIntent(tap)
+            .build()
+        manager(context).notify(READY_ID, n)
+    }
+
+    private fun ensureChannels(context: Context) {
+        val m = manager(context)
+        m.createNotificationChannel(
+            NotificationChannel(
+                CHANNEL_READY,
+                context.getString(R.string.notif_channel_update),
+                NotificationManager.IMPORTANCE_DEFAULT,
+            ).apply { description = context.getString(R.string.notif_channel_update_desc) },
+        )
+        m.createNotificationChannel(
+            NotificationChannel(
+                CHANNEL_CHECKING,
+                context.getString(R.string.notif_channel_update_check),
+                NotificationManager.IMPORTANCE_LOW,
+            ),
+        )
+    }
+
+    private fun manager(context: Context) = context.getSystemService(NotificationManager::class.java)
+}
