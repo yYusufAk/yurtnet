@@ -33,9 +33,9 @@ Uygulamanın istek gönderdiği adreslerin tamamı bunlardır:
 | Adres | Ne için |
 | --- | --- |
 | `https://wifi.gsb.gov.tr/` | Giriş, çıkış, kota, Son Hareketler (TC ve şifre yalnızca buraya gider) |
-| `connectivitycheck.gstatic.com` | İnternet erişimi yoklaması |
+| `connectivitycheck.gstatic.com` | İnternet erişimi yoklaması (düz HTTP; giriş sayfası yakalamayı algılamak için bilerek böyle, uygulamadaki tek açık metin istisnası) |
 | `speed.cloudflare.com` | Hız testi |
-| `api.github.com`, `github.com` | Güncelleme kontrolü ve APK indirme |
+| `api.github.com`, `github.com`, `release-assets.githubusercontent.com` | Güncelleme kontrolü ve APK indirme (GitHub indirmeyi son adrese yönlendirir) |
 | `raw.githubusercontent.com` | Yalnızca yemek menüsü JSON dosyaları |
 
 ## İzinler
@@ -45,6 +45,7 @@ Uygulamanın istek gönderdiği adreslerin tamamı bunlardır:
 - `INTERNET`, `ACCESS_NETWORK_STATE`: portala ve yukarıdaki adreslere istek için.
 - `FOREGROUND_SERVICE` (+ `SPECIAL_USE`, `DATA_SYNC`): yeniden bağlanma servisi ve "şimdi kontrol et" işi için.
 - `POST_NOTIFICATIONS`: durum ve uyarı bildirimleri için. Verilmezse uygulama çalışır, bildirim görünmez.
+- `WAKE_LOCK`: arka plan işleri için (WorkManager ekler).
 - `RECEIVE_BOOT_COMPLETED`: telefon açılınca Wi-Fi izlemesini yeniden kurmak için.
 - `REQUEST_INSTALL_PACKAGES`: uygulamanın kendi güncellemesini kurmak için.
 
@@ -71,14 +72,18 @@ export ANDROID_HOME=/yol/android-sdk
 ./gradlew :app:assembleDebug
 ```
 
-İmzalı release için `app/keystore.properties.example` dosyasını `app/keystore.properties` olarak kopyalayıp kendi anahtarının bilgileriyle doldur (bu dosya ve `.jks` git'e girmez). Dosya yoksa `:app:assembleRelease` imzasız APK üretir.
+İmzalı release için `app/keystore.properties.example` dosyasını `app/keystore.properties` olarak kopyalayıp kendi anahtarının bilgileriyle doldur (bu dosya ve `.jks` git'e girmez). Windows'ta bile `storeFile` yolunda `/` kullan; `\` .properties dosyasında kaçış karakteridir. Dosya yoksa `:app:assembleRelease` imzasız APK üretir.
+
+Fork'layıp kendi anahtarınla derlersen, güncelleyici hâlâ `yYusufAk/yurtnet` deposuna bakar ve imza farklı olduğu için oradaki güncellemeler kurulmaz. Fork'ta `UpdateChecker.kt` içindeki `REPO` sabitini kendi deponla değiştir.
 
 ## Yayın kontrol listesi (Releasing)
 
 1. `app/build.gradle.kts` içinde `versionCode` değerini her yayında artır (uygulamanın güncelleyicisi `versionCode` karşılaştırır), `versionName`'i güncelle.
-2. Testleri çalıştır, sonra imzalı release derle: `./gradlew :app:assembleRelease`.
-3. `vX.Y.Z` etiketini at.
-4. APK'yı o etikete bağlı GitHub Release'e ekle. Güncelleyici `yYusufAk/yurtnet` deposunun son sürümüne bakar.
+2. Her sürümde aynı imza anahtarını kullan: güncelleme eski APK'nın üzerine kurulur, farklı anahtar "güncelleme kurulamadı" demektir. `release.jks` ve `keystore.properties` dosyalarını (parola dahil) depo dışında yedekle.
+3. Testleri çalıştır, sonra imzalı release derle: `./gradlew :app:assembleRelease`.
+4. `app/build/outputs/mapping/release/mapping.txt` dosyasını sürümle birlikte sakla (yoksa release hata izleri okunmaz).
+5. `vX.Y.Z` etiketini at.
+6. APK'yı o etikete bağlı GitHub Release'e ekle. Güncelleyici `yYusufAk/yurtnet` deposunun son sürümüne bakar.
 
 ## Lisans
 

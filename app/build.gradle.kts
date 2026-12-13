@@ -28,11 +28,14 @@ android {
 
     signingConfigs {
         if (keystoreProps.isNotEmpty()) {
+            fun prop(name: String): String = requireNotNull(keystoreProps.getProperty(name)) {
+                "app/keystore.properties: missing key '$name' (see keystore.properties.example)"
+            }
             create("release") {
-                storeFile = file(keystoreProps.getProperty("storeFile"))
-                storePassword = keystoreProps.getProperty("storePassword")
-                keyAlias = keystoreProps.getProperty("keyAlias")
-                keyPassword = keystoreProps.getProperty("keyPassword")
+                storeFile = file(prop("storeFile"))
+                storePassword = prop("storePassword")
+                keyAlias = prop("keyAlias")
+                keyPassword = prop("keyPassword")
             }
         }
     }
