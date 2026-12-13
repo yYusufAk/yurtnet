@@ -30,3 +30,34 @@ internal class StoreCookieJar(private val store: CookieStore) : CookieJar {
         }
     }
 }
+
+/**
+ * The cookie jar of ONE portal operation: JSESSIONID cookies live only in this object (a fresh web session per
+ * operation, see [PortalClient]); every other cookie (BIGipServer load-balancer cookies) goes through the
+ * persistent [store]. A JSESSIONID left in the store by an earlier version is never sent.
+ */
+internal class OperationCookieJar(store: CookieStore) : CookieJar {
+    private val persistent = StoreCookieJar(store)
+    private val session = mutableListOf<Cookie>()
+
+    override fun loadForRequest(url: HttpUrl): List<Cookie> {
+        val now = System.currentTimeMillis()
+        val own = synchronized(session) { session.filter { it.expiresAt > now && it.matches(url) } }
+        return persistent.loadForRequest(url).filter { it.name != SESSION_COOKIE } + own
+    }
+
+    override fun saveFromResponse(url: HttpUrl, cookies: List<Cookie>) {
+        val (mine, others) = cookies.partition { it.name == SESSION_COOKIE }
+        if (mine.isNotEmpty()) {
+            synchronized(session) {
+                session.removeAll { old -> mine.any { it.name == old.name && it.domain == old.domain && it.path == old.path } }
+                session += mine
+            }
+        }
+        persistent.saveFromResponse(url, others)
+    }
+
+    private companion object {
+        const val SESSION_COOKIE = "JSESSIONID"
+    }
+}

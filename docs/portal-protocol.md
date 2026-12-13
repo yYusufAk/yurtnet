@@ -8,7 +8,7 @@
 - Oturum IP'ye bağlı: giriş yapılmış bir cihazdan çerezsiz GET bile ana sayfayı döndürür.
 - Dil: `Accept-Language: tr-TR,tr` gönderilince sayfa Türkçe gelir. Etiketlerin İngilizcesi de aşağıda (EN örneği `home_en.html`).
 - CAPTCHA yok (head'de `captcha.js` yükleniyor ama formda kullanılmıyor, `validateForm()` `true` döner).
-- Çerezler: `JSESSIONID` (HttpOnly) ve `BIGipServerpool_aps_portal`. Saklanıp yeniden gönderilir.
+- Çerezler: `JSESSIONID` (HttpOnly) ve `BIGipServerpool_aps_portal`. Yalnızca `BIGipServer*` saklanır; `JSESSIONID` her işlemde tazedir (bkz. "Her işlem yeni oturumla").
 
 ## Durum (state)
 
@@ -129,6 +129,13 @@ Bu cihazın oturumu yoksa (`state()` = `DeviceLimit` ya da `LoginRequired`) çı
 - Diğer oturumu sonlandırma isteğinin gövdesi canlıda doğrulanmadı (yukarıya bakın); ayrıca kaç saniyede etkili olduğu bilinmiyor.
 - Kota bitince giriş davranışı.
 
-## Bayat çerez (stale JSESSIONID)
+## Her işlem yeni oturumla (taze JSESSIONID)
 
-Telefonda görüldü (2026-12-13): giriş `maksimumCihazHakkiDolu` sayfasına düşünce saklanan `JSESSIONID` "zehirli" kalıyor; çerezli her `GET /` bu sayfaya yönleniyor, oysa aynı telefondan çerezsiz `GET /` giriş yapılmış ana sayfayı (200, `kotaDisplay`) döndürüyor (oturum IP'ye bağlı). İstemci bu yüzden bir istek cihaz sınırı sayfasında bittiğinde çerezleri siler ve `GET /`'i bir kez çerezsiz yeniler; sonuç ana sayfaysa durum `LoggedIn`dir (yeni çerez saklanır, `login()` için `Success`). Değilse çerezler geri konur ve sayfa olduğu gibi döner (gerçek cihaz sınırı). `state()`, `login()`, `logout()`, `activities()` ve `endOtherSession()` bunu uygular. Ayrıca bağlanmadan önce `state()` okunur: zaten girişliyse `j_spring_security_check` gönderilmez (ikinci giriş cihaz sınırı yaratır). Listelenen oturum bu telefonun kendi eski oturumu da olabilir (MAC eşleşti).
+Telefonda görüldü (2026-12-13): portalın gerçek durumu **IP'ye bağlıdır**, çereze değil; saklanan `JSESSIONID` her iki yönde de yanıltır:
+
+- Giriş `maksimumCihazHakkiDolu` sayfasına düşünce çerez "zehirli" kalır: çerezli her `GET /` o sayfaya yönlenir, çerezsiz `GET /` ise giriş yapılmış ana sayfayı (200, `kotaDisplay`) döndürür.
+- Portal oturumu başka yerden kapatılınca (ör. ayrı web oturumunda "Oturumu Sonlandır" + `/logout`) çerezsiz `GET /` → `302 /login.html` (gerçek: çıkış yapılmış, internet yok), ama eski çerezli `GET /` hâlâ 200 ana sayfayı verir. İstemci "bağlısın" sanıp otomatik yeniden girişi hiç denemez.
+
+Karar (plandaki "çerezler saklanıp yeniden gönderilir" kuralını geçersiz kılar): `PortalClient`in her üst düzey işlemi (`state`, `login`, `logout`, `activities`, `endOtherSession`) **taze bir JSESSIONID ile** başlar. JSESSIONID hiç saklanmaz ve sonraki işleme gönderilmez; `BIGipServer*` (yük dengeleyici) çerezleri saklanıp gönderilmeye devam eder. Tek bir işlemin içinde çerezler normal akar (ViewState POST'ları oturumlarını ister). Ayrıca `login()` cihaz sınırı sayfasında biterse (zaten girişli bir cihazın ikinci girişi de oraya düşer) yeni bir web oturumunda `GET /` yapılır; giriş yapılmış ana sayfaysa giriş geçerlidir (`Success`), değilse gerçek cihaz sınırıdır.
+
+Bağlanmadan önce `state()` okunur: zaten girişliyse `j_spring_security_check` gönderilmez (ikinci giriş cihaz sınırı yaratır). Listelenen oturum bu telefonun kendi eski oturumu da olabilir (MAC eşleşti).

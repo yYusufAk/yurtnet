@@ -19,15 +19,24 @@ import java.util.concurrent.TimeUnit
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 
-/** HTTP client for wifi.gsb.gov.tr (Spring Security login + JSF/PrimeFaces pages). See docs/portal-protocol.md. */
+/**
+ * HTTP client for wifi.gsb.gov.tr (Spring Security login + JSF/PrimeFaces pages). See docs/portal-protocol.md.
+ *
+ * Every top-level operation ([state], [login], [logout], [activities], [endOtherSession]) runs in a FRESH portal
+ * web session: the JSESSIONID of an earlier operation is never sent (it is not even stored), while the
+ * BIGipServer load-balancer cookies are persisted in [cookies] as before. Inside one operation cookies flow
+ * normally (the JSF ViewState posts need their session). Why: the portal's real state is bound to the IP, not to
+ * the cookie, and a remembered JSESSIONID lies in both directions: after a login that ended on the device-limit
+ * page it kept redirecting there, and after the portal session was ended elsewhere it kept showing the logged-in
+ * home page, so the app believed it was online.
+ */
 class PortalClient(
     client: OkHttpClient,
     private val cookies: CookieStore,
     private val baseUrl: HttpUrl = "https://wifi.gsb.gov.tr/".toHttpUrl(),
 ) : PortalApi {
 
-    private val http: OkHttpClient = client.newBuilder()
-        .cookieJar(StoreCookieJar(cookies))
+    private val base: OkHttpClient = client.newBuilder()
         .addInterceptor { chain ->
             chain.proceed(chain.request().newBuilder().header("Accept-Language", ACCEPT_LANGUAGE).build())
         }
@@ -43,8 +52,44 @@ class PortalClient(
 
     private class Page(val url: HttpUrl, val body: String)
 
+    /** One operation's HTTP session: its own JSESSIONID jar, the persistent BIGip cookies shared through [cookies]. */
+    private inner class Session {
+        private val http: OkHttpClient = base.newBuilder().cookieJar(OperationCookieJar(cookies)).build()
+
+        suspend fun get(url: HttpUrl): Page = send(Request.Builder().url(url).get().build())
+
+        suspend fun post(url: HttpUrl, body: RequestBody): Page = send(
+            Request.Builder().url(url).post(body)
+                .header("Faces-Request", "partial/ajax")
+                .header("X-Requested-With", "XMLHttpRequest")
+                .build(),
+        )
+
+        suspend fun postForm(url: HttpUrl, body: RequestBody): Page = send(Request.Builder().url(url).post(body).build())
+
+        /** Cancellation-aware: cancelling the coroutine cancels the underlying call. */
+        private suspend fun send(request: Request): Page = suspendCancellableCoroutine { cont ->
+            val call = http.newCall(request)
+            cont.invokeOnCancellation { call.cancel() }
+            call.enqueue(object : Callback {
+                override fun onFailure(call: Call, e: IOException) {
+                    cont.resumeWithException(e)
+                }
+
+                override fun onResponse(call: Call, response: Response) {
+                    try {
+                        val page = response.use { Page(it.request.url, it.body?.string().orEmpty()) }
+                        cont.resume(page)
+                    } catch (e: IOException) {
+                        cont.resumeWithException(e)
+                    }
+                }
+            })
+        }
+    }
+
     override suspend fun state(): PortalState = try {
-        withContext(Dispatchers.IO) { parsePage(getHome()) }
+        withContext(Dispatchers.IO) { parsePage(Session().get(baseUrl)) }
     } catch (e: CancellationException) {
         throw e
     } catch (e: IOException) {
@@ -67,8 +112,8 @@ class PortalClient(
             .add("j_password", password)
             .add("submit", "Giriş")
             .build()
-        val page = recoverFromStaleCookie(
-            send(Request.Builder().url(baseUrl.resolve("j_spring_security_check")!!).post(form).build()),
+        val page = recoverFromDeviceLimit(
+            Session().postForm(baseUrl.resolve("j_spring_security_check")!!, form),
         )
         if (page.url.queryParameter("error") != null) {
             val message = errorMessage(page.body)
@@ -88,64 +133,49 @@ class PortalClient(
     }
 
     override suspend fun logout(): Boolean = io(false) {
-        val home = getHome()
+        val session = Session()
+        val home = session.get(baseUrl)
         val body = JsfForm.ajaxBody(home.body, JsfForm.END_SESSION)
             ?: return@io isLoggedOut(parsePage(home))
-        post(baseUrl.resolve("index.html")!!, body)
-        val done = get(baseUrl.resolve("logout")!!)
+        session.post(baseUrl.resolve("index.html")!!, body)
+        val done = session.get(baseUrl.resolve("logout")!!)
         done.url.toString().contains("logout=1") ||
             done.body.contains("logout=1") ||
-            isLoggedOut(parsePage(get(baseUrl)))
+            isLoggedOut(parsePage(Session().get(baseUrl)))
     }
 
     /** The device-limit page means this device holds no session either: nothing to log out of. */
     private fun isLoggedOut(state: PortalState) = state == PortalState.LoginRequired || state is PortalState.DeviceLimit
 
     override suspend fun endOtherSession(): Boolean = io(false) {
-        val page = getHome()
+        val session = Session()
+        val page = session.get(baseUrl)
         if (parsePage(page) !is PortalState.DeviceLimit) return@io false
         val ajax = JsfForm.endSessionPost(page.body) ?: return@io false
         // The action comes from the page: it must stay on the portal (the network interceptor enforces it too).
         val url = page.url.resolve(ajax.action) ?: return@io false
         if (url.host != baseUrl.host || url.port != baseUrl.port || url.scheme != baseUrl.scheme) return@io false
-        post(url, ajax.body)
+        session.post(url, ajax.body)
         true
     }
 
     override suspend fun activities(): ActivityPage? = io(null) {
-        val home = getHome().body
+        val session = Session()
+        val home = session.get(baseUrl).body
         val body = JsfForm.ajaxBody(home, JsfForm.LAST_ACTIONS) ?: return@io null
-        ActivityParser.parse(post(baseUrl.resolve("index.html")!!, body).body)
+        ActivityParser.parse(session.post(baseUrl.resolve("index.html")!!, body).body)
     }
 
     /**
-     * GET of the home page that survives a poisoned session cookie: a login that ended on the device-limit page
-     * can leave a JSESSIONID that keeps redirecting there, although the portal session is IP-bound and a request
-     * without that cookie sees the logged-in home page (see docs/portal-protocol.md).
+     * [page] (the answer to a login post) ended on the device-limit page. A login by a device that is in fact
+     * already logged in also lands there (a second login counts as a second device), while a request in a new web
+     * session shows the logged-in home page. So look once more in a fresh session: if that is the logged-in home
+     * page the login stands; otherwise [page] is the real device-limit answer.
      */
-    private suspend fun getHome(): Page = recoverFromStaleCookie(get(baseUrl))
-
-    /**
-     * [page] ended on the device-limit page: forget the cookies and ask for the home page once more. If that is
-     * the logged-in home page the old cookie was stale: the cleared store stays (the new session cookie is kept)
-     * and the fresh page is returned. Otherwise the cookies are restored and [page] is returned unchanged, so
-     * the real device-limit page (and its ViewState, bound to that session) stays usable.
-     */
-    private suspend fun recoverFromStaleCookie(page: Page): Page {
+    private suspend fun recoverFromDeviceLimit(page: Page): Page {
         if (parsePage(page) !is PortalState.DeviceLimit) return page
-        val saved = cookies.load()
-        cookies.save(emptyList())
-        var recovered = false
-        try {
-            val fresh = get(baseUrl)
-            if (parsePage(fresh) is PortalState.LoggedIn) {
-                recovered = true
-                return fresh
-            }
-        } finally {
-            if (!recovered) cookies.save(saved)
-        }
-        return page
+        val fresh = Session().get(baseUrl)
+        return if (parsePage(fresh) is PortalState.LoggedIn) fresh else page
     }
 
     private fun parsePage(page: Page): PortalState = HomePageParser.parse(page.body, page.url.encodedPath)
@@ -155,35 +185,6 @@ class PortalClient(
         val span = doc.select("span.myinfo").firstOrNull { it.attr("style").contains("red") }
             ?: doc.select("span.myinfo").firstOrNull { it.text().contains("yanlış", ignoreCase = true) }
         return span?.text()?.trim()?.takeIf { it.isNotEmpty() } ?: "Giriş reddedildi"
-    }
-
-    private suspend fun get(url: HttpUrl): Page = send(Request.Builder().url(url).get().build())
-
-    private suspend fun post(url: HttpUrl, body: RequestBody): Page = send(
-        Request.Builder().url(url).post(body)
-            .header("Faces-Request", "partial/ajax")
-            .header("X-Requested-With", "XMLHttpRequest")
-            .build(),
-    )
-
-    /** Cancellation-aware: cancelling the coroutine cancels the underlying call. */
-    private suspend fun send(request: Request): Page = suspendCancellableCoroutine { cont ->
-        val call = http.newCall(request)
-        cont.invokeOnCancellation { call.cancel() }
-        call.enqueue(object : Callback {
-            override fun onFailure(call: Call, e: IOException) {
-                cont.resumeWithException(e)
-            }
-
-            override fun onResponse(call: Call, response: Response) {
-                try {
-                    val page = response.use { Page(it.request.url, it.body?.string().orEmpty()) }
-                    cont.resume(page)
-                } catch (e: IOException) {
-                    cont.resumeWithException(e)
-                }
-            }
-        })
     }
 
     private suspend fun <T> io(onFailure: T, block: suspend () -> T): T = try {

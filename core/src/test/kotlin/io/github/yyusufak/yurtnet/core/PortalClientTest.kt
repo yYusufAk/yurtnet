@@ -205,17 +205,20 @@ class PortalClientTest {
     }
 
     @Test
-    fun reusesCookies() = runBlocking {
-        server.enqueue(html("login_page.html").addHeader("Set-Cookie", "JSESSIONID=abc123; Path=/; HttpOnly"))
+    fun persistsTheLoadBalancerCookieButNeverTheSessionId() = runBlocking {
+        server.enqueue(
+            html("login_page.html")
+                .addHeader("Set-Cookie", "JSESSIONID=abc123; Path=/; HttpOnly")
+                .addHeader("Set-Cookie", "BIGipServerpool_aps_portal=xyz; Path=/"),
+        )
         server.enqueue(html("home_tr.html"))
 
         portal.state()
         portal.state()
 
-        assertEquals(listOf("JSESSIONID"), store.saved.map { it.name })
-        assertEquals("abc123", store.saved.single().value)
+        assertEquals(listOf("BIGipServerpool_aps_portal"), store.saved.map { it.name })
         assertNull(next().getHeader("Cookie"))
-        assertEquals("JSESSIONID=abc123", next().getHeader("Cookie"))
+        assertEquals("BIGipServerpool_aps_portal=xyz", next().getHeader("Cookie")) // a fresh web session each time
     }
 
     @Test
@@ -319,17 +322,14 @@ class PortalClientTest {
     @Test
     fun stateFollowsRedirectToDeviceLimitPage() = runBlocking {
         enqueueLimitHop()
-        enqueueLimitHop() // the cookieless second look (stale-cookie check) sees the same page
 
         assertEquals(PortalState.DeviceLimit(oneSession), portal.state())
     }
 
     @Test
     fun stateRecognisesTheUrlEvenIfThePageChanged() = runBlocking {
-        repeat(2) {
-            server.enqueue(redirect("/maksimumCihazHakkiDolu.html"))
-            server.enqueue(MockResponse().setHeader("Content-Type", "text/html").setBody("<html><body>yeni</body></html>"))
-        }
+        server.enqueue(redirect("/maksimumCihazHakkiDolu.html"))
+        server.enqueue(MockResponse().setHeader("Content-Type", "text/html").setBody("<html><body>yeni</body></html>"))
 
         assertEquals(PortalState.DeviceLimit(emptyList()), portal.state())
     }
@@ -346,21 +346,19 @@ class PortalClientTest {
     @Test
     fun logoutWhenDeviceLimitPageIsShownIsTrue() = runBlocking {
         enqueueLimitHop()
-        enqueueLimitHop()
 
         assertTrue(portal.logout())
-        assertEquals(4, server.requestCount)
+        assertEquals(2, server.requestCount)
     }
 
     @Test
     fun endOtherSessionPostsTheRowButtonAsAjax() = runBlocking {
         enqueueLimitHop()
-        enqueueLimitHop()
         server.enqueue(MockResponse().setHeader("Content-Type", "text/xml").setBody("<partial-response/>"))
 
         assertTrue(portal.endOtherSession())
 
-        repeat(4) { next() }
+        repeat(2) { next() }
         val ajax = next()
         assertEquals("POST", ajax.method)
         assertEquals("/maksimumCihazHakkiDolu.html", ajax.path)
@@ -399,10 +397,10 @@ class PortalClientTest {
             "action=\"http://evil.example/steal\" enctype=\"application/x-www-form-urlencoded\">\n<input type=\"hidden\" name=\"j_idt20:0:j_idt26\"",
         )
         assertTrue(evil.contains("evil.example"))
-        repeat(2) { server.enqueue(MockResponse().setHeader("Content-Type", "text/html; charset=UTF-8").setBody(evil)) }
+        server.enqueue(MockResponse().setHeader("Content-Type", "text/html; charset=UTF-8").setBody(evil))
 
         assertFalse(portal.endOtherSession())
-        assertEquals(2, server.requestCount) // the page and its cookieless re-check, no POST
+        assertEquals(1, server.requestCount) // the page only, no POST
     }
 
     // ---- a portal that remembers sessions: stale cookies, device limit, end session ----
@@ -417,6 +415,8 @@ class PortalClientTest {
         var failingLogins: Int = 0,
         var wrongPassword: Boolean = false,
         var noEndButton: Boolean = false,
+        /** The portal is IP-bound: logged out for a new web session, while an old JSESSIONID still sees the home page. */
+        var loggedOutAtPortal: Boolean = false,
     ) : Dispatcher() {
         val log = mutableListOf<String>()
         val loginPosts get() = log.count { it.startsWith("POST /j_spring_security_check") }
@@ -434,6 +434,9 @@ class PortalClientTest {
             log += "${request.method} ${request.path} ${if (cookie.isEmpty()) "-" else cookie}"
             val stale = cookie.contains("JSESSIONID=$STALE")
             return when {
+                request.method == "GET" && request.path == "/" && loggedOutAtPortal ->
+                    if (cookie.contains("JSESSIONID=$OLD") || cookie.contains("JSESSIONID=$STALE")) home() else redirect("/login.html")
+                request.method == "GET" && request.path == "/login.html" -> html("login_page.html")
                 request.method == "GET" && request.path == "/" ->
                     if (limited || (stale && staleCookieIsLimited)) redirect("/maksimumCihazHakkiDolu.html") else home()
                 request.path == "/maksimumCihazHakkiDolu.html" && request.method == "GET" -> limitPage()
@@ -462,30 +465,72 @@ class PortalClientTest {
         return sim
     }
 
+    private fun oldCookie() = Cookie.Builder().name("JSESSIONID").value(OLD).hostOnlyDomain(server.hostName).path("/").build()
+
+    private fun bigIp() = Cookie.Builder().name("BIGipServerpool_aps_portal").value("xyz").hostOnlyDomain(server.hostName).path("/").build()
+
     private fun staleCookie() = Cookie.Builder().name("JSESSIONID").value(STALE).hostOnlyDomain(server.hostName).path("/").build()
 
     @Test
-    fun staleCookieStateFallsBackToCookielessAndKeepsTheNewSession() = runBlocking {
+    fun anOldSessionCookieIsNeverSentSoAStaleCookieCannotPoisonTheState() = runBlocking {
         val sim = sim(Sim(staleCookieIsLimited = true))
         store.saved = listOf(staleCookie())
 
-        val state = portal.state()
-
-        assertTrue(state.toString(), state is PortalState.LoggedIn)
-        assertEquals(listOf("fresh"), store.saved.map { it.value })
-        // The next look uses the new cookie and needs no fallback.
-        val before = sim.log.size
         assertTrue(portal.state() is PortalState.LoggedIn)
-        assertEquals(1, sim.log.size - before)
+        assertTrue(portal.state() is PortalState.LoggedIn)
+
+        assertTrue(sim.log.toString(), sim.log.all { it.endsWith(" -") }) // no Cookie header at all
+        assertTrue(store.saved.none { it.value == "fresh" }) // a session id is never persisted
     }
 
     @Test
-    fun realDeviceLimitKeepsTheCookiesAndSaysSo() = runBlocking {
+    fun realDeviceLimitIsReported() = runBlocking {
         sim(Sim(limited = true))
-        store.saved = listOf(staleCookie())
 
         assertEquals(PortalState.DeviceLimit(oneSession), portal.state())
-        assertEquals(listOf(STALE), store.saved.map { it.value })
+    }
+
+    @Test
+    fun loggedOutPortalIsReportedEvenIfAnOldSessionCookieStillSeesTheHomePage() = runBlocking {
+        val sim = sim(Sim(loggedOutAtPortal = true))
+        store.saved = listOf(oldCookie(), bigIp())
+
+        assertEquals(PortalState.LoginRequired, portal.state())
+
+        // The load-balancer cookie still goes along, the old JSESSIONID does not.
+        assertEquals("GET / BIGipServerpool_aps_portal=xyz", sim.log.first())
+    }
+
+    @Test
+    fun loginPostsEvenWhenAnOldSessionCookieClaimsToBeLoggedIn() = runBlocking {
+        val sim = sim(Sim(loggedOutAtPortal = true))
+        store.saved = listOf(oldCookie())
+
+        assertEquals(LoginResult.Success, portal.login("12345678901", "pw"))
+
+        assertEquals(1, sim.loginPosts)
+        assertTrue(sim.log.toString(), sim.log.none { it.contains("JSESSIONID=$OLD") })
+    }
+
+    @Test
+    fun logoutOfAPortalThatIsAlreadyLoggedOutNeedsNoAjaxDespiteAnOldCookie() = runBlocking {
+        val sim = sim(Sim(loggedOutAtPortal = true))
+        store.saved = listOf(oldCookie())
+
+        assertTrue(portal.logout())
+        assertTrue(sim.log.toString(), sim.log.none { it.startsWith("POST") })
+    }
+
+    @Test
+    fun cookiesStillFlowInsideOneOperationSoTheAjaxPostKeepsItsSession() = runBlocking {
+        val sim = sim(Sim())
+        store.saved = listOf(oldCookie())
+
+        assertNotNull(portal.activities())
+
+        val ajax = sim.log.single { it.startsWith("POST /index.html") }
+        assertTrue(ajax, ajax.contains("JSESSIONID=fresh"))
+        assertTrue(sim.log.toString(), sim.log.none { it.contains("JSESSIONID=$OLD") })
     }
 
     @Test
@@ -494,7 +539,6 @@ class PortalClientTest {
 
         assertEquals(LoginResult.Success, portal.login("12345678901", "pw"))
         assertEquals(1, sim.loginPosts)
-        assertEquals(listOf("fresh"), store.saved.map { it.value })
     }
 
     @Test
@@ -606,5 +650,6 @@ class PortalClientTest {
 
     private companion object {
         const val STALE = "stale"
+        const val OLD = "old"
     }
 }
