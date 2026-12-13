@@ -275,7 +275,16 @@ private fun DnsCard() {
                     copied = true
                 },
             ) { Text(stringResource(if (copied) R.string.dns_copied else R.string.dns_copy)) }
-            OutlinedButton(onClick = { startSafely(context, Intent(Settings.ACTION_WIRELESS_SETTINGS)) }) {
+            OutlinedButton(
+                onClick = {
+                    // Some builds have no wireless-settings screen: fall back to the main settings list.
+                    startSafely(
+                        context,
+                        listOf(Intent(Settings.ACTION_WIRELESS_SETTINGS), Intent(Settings.ACTION_SETTINGS)),
+                        R.string.msg_no_settings,
+                    )
+                },
+            ) {
                 Text(stringResource(R.string.dns_open_settings))
             }
         }
@@ -309,14 +318,20 @@ private fun AboutCard() {
     }
 }
 
-private fun openUrl(context: Context, url: String) = startSafely(context, Intent(Intent.ACTION_VIEW, url.toUri()))
+private fun openUrl(context: Context, url: String) =
+    startSafely(context, listOf(Intent(Intent.ACTION_VIEW, url.toUri())), R.string.msg_no_browser)
 
-private fun startSafely(context: Context, intent: Intent) {
-    try {
-        context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-    } catch (e: ActivityNotFoundException) {
-        Toast.makeText(context, R.string.msg_no_browser, Toast.LENGTH_SHORT).show()
+/** Starts the first intent something can handle; [failure] is shown when none can. */
+private fun startSafely(context: Context, intents: List<Intent>, @StringRes failure: Int) {
+    for (intent in intents) {
+        try {
+            context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            return
+        } catch (e: ActivityNotFoundException) {
+            // Try the next one.
+        }
     }
+    Toast.makeText(context, failure, Toast.LENGTH_SHORT).show()
 }
 
 private fun copyText(context: Context, text: String) {

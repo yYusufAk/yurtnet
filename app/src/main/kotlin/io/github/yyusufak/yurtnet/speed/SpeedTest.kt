@@ -29,14 +29,29 @@ enum class SpeedPhase { PING, DOWNLOAD, UPLOAD }
  * Cloudflare's speed endpoints. It uses whatever network [http] uses (the phone's current default), and refuses
  * to talk to any host but [HOST]. Redirects are not followed, so a response can never lead elsewhere.
  * Never runs on its own: the user starts it, and cancelling the coroutine aborts the transfer in flight.
+ *
+ * Quota: the download stops at [DOWN_BYTES] even if the server sends more, and each transfer phase has a time
+ * limit (20 s down, 15 s up). On a slow link a phase ends at its limit and the rate is computed from what was
+ * actually moved, so the test neither fails after spending quota nor spends more than it has to; `usedMb`
+ * reports the real volume.
  */
-class SpeedTest(http: OkHttpClient, private val nanoTime: () -> Long = System::nanoTime) {
+class SpeedTest(
+    http: OkHttpClient,
+    private val nanoTime: () -> Long = System::nanoTime,
+    /** Clock for the per-phase time limits; separate from [nanoTime] so measuring and limiting stay independent. */
+    private val limitClock: () -> Long = System::nanoTime,
+    private val maxDownNanos: Long = MAX_DOWN_NANOS,
+    private val maxUpNanos: Long = MAX_UP_NANOS,
+) {
 
-    private val http: OkHttpClient = http.newBuilder()
+    internal val http: OkHttpClient = http.newBuilder()
         .followRedirects(false)
         .followSslRedirects(false)
-        // 20 MB on a slow link takes longer than the portal client's 20 s call limit; a stall still trips the read timeout.
-        .callTimeout(2, TimeUnit.MINUTES)
+        // A dropped connection must never silently re-send the 5 MB upload (or restart the download).
+        .retryOnConnectionFailure(false)
+        // The phases bound themselves (see MAX_DOWN_NANOS / MAX_UP_NANOS); a stall still trips the read timeout.
+        // This is only a safety net, well above a phase limit plus one read timeout.
+        .callTimeout(45, TimeUnit.SECONDS)
         .addInterceptor { chain ->
             if (chain.request().url.host != HOST) throw IOException("Blocked host")
             chain.proceed(chain.request())
@@ -50,12 +65,12 @@ class SpeedTest(http: OkHttpClient, private val nanoTime: () -> Long = System::n
         onPhase(SpeedPhase.DOWNLOAD)
         val (downBytes, downNanos) = download()
         onPhase(SpeedPhase.UPLOAD)
-        val upNanos = upload()
+        val (upBytes, upNanos) = upload()
         SpeedResult(
             pingMs = medianMs(pings),
             downMbps = mbps(downBytes, downNanos),
-            upMbps = mbps(UP_BYTES, upNanos),
-            usedMb = (downBytes + UP_BYTES) / 1_000_000.0,
+            upMbps = mbps(upBytes, upNanos),
+            usedMb = (downBytes + upBytes) / 1_000_000.0,
         )
     }
 
@@ -65,15 +80,19 @@ class SpeedTest(http: OkHttpClient, private val nanoTime: () -> Long = System::n
         return ((nanoTime() - t0) / 1_000_000).toInt()
     }
 
-    /** Bytes received and the time the transfer took, counted from the response headers on. */
+    /**
+     * Bytes received and the time the transfer took, counted from the response headers on. Stops at [DOWN_BYTES]
+     * or when the time limit is up, whichever comes first, and drops the rest of the response.
+     */
     private suspend fun download(): Pair<Long, Long> =
         execute(Request.Builder().url(downUrl(DOWN_BYTES)).build()) { response ->
             val t0 = nanoTime()
             val source = response.requireBody().source()
             val sink = Buffer()
             var total = 0L
-            while (true) {
-                val n = source.read(sink, CHUNK)
+            val deadline = limitClock() + maxDownNanos
+            while (total < DOWN_BYTES && limitClock() < deadline) {
+                val n = source.read(sink, minOf(CHUNK, DOWN_BYTES - total))
                 if (n == -1L) break
                 total += n
                 sink.clear()
@@ -81,23 +100,32 @@ class SpeedTest(http: OkHttpClient, private val nanoTime: () -> Long = System::n
             total to (nanoTime() - t0)
         }
 
-    private suspend fun upload(): Long {
+    /**
+     * Bytes sent and the time it took, from the first byte written to the server's answer. The body has no
+     * declared length so it can end early at the time limit; each chunk is flushed so the count is what was
+     * really handed to the socket.
+     */
+    private suspend fun upload(): Pair<Long, Long> {
+        var sent = 0L
+        var t0 = 0L
         val body = object : RequestBody() {
             override fun contentType() = "application/octet-stream".toMediaType()
-            override fun contentLength() = UP_BYTES
+            override fun contentLength() = -1L
             override fun writeTo(sink: BufferedSink) {
                 val chunk = ByteArray(CHUNK.toInt())
-                var left = UP_BYTES
-                while (left > 0) {
-                    val n = minOf(left, chunk.size.toLong()).toInt()
+                sent = 0
+                t0 = nanoTime()
+                val deadline = limitClock() + maxUpNanos
+                while (sent < UP_BYTES && limitClock() < deadline) {
+                    val n = minOf(UP_BYTES - sent, chunk.size.toLong()).toInt()
                     sink.write(chunk, 0, n)
-                    left -= n
+                    sink.flush()
+                    sent += n
                 }
             }
         }
-        val t0 = nanoTime()
         execute(Request.Builder().url(UP_URL.toHttpUrl()).post(body).build()) { it.requireBody().bytes() }
-        return nanoTime() - t0
+        return sent to (nanoTime() - t0)
     }
 
     /**
@@ -131,5 +159,7 @@ class SpeedTest(http: OkHttpClient, private val nanoTime: () -> Long = System::n
         const val UP_BYTES = 5_000_000L
         const val PING_COUNT = 5
         private const val CHUNK = 64L * 1024
+        val MAX_DOWN_NANOS = TimeUnit.SECONDS.toNanos(20)
+        val MAX_UP_NANOS = TimeUnit.SECONDS.toNanos(15)
     }
 }

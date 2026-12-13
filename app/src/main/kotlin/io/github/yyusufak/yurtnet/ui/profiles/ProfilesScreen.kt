@@ -201,7 +201,8 @@ private fun ProfileRow(
                     }
                 }
             }
-            TextButton(onClick = onEdit, enabled = !busy) { Text(stringResource(R.string.profile_edit)) }
+            // A locked row already offers "Şifreyi güncelle" (the same dialog): one action is enough.
+            if (!wrongPassword) TextButton(onClick = onEdit, enabled = !busy) { Text(stringResource(R.string.profile_edit)) }
             TextButton(onClick = onDelete, enabled = !busy) {
                 Text(stringResource(R.string.profile_delete), color = if (busy) MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f) else colors.bad)
             }

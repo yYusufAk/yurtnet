@@ -13,6 +13,8 @@ import okhttp3.OkHttpClient
 import okhttp3.Protocol
 import okhttp3.Response
 import okhttp3.ResponseBody.Companion.toResponseBody
+import okio.Buffer
+import okio.ForwardingSink
 import okio.blackholeSink
 import okio.buffer
 import org.junit.Assert.assertEquals
@@ -24,21 +26,26 @@ import org.junit.Test
 class SpeedTestTest {
 
     /** Answers like Cloudflare: `__down?bytes=N` with N bytes, `__up` after swallowing the body. */
-    private class FakeServer(var code: Int = 200) : Interceptor {
+    private class FakeServer(var code: Int = 200, val extraDownBytes: Int = 0) : Interceptor {
         val urls = mutableListOf<String>()
         var uploaded = 0L
+        var downBytesServed = 0L
 
         override fun intercept(chain: Interceptor.Chain): Response {
             val request = chain.request()
             urls += request.url.toString()
             val body = request.body
             if (body != null) {
-                val sink = blackholeSink().buffer()
-                body.writeTo(sink)
-                sink.flush()
-                uploaded += body.contentLength()
+                val counting = object : ForwardingSink(blackholeSink()) {
+                    override fun write(source: Buffer, byteCount: Long) {
+                        uploaded += byteCount
+                        super.write(source, byteCount)
+                    }
+                }.buffer()
+                body.writeTo(counting)
+                counting.flush()
             }
-            val n = request.url.queryParameter("bytes")?.toInt() ?: 0
+            val n = (request.url.queryParameter("bytes")?.toInt() ?: 0) + if (request.url.queryParameter("bytes") == "20000000") extraDownBytes else 0
             return Response.Builder()
                 .request(request).protocol(Protocol.HTTP_1_1).code(code).message("x")
                 .body(ByteArray(n).toResponseBody())
@@ -64,6 +71,33 @@ class SpeedTestTest {
         assertEquals(5_000_000 * 8 / 1e6 / 0.5, result.upMbps, 1e-6) // 80
         assertEquals(25.0, result.usedMb, 1e-9)
         assertEquals(5_000_000L, server.uploaded)
+    }
+
+    @Test fun downloadStopsAtTheRequestedSizeEvenIfTheServerSendsMore() = runBlocking {
+        val result = SpeedTest(client(FakeServer(extraDownBytes = 10_000_000)), steppingClock()).run()
+        assertEquals(25.0, result.usedMb, 1e-9)
+        assertEquals(320.0, result.downMbps, 1e-6)
+    }
+
+    @Test fun slowLinkEndsEachPhaseAtItsLimitWithPartialDataAndNoFailure() = runBlocking {
+        val server = FakeServer()
+        var limit = 0L
+        // Every limit check "takes" one second: the 20 s / 15 s limits are hit long before the full size.
+        val result = SpeedTest(
+            client(server), steppingClock(), limitClock = { limit += 1_000_000_000L; limit },
+        ).run()
+        assertTrue("download should be partial: ${result.usedMb}", result.usedMb in 0.5..24.0)
+        assertTrue(server.uploaded in 1 until 5_000_000L)
+        assertTrue(result.downMbps > 0.0 && result.upMbps > 0.0)
+        // The reported volume is what was really moved: partial download plus what the server received.
+        assertEquals((result.usedMb * 1_000_000 - server.uploaded).toLong() in 1 until 20_000_000L, true)
+    }
+
+    @Test fun clientNeverRetriesSilentlyOrFollowsRedirects() {
+        val c = SpeedTest(client(FakeServer())).http
+        assertFalse(c.retryOnConnectionFailure)
+        assertFalse(c.followRedirects)
+        assertFalse(c.followSslRedirects)
     }
 
     @Test fun requestsOnlyTheCloudflareSpeedEndpoints() = runBlocking {

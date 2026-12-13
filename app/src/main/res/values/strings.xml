@@ -146,6 +146,7 @@
     <string name="link_forgot_password">Şifremi unuttum</string>
     <string name="link_change_password">Şifre değiştir</string>
     <string name="links_hint">Bu sayfalar yalnızca GSBWIFI\'a bağlıyken açılır.</string>
+    <string name="msg_no_settings">Ayarlar açılamadı, elle aç: Ayarlar › Ağ ve internet</string>
     <string name="msg_no_browser">Bağlantıyı açacak bir uygulama bulunamadı</string>
 
     <!-- Hakkında -->
