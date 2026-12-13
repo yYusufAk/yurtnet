@@ -12,3 +12,11 @@ interface ProfileSource {
 
     suspend fun select(id: String)
 }
+
+/** [ProfileSource] plus the edits the profiles screen makes. */
+interface ProfileStore : ProfileSource {
+    suspend fun add(alias: String, tc: String, password: String): Result<Profile>
+
+    /** Removing the selected profile selects the first remaining one, or none. */
+    suspend fun remove(id: String)
+}

@@ -219,6 +219,17 @@ class HomeViewModel(
         }
     }
 
+    private suspend fun dropQuota() {
+        _ui.update { it.copy(quotas = emptyList(), updatedAtMs = null) }
+        try {
+            cache.clear()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            // Worst case the old quota reappears after a restart, until the next fetch replaces it.
+        }
+    }
+
     private suspend fun loadCache() {
         val last = try {
             cache.last().first()
@@ -242,9 +253,13 @@ class HomeViewModel(
     private suspend fun observeProfiles() {
         try {
             val source = profiles()
+            var previous: String? = null
             combine(source.profiles, source.selectedId, source.loadFailed) { list, selected, failed ->
                 Triple(list.map { ProfileChoice(it.id, it.alias) }, selected, failed)
             }.collect { (choices, selected, failed) ->
+                // The quota on screen and in the cache belongs to the profile that was selected before.
+                if (previous != null && selected != previous) dropQuota()
+                previous = selected
                 _ui.update {
                     it.copy(
                         profiles = choices,

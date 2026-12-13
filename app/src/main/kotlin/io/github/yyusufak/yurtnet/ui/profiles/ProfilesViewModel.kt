@@ -1,0 +1,180 @@
+package io.github.yyusufak.yurtnet.ui.profiles
+
+import androidx.annotation.StringRes
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import io.github.yyusufak.yurtnet.R
+import io.github.yyusufak.yurtnet.core.LoginResult
+import io.github.yyusufak.yurtnet.core.PortalApi
+import io.github.yyusufak.yurtnet.core.PortalState
+import io.github.yyusufak.yurtnet.data.ProfileStore
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+
+/** A profile as the list shows it. The password never leaves the store; the TC is masked. */
+data class ProfileItem(val id: String, val alias: String, val maskedTc: String)
+
+data class ProfilesUiState(
+    val profiles: List<ProfileItem> = emptyList(),
+    val selectedId: String? = null,
+    /** A profile switch is running (logout, select, login). */
+    val busy: Boolean = false,
+    @StringRes val message: Int? = null,
+    val messageDetail: String? = null,
+    /** Validation or save error of the add form, already in user language (from the repository). */
+    val formError: String? = null,
+    /** Bumped after each successful add so the form can clear itself. */
+    val formVersion: Int = 0,
+    /** Set when the portal refused this profile's password (Task 11 builds the per-profile lock on it). */
+    val wrongCredentialsProfileId: String? = null,
+    val loadFailed: Boolean = false,
+    val loaded: Boolean = false,
+)
+
+/** Last four digits only: "•••••••8901". */
+fun maskTc(tc: String): String = "•".repeat((tc.length - 4).coerceAtLeast(0)) + tc.takeLast(4)
+
+/**
+ * Add, remove and switch login profiles. Switching to another profile means: end the current portal session,
+ * select the new profile, log in with it. If the old session cannot be ended nothing else happens (a second
+ * login on top of a live session would fail confusingly).
+ *
+ * [portal] yields a client bound to the GSB Wi-Fi network, or null when we are not on it (then switching only
+ * selects the profile and makes no request). [store] is a suspend getter because the profile store is built off
+ * the main thread. [onPortalChanged] fires after a switch touched the portal session so the home screen re-reads
+ * the state. [defaultAlias] names a profile added without alias (argument: its 1-based number).
+ */
+class ProfilesViewModel(
+    private val portal: suspend () -> PortalApi?,
+    private val store: suspend () -> ProfileStore,
+    private val onPortalChanged: () -> Unit = {},
+    private val defaultAlias: (Int) -> String = { "Profil $it" },
+) : ViewModel() {
+
+    private val _ui = MutableStateFlow(ProfilesUiState())
+    val ui: StateFlow<ProfilesUiState> = _ui.asStateFlow()
+
+    private var switchJob: Job? = null
+
+    init {
+        viewModelScope.launch { observe() }
+    }
+
+    fun add(alias: String, tc: String, password: String) {
+        viewModelScope.launch {
+            try {
+                val source = store()
+                val name = alias.trim().ifEmpty { defaultAlias(source.profiles.value.size + 1) }
+                source.add(name, tc, password)
+                    .onSuccess { _ui.update { it.copy(formError = null, formVersion = it.formVersion + 1) } }
+                    .onFailure { e -> _ui.update { it.copy(formError = e.message) } }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _ui.update { it.copy(message = R.string.msg_profile_action_failed) }
+            }
+        }
+    }
+
+    fun remove(id: String) {
+        if (_ui.value.busy) return // the profile may be the one being switched to
+        viewModelScope.launch {
+            try {
+                store().remove(id)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _ui.update { it.copy(message = R.string.msg_profile_action_failed) }
+            }
+        }
+    }
+
+    fun switchTo(id: String) {
+        if (switchJob?.isActive == true) return // double taps must not send two logins
+        _ui.update { it.copy(busy = true, message = null, messageDetail = null) }
+        // Lazy so `switchJob` is set before the body can run (Main.immediate may run it to completion at once).
+        val job = viewModelScope.launch(start = CoroutineStart.LAZY) {
+            try {
+                doSwitch(id)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _ui.update { it.copy(message = R.string.msg_connect_failed) }
+            } finally {
+                _ui.update { it.copy(busy = false) }
+            }
+        }
+        switchJob = job
+        job.start()
+    }
+
+    fun dismissMessage() = _ui.update { it.copy(message = null, messageDetail = null) }
+
+    private suspend fun doSwitch(id: String) {
+        val source = store()
+        val target = source.profiles.value.firstOrNull { it.id == id } ?: return
+        val api = portal()
+        if (api == null) {
+            source.select(id)
+            _ui.update { it.copy(message = R.string.msg_switched_not_on_gsb) }
+            return
+        }
+        // A fresh read, not the home screen's last known status: it may be minutes old.
+        when (api.state()) {
+            is PortalState.LoggedIn -> {
+                if (!api.logout()) {
+                    _ui.update { it.copy(message = R.string.msg_logout_failed) }
+                    return
+                }
+            }
+            PortalState.LoginRequired -> Unit
+            // Whether a session exists is unknown: touching it could do harm, so change nothing.
+            is PortalState.Unknown -> {
+                _ui.update { it.copy(message = R.string.msg_site_changed) }
+                return
+            }
+            is PortalState.Unreachable -> {
+                _ui.update { it.copy(message = R.string.msg_unreachable) }
+                return
+            }
+        }
+        source.select(id)
+        try {
+            when (val result = api.login(target.tc, target.password)) {
+                LoginResult.Success -> _ui.update { it.copy(wrongCredentialsProfileId = null) }
+                is LoginResult.WrongCredentials -> _ui.update {
+                    it.copy(message = R.string.msg_wrong_password, wrongCredentialsProfileId = target.id)
+                }
+                is LoginResult.Rejected -> _ui.update {
+                    it.copy(message = R.string.msg_login_rejected, messageDetail = result.message.ifBlank { null })
+                }
+                is LoginResult.Error -> _ui.update { it.copy(message = R.string.msg_connect_failed) }
+            }
+        } finally {
+            // The session changed (or was ended) either way.
+            onPortalChanged()
+        }
+    }
+
+    private suspend fun observe() {
+        try {
+            val source = store()
+            combine(source.profiles, source.selectedId, source.loadFailed) { list, selected, failed ->
+                Triple(list.map { ProfileItem(it.id, it.alias, maskTc(it.tc)) }, selected, failed)
+            }.collect { (items, selected, failed) ->
+                _ui.update { it.copy(profiles = items, selectedId = selected, loadFailed = failed, loaded = true) }
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            _ui.update { it.copy(loadFailed = true, loaded = true) }
+        }
+    }
+}

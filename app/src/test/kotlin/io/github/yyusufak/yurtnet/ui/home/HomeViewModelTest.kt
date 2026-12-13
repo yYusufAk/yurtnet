@@ -412,4 +412,27 @@ class HomeViewModelTest {
         settle()
         assertEquals("Bob", vm.ui.value.profileAlias)
     }
+
+    @Test fun changingSelectedProfileDropsPreviousQuota() = runTest {
+        val cache = StateCache(MemoryDataStore())
+        cache.save(loggedIn, now - 60_000)
+        val src = FakeProfiles(listOf(alice, bob))
+        val vm = vm(FakePortal(), src, cache = cache)
+        settle()
+        assertEquals(listOf(quota), vm.ui.value.quotas) // the cache belongs to the selected profile
+        src.selectedId.value = "b"
+        settle()
+        assertTrue(vm.ui.value.quotas.isEmpty())
+        assertNull(vm.ui.value.updatedAtMs)
+        assertNull(cache.last().first()) // a restart must not bring the old profile's quota back
+    }
+
+    @Test fun firstProfileLoadKeepsCachedQuota() = runTest {
+        val cache = StateCache(MemoryDataStore())
+        cache.save(loggedIn, now - 60_000)
+        val vm = vm(FakePortal(), FakeProfiles(listOf(alice)), cache = cache)
+        settle()
+        assertEquals(listOf(quota), vm.ui.value.quotas)
+        assertEquals(loggedIn, cache.last().first()?.first)
+    }
 }

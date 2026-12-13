@@ -25,6 +25,9 @@
     <string name="msg_connect_failed">Bağlanılamadı, tekrar dene</string>
     <string name="msg_disconnect_failed">Bağlantı kesilemedi, tekrar dene</string>
     <string name="msg_profiles_load_failed">Kayıtlı profiller okunamadı, yeniden eklemen gerekebilir</string>
+    <string name="msg_logout_failed">Mevcut oturum kapatılamadı</string>
+    <string name="msg_switched_not_on_gsb">Profil seçildi. GSBWIFI\'a bağlanınca Bağlan\'a bas</string>
+    <string name="msg_profile_action_failed">İşlem yapılamadı, tekrar dene</string>
     <string name="msg_detail_format">%1$s: %2$s</string>
 
     <!-- Kota -->
@@ -42,6 +45,22 @@
     <string name="profile_none">Önce bir profil ekle</string>
     <string name="profile_add">Profil ekle</string>
     <string name="profile_unnamed">Adsız profil</string>
+
+    <!-- Profiller ekranı -->
+    <string name="profile_default_alias">Profil %1$d</string>
+    <string name="profiles_empty">Henüz profil yok</string>
+    <string name="profiles_hint">Profile dokunursan o profille giriş yapılır</string>
+    <string name="profile_selected">Seçili</string>
+    <string name="profile_delete">Sil</string>
+    <string name="profile_delete_title">Profili sil</string>
+    <string name="profile_delete_message">\"%1$s\" profili silinsin mi?</string>
+    <string name="action_cancel">Vazgeç</string>
+    <string name="field_alias">Takma ad (isteğe bağlı)</string>
+    <string name="field_tc">TC kimlik no</string>
+    <string name="field_password">Şifre</string>
+    <string name="password_show">Göster</string>
+    <string name="password_hide">Gizle</string>
+    <string name="profile_add_title">Yeni profil</string>
 
     <!-- Gezinme -->
     <string name="nav_home">Ana ekran</string>

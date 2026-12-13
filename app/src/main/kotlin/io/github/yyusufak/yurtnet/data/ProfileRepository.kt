@@ -17,7 +17,7 @@ import org.json.JSONObject
  * A corrupt file or an unusable key (e.g. after reinstall) yields an empty store instead of a crash.
  * The (small) file is read once at construction; construct off the main thread if cold-start matters.
  */
-class ProfileRepository(private val file: File, private val crypto: Crypto) : ProfileSource {
+class ProfileRepository(private val file: File, private val crypto: Crypto) : ProfileStore {
     private val mutex = Mutex()
     private val _profiles = MutableStateFlow<List<Profile>>(emptyList())
     private val _selectedId = MutableStateFlow<String?>(null)
@@ -37,7 +37,7 @@ class ProfileRepository(private val file: File, private val crypto: Crypto) : Pr
         _selectedId.value = sel
     }
 
-    suspend fun add(alias: String, tc: String, password: String): Result<Profile> {
+    override suspend fun add(alias: String, tc: String, password: String): Result<Profile> {
         if (tc.length != 11 || !tc.all { it in '0'..'9' }) {
             return Result.failure(IllegalArgumentException("TC kimlik no 11 haneli olmalı"))
         }
@@ -52,7 +52,7 @@ class ProfileRepository(private val file: File, private val crypto: Crypto) : Pr
         }
     }
 
-    suspend fun remove(id: String) = mutex.withLock {
+    override suspend fun remove(id: String) = mutex.withLock {
         val list = _profiles.value.filterNot { it.id == id }
         if (list.size == _profiles.value.size) return@withLock
         val sel = if (_selectedId.value == id) list.firstOrNull()?.id else _selectedId.value

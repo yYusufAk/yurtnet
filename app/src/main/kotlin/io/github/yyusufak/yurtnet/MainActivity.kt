@@ -18,6 +18,8 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import io.github.yyusufak.yurtnet.ui.YurtNetNavHost
 import io.github.yyusufak.yurtnet.ui.home.HomeScreen
 import io.github.yyusufak.yurtnet.ui.home.HomeViewModel
+import io.github.yyusufak.yurtnet.ui.profiles.ProfilesScreen
+import io.github.yyusufak.yurtnet.ui.profiles.ProfilesViewModel
 import io.github.yyusufak.yurtnet.ui.theme.ThemeMode
 import io.github.yyusufak.yurtnet.ui.theme.YurtNetTheme
 import kotlinx.coroutines.Dispatchers
@@ -45,10 +47,26 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    private val profiles: ProfilesViewModel by viewModels {
+        viewModelFactory {
+            initializer {
+                val c = container
+                ProfilesViewModel(
+                    portal = { withContext(Dispatchers.IO) { c.portal() } },
+                    store = { c.profiles() },
+                    // The session changed: have the home screen re-read the portal (its stale quota is already dropped).
+                    onPortalChanged = { home.refresh(force = true) },
+                    defaultAlias = { getString(R.string.profile_default_alias, it) },
+                )
+            }
+        }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         val vm = home
+        val profilesVm = profiles
         val themeSettings = container.themeSettings
         setContent {
             val mode by themeSettings.mode.collectAsStateWithLifecycle(ThemeMode.SYSTEM)
@@ -65,15 +83,27 @@ class MainActivity : ComponentActivity() {
             YurtNetTheme(darkTheme = dark) {
                 val state by vm.ui.collectAsStateWithLifecycle()
                 LifecycleEventEffect(Lifecycle.Event.ON_START) { vm.refresh() }
-                YurtNetNavHost { navigate ->
-                    HomeScreen(
-                        state = state,
-                        onConnect = vm::connect,
-                        onDisconnect = vm::disconnect,
-                        onSelectProfile = vm::selectProfile,
-                        onNavigate = navigate,
-                    )
-                }
+                YurtNetNavHost(
+                    home = { navigate ->
+                        HomeScreen(
+                            state = state,
+                            onConnect = vm::connect,
+                            onDisconnect = vm::disconnect,
+                            onSelectProfile = vm::selectProfile,
+                            onNavigate = navigate,
+                        )
+                    },
+                    profiles = { onBack ->
+                        val profilesState by profilesVm.ui.collectAsStateWithLifecycle()
+                        ProfilesScreen(
+                            state = profilesState,
+                            onAdd = profilesVm::add,
+                            onRemove = profilesVm::remove,
+                            onSwitch = profilesVm::switchTo,
+                            onBack = onBack,
+                        )
+                    },
+                )
             }
         }
     }

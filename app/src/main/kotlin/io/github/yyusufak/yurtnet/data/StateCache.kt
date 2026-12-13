@@ -36,6 +36,14 @@ class StateCache(private val dataStore: DataStore<Preferences>) {
         }
     }
 
+    /** Forgets the cached quota, e.g. when the selected profile changes (the cache is not per profile). */
+    suspend fun clear() {
+        dataStore.edit {
+            it.remove(STATE)
+            it.remove(AT)
+        }
+    }
+
     /** Emits null when nothing is cached or the cached data cannot be parsed. */
     fun last(): Flow<Pair<PortalState.LoggedIn, Long>?> = dataStore.data.map { prefs ->
         val raw = prefs[STATE] ?: return@map null

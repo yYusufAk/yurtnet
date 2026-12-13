@@ -38,11 +38,15 @@ enum class Route(@StringRes val title: Int) {
 
 /** Plain state-based navigation: one level deep, system back returns home. No extra dependency. */
 @Composable
-fun YurtNetNavHost(home: @Composable (onNavigate: (Route) -> Unit) -> Unit) {
+fun YurtNetNavHost(
+    home: @Composable (onNavigate: (Route) -> Unit) -> Unit,
+    profiles: @Composable (onBack: () -> Unit) -> Unit,
+) {
     var route by rememberSaveable { mutableStateOf(Route.HOME) }
     BackHandler(enabled = route != Route.HOME) { route = Route.HOME }
     when (route) {
         Route.HOME -> home { route = it }
+        Route.PROFILES -> profiles { route = Route.HOME }
         else -> PlaceholderScreen(route.title) { route = Route.HOME }
     }
 }
