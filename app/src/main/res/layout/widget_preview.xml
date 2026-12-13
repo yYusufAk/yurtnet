@@ -36,7 +36,9 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginTop="4dp"
-            android:text="@string/widget_just_now"
+            android:text="14:32"
+            tools:ignore="HardcodedText"
+            xmlns:tools="http://schemas.android.com/tools"
             android:textColor="#4A4739"
             android:textSize="11sp" />
     </LinearLayout>

@@ -16,6 +16,7 @@ import androidx.work.workDataOf
 import io.github.yyusufak.yurtnet.AppContainer
 import io.github.yyusufak.yurtnet.YurtNetApp
 import io.github.yyusufak.yurtnet.data.AppSettings
+import io.github.yyusufak.yurtnet.widget.WidgetStatus
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -109,6 +110,7 @@ class AutoLoginWorker(context: Context, params: WorkerParameters) : CoroutineWor
         val runner = ManualConnectRunner(
             selectedProfile = container::selectedProfile,
             isLocked = lock::isLocked,
+            isGsb = { withContext(Dispatchers.IO) { container.gsbDetector.gsbNetwork() != null } },
             login = { profile ->
                 container.reconnectLogin(
                     // Kes must not block a login the user asked for; a success lifts it (onLoggedIn).
@@ -125,10 +127,19 @@ class AutoLoginWorker(context: Context, params: WorkerParameters) : CoroutineWor
             },
             onWrongPassword = { StatusNotification.showWrongPassword(applicationContext) },
         )
+        // "Bağlanıyor…" is always lifted again, with a short hint when nothing came of the tap.
+        var status = WidgetStatus.FAILED
         try {
-            runner.run()
+            status = when (runner.run()) {
+                ManualConnectOutcome.SUCCESS, ManualConnectOutcome.WRONG_PASSWORD, ManualConnectOutcome.LOCKED -> WidgetStatus.IDLE
+                ManualConnectOutcome.NOT_ON_GSB -> WidgetStatus.NOT_ON_GSB
+                ManualConnectOutcome.NO_PROFILE, ManualConnectOutcome.FAILED -> WidgetStatus.FAILED
+            }
+        } catch (e: CancellationException) {
+            status = WidgetStatus.IDLE
+            throw e
         } finally {
-            container.updateWidget()
+            container.setWidgetStatus(status, clearAfterMs = if (status == WidgetStatus.IDLE) null else HINT_MS)
         }
         return Result.success()
     }
@@ -147,6 +158,7 @@ class AutoLoginWorker(context: Context, params: WorkerParameters) : CoroutineWor
         private const val KEY_REREGISTER = "reregister"
         private const val KEY_MANUAL = "manual"
         private const val MANUAL_NAME = "manual-connect"
+        private const val HINT_MS = 10_000L
         private const val EVENT_NAME = "auto-login-event"
         private const val BOOT_NAME = "auto-login-boot"
         private const val PERIODIC_NAME = "auto-login-periodic"

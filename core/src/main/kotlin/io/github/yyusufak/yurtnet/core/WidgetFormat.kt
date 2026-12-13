@@ -10,20 +10,15 @@ private fun gigabytes(mb: Double): String {
     return text.removeSuffix(",0")
 }
 
+/** "12,4 / 32 GB": remaining / total, the unit written once (the narrow 2x1 widget drops the label). */
+fun widgetValue(pkg: QuotaPackage): String = "${gigabytes(pkg.remainingMb)} / ${gigabytes(pkg.totalMb)} GB"
+
 /**
- * The widget's one line per package: "Genel 12,4 / 32 GB" (remaining / total, the unit written once). The
- * [label] comes from the string resources ("Genel", "Sosyal"); everything else is plain arithmetic.
+ * The widget's one line per package: "Genel 12,4 / 32 GB". The [label] comes from the string resources
+ * ("Genel", "Sosyal"); everything else is plain arithmetic.
  */
-fun widgetLine(label: String, pkg: QuotaPackage): String =
-    "$label ${gigabytes(pkg.remainingMb)} / ${gigabytes(pkg.totalMb)} GB"
+fun widgetLine(label: String, pkg: QuotaPackage): String = "$label ${widgetValue(pkg)}"
 
 /** Share of the package still left for a progress bar: 0 when there is no total, never outside 0..1. */
 fun quotaFraction(pkg: QuotaPackage): Float =
     if (pkg.totalMb > 0) (pkg.remainingMb / pkg.totalMb).toFloat().coerceIn(0f, 1f) else 0f
-
-/**
- * "3 dk" for "3 dk önce": the largest unit of [formatDuration] only (the widget is not redrawn every second);
- * null while the data is under a minute old (the caller says "Az önce").
- */
-fun elapsedLabel(seconds: Long): String? =
-    if (seconds < 60) null else formatDuration(seconds).split(' ').take(2).joinToString(" ")

@@ -2,7 +2,6 @@ package io.github.yyusufak.yurtnet.core
 
 import java.time.LocalDate
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNull
 import org.junit.Test
 
 class WidgetFormatTest {
@@ -56,14 +55,7 @@ class WidgetFormatTest {
         assertEquals(0.25f, quotaFraction(pkg(PackageType.TOTAL, 4096.0, 1024.0)), 0.0001f)
     }
 
-    @Test fun elapsedLabel() {
-        assertNull(elapsedLabel(0))
-        assertNull(elapsedLabel(59))
-        assertNull(elapsedLabel(-30)) // clock set back: still "just now"
-        assertEquals("1 dk", elapsedLabel(60))
-        assertEquals("3 dk", elapsedLabel(180))
-        assertEquals("3 dk", elapsedLabel(200)) // only the largest unit: the widget is not redrawn every second
-        assertEquals("2 sa", elapsedLabel(7980))
-        assertEquals("1 gün", elapsedLabel(93600))
+    @Test fun valueWithoutLabel() {
+        assertEquals("12,4 / 32 GB", widgetValue(pkg(PackageType.TOTAL, 32 * 1024.0, 12.4 * 1024)))
     }
 }

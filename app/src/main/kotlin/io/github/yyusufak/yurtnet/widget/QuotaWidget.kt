@@ -2,12 +2,13 @@ package io.github.yyusufak.yurtnet.widget
 
 import android.content.Context
 import android.content.Intent
+import android.text.format.DateFormat
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.glance.Button
-import androidx.glance.ButtonDefaults
 import androidx.glance.GlanceId
 import androidx.glance.GlanceModifier
 import androidx.glance.GlanceTheme
@@ -40,62 +41,61 @@ import androidx.glance.text.FontWeight
 import androidx.glance.text.Text
 import androidx.glance.text.TextAlign
 import androidx.glance.text.TextStyle
-import io.github.yyusufak.yurtnet.AppContainer
 import io.github.yyusufak.yurtnet.MainActivity
 import io.github.yyusufak.yurtnet.R
 import io.github.yyusufak.yurtnet.YurtNetApp
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.withContext
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOn
+import java.util.Date
 
 /**
  * Home screen widget: the remaining quota from the cache ([io.github.yyusufak.yurtnet.data.StateCache]) and a
- * Bağlan button. It makes no network request; [AppContainer] redraws it whenever the cache changes.
- * 2x1 shows the general package, 4x1 (wider than [WIDE_MIN]) shows both packages.
+ * Bağlan chip. It makes no network request. The data is read *inside* the composition ([widgetUiFlow]), so a
+ * widget whose Glance session is still alive follows every change by itself; [AppContainer] only calls
+ * `updateAll` so that a widget whose session ended is drawn again.
+ *
+ * Sizes: 2x1 (110 x 40 dp minimum, text only, no progress bar: general package value, Bağlan chip, time of the
+ * fetch; about 44 dp of content, a real 1-cell launcher row is 57 dp or more) and 4x1 (250 dp and wider: both
+ * packages with a progress bar each, chip and time on the right).
  */
 class QuotaWidget : GlanceAppWidget() {
     override val sizeMode = SizeMode.Responsive(setOf(SMALL, WIDE))
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
-        // Disk and Keystore reads happen here, off the main thread, before the content is composed.
-        val ui = withContext(Dispatchers.IO) { loadUi(context) }
+        val container = (context.applicationContext as YurtNetApp).container
+        val labels = WidgetLabels(
+            total = context.getString(R.string.widget_label_total),
+            social = context.getString(R.string.widget_label_social),
+            progressDescription = { line, percent -> context.getString(R.string.widget_progress_description, line, percent) },
+        )
+        val timeFormat = DateFormat.getTimeFormat(context) // follows the phone's 12/24 hour setting
+        val live = widgetUiFlow(
+            cache = container.stateCache.last(),
+            lockedIds = container.credentialLock.lockedIds,
+            selectedId = flow { emitAll(container.profiles().selectedId) }.catch { emit(null) },
+            status = container.widgetStatus,
+            labels = labels,
+            formatTime = { synchronized(timeFormat) { timeFormat.format(Date(it)) } },
+        ).flowOn(Dispatchers.IO).catch { emit(WidgetUi.Empty) } // an unreadable store shows the empty state
+        // The first frame is ready before the content is composed, so nothing flashes empty.
+        val first = try {
+            live.first()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            WidgetUi.Empty
+        }
         provideContent {
+            val ui by live.collectAsState(first)
             GlanceTheme(colors = YurtNetGlanceColors) {
                 WidgetContent(ui, wide = LocalSize.current.width >= WIDE_MIN)
             }
         }
-    }
-
-    private suspend fun loadUi(context: Context): WidgetUi {
-        val labels = WidgetLabels(
-            total = context.getString(R.string.widget_label_total),
-            social = context.getString(R.string.widget_label_social),
-            justNow = context.getString(R.string.widget_just_now),
-            ago = { context.getString(R.string.widget_ago, it) },
-            progressDescription = { line, percent -> context.getString(R.string.widget_progress_description, line, percent) },
-        )
-        val cache = try {
-            readCache((context.applicationContext as YurtNetApp).container)
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            null // an unreadable store shows the empty state, which opens the app
-        }
-        return buildWidgetUi(cache, System.currentTimeMillis(), labels)
-    }
-
-    private suspend fun readCache(container: AppContainer): WidgetCache? {
-        val (state, atMs) = container.stateCache.last().first() ?: return null
-        // The lock only decides what the button says; failing to read it must not hide the quota.
-        val locked = try {
-            container.selectedProfile()?.let { container.credentialLock.isLocked(it.id) } ?: false
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            false
-        }
-        return WidgetCache(state.quotas, atMs, locked)
     }
 
     companion object {
@@ -113,7 +113,7 @@ private fun WidgetContent(ui: WidgetUi, wide: Boolean) {
             .appWidgetBackground()
             .background(GlanceTheme.colors.widgetBackground)
             .cornerRadius(16.dp)
-            .padding(horizontal = 12.dp, vertical = 8.dp)
+            .padding(horizontal = 12.dp, vertical = 4.dp)
             .clickable(openApp),
         contentAlignment = Alignment.CenterStart,
     ) {
@@ -128,25 +128,49 @@ private fun WidgetContent(ui: WidgetUi, wide: Boolean) {
     }
 }
 
+/** The short failure hint of the last tap, or null. */
+@Composable
+private fun hint(status: WidgetStatus): String? = when (status) {
+    WidgetStatus.NOT_ON_GSB -> str(R.string.widget_not_on_gsb)
+    WidgetStatus.FAILED -> str(R.string.widget_failed)
+    WidgetStatus.IDLE, WidgetStatus.CONNECTING -> null
+}
+
 @Composable
 private fun SmallBody(ui: WidgetUi.Quota) {
+    val hint = hint(ui.status)
     Column(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        ui.lines.firstOrNull()?.let { QuotaLine(it) }
-        Spacer(GlanceModifier.height(4.dp))
+        // No progress bar here: it would not fit the 40 dp minimum height.
+        val first = ui.lines.firstOrNull()
+        Text(
+            hint ?: first?.value.orEmpty(),
+            GlanceModifier.fillMaxWidth().semantics { first?.let { contentDescription = it.description } },
+            style = TextStyle(
+                color = if (hint != null) GlanceTheme.colors.error else GlanceTheme.colors.onBackground,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Bold,
+            ),
+            maxLines = 1,
+        )
+        Spacer(GlanceModifier.height(2.dp))
         Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                ui.ago,
-                GlanceModifier.defaultWeight(),
-                style = TextStyle(color = GlanceTheme.colors.onSurfaceVariant, fontSize = 11.sp),
-                maxLines = 1,
-            )
-            ConnectArea(ui.locked)
+            ConnectArea(ui)
+            if (!ui.locked) {
+                Spacer(GlanceModifier.width(6.dp))
+                Text(
+                    ui.updated,
+                    GlanceModifier.defaultWeight(),
+                    style = TextStyle(color = GlanceTheme.colors.onSurfaceVariant, fontSize = 11.sp),
+                    maxLines = 1,
+                )
+            }
         }
     }
 }
 
 @Composable
 private fun WideBody(ui: WidgetUi.Quota) {
+    val hint = hint(ui.status)
     Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Column(GlanceModifier.defaultWeight()) {
             ui.lines.forEachIndexed { index, line ->
@@ -156,11 +180,14 @@ private fun WideBody(ui: WidgetUi.Quota) {
         }
         Spacer(GlanceModifier.width(10.dp))
         Column(horizontalAlignment = Alignment.End) {
-            ConnectArea(ui.locked)
-            Spacer(GlanceModifier.height(2.dp))
+            ConnectArea(ui)
+            Spacer(GlanceModifier.height(3.dp))
             Text(
-                ui.ago,
-                style = TextStyle(color = GlanceTheme.colors.onSurfaceVariant, fontSize = 11.sp),
+                hint ?: ui.updated,
+                style = TextStyle(
+                    color = if (hint != null) GlanceTheme.colors.error else GlanceTheme.colors.onSurfaceVariant,
+                    fontSize = 11.sp,
+                ),
                 maxLines = 1,
             )
         }
@@ -179,29 +206,38 @@ private fun QuotaLine(line: WidgetUi.Line) {
             progress = line.fraction,
             modifier = GlanceModifier.fillMaxWidth(),
             color = if (line.fraction < LOW) GlanceTheme.colors.error else GlanceTheme.colors.secondary,
-            backgroundColor = GlanceTheme.colors.surfaceVariant,
+            backgroundColor = TrackColor, // visible on both the light and the dark background
         )
     }
 }
 
-/** Bağlan, or (the profile's password was refused) a text that opens the app: no button logs in with a locked profile. */
+/**
+ * The tap target. Compact text chip instead of the Glance Button (which has a large minimum size):
+ * Bağlan; "Bağlanıyor…" (not tappable) while a run is going; or, when the profile's password was refused, a
+ * text that opens the app, because no button may log in with a locked profile.
+ */
 @Composable
-private fun ConnectArea(locked: Boolean) {
-    if (locked) {
-        Text(
+private fun ConnectArea(ui: WidgetUi.Quota) {
+    val colors = GlanceTheme.colors
+    when {
+        ui.locked -> Text(
             str(R.string.widget_update_password),
             GlanceModifier.clickable(openApp()),
-            style = TextStyle(color = GlanceTheme.colors.error, fontSize = 12.sp, fontWeight = FontWeight.Bold),
+            style = TextStyle(color = colors.error, fontSize = 12.sp, fontWeight = FontWeight.Bold),
             maxLines = 1,
         )
-    } else {
-        Button(
+        ui.status == WidgetStatus.CONNECTING -> Text(
+            str(R.string.widget_connecting),
+            GlanceModifier.padding(vertical = 3.dp),
+            style = TextStyle(color = colors.onBackground, fontSize = 12.sp, fontWeight = FontWeight.Bold),
+            maxLines = 1,
+        )
+        else -> Text(
             str(R.string.action_connect),
-            actionRunCallback<ConnectAction>(),
-            colors = ButtonDefaults.buttonColors(
-                backgroundColor = GlanceTheme.colors.primary,
-                contentColor = GlanceTheme.colors.onPrimary,
-            ),
+            GlanceModifier.background(colors.primary).cornerRadius(14.dp)
+                .padding(horizontal = 10.dp, vertical = 3.dp)
+                .clickable(actionRunCallback<ConnectAction>()),
+            style = TextStyle(color = colors.onPrimary, fontSize = 12.sp, fontWeight = FontWeight.Bold),
             maxLines = 1,
         )
     }

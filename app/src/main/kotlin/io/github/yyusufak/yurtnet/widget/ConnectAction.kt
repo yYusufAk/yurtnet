@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.glance.GlanceId
 import androidx.glance.action.ActionParameters
 import androidx.glance.appwidget.action.ActionCallback
+import io.github.yyusufak.yurtnet.YurtNetApp
 import io.github.yyusufak.yurtnet.service.AutoLoginWorker
 
 /**
@@ -13,6 +14,13 @@ import io.github.yyusufak.yurtnet.service.AutoLoginWorker
  */
 class ConnectAction : ActionCallback {
     override suspend fun onAction(context: Context, glanceId: GlanceId, parameters: ActionParameters) {
-        AutoLoginWorker.enqueueManual(context.applicationContext)
+        val app = context.applicationContext
+        // "Bağlanıyor…" until the run ends; the container lifts it by itself after 2 minutes if the run never reports.
+        (app as YurtNetApp).container.setWidgetStatus(WidgetStatus.CONNECTING, clearAfterMs = CONNECTING_MAX_MS)
+        AutoLoginWorker.enqueueManual(app)
+    }
+
+    private companion object {
+        const val CONNECTING_MAX_MS = 120_000L
     }
 }

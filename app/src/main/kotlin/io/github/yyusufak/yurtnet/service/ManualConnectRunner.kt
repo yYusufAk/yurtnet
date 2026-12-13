@@ -3,7 +3,7 @@ package io.github.yyusufak.yurtnet.service
 import io.github.yyusufak.yurtnet.core.LoginResult
 import io.github.yyusufak.yurtnet.data.Profile
 
-enum class ManualConnectOutcome { NO_PROFILE, LOCKED, SUCCESS, WRONG_PASSWORD, FAILED }
+enum class ManualConnectOutcome { NO_PROFILE, LOCKED, NOT_ON_GSB, SUCCESS, WRONG_PASSWORD, FAILED }
 
 /**
  * One connect the user asked for outside the app (the widget's Bağlan), free of Android so the order of the
@@ -18,6 +18,8 @@ enum class ManualConnectOutcome { NO_PROFILE, LOCKED, SUCCESS, WRONG_PASSWORD, F
 class ManualConnectRunner(
     private val selectedProfile: suspend () -> Profile?,
     private val isLocked: suspend (String) -> Boolean,
+    /** The phone is on the GSB Wi-Fi at all (no portal request is made otherwise). */
+    private val isGsb: suspend () -> Boolean,
     private val login: suspend (Profile) -> LoginResult,
     private val onLoggedIn: suspend (profileId: String) -> Unit,
     private val onWrongPassword: () -> Unit,
@@ -25,6 +27,7 @@ class ManualConnectRunner(
     suspend fun run(): ManualConnectOutcome {
         val profile = selectedProfile() ?: return ManualConnectOutcome.NO_PROFILE
         if (isLocked(profile.id)) return ManualConnectOutcome.LOCKED
+        if (!isGsb()) return ManualConnectOutcome.NOT_ON_GSB
         return when (login(profile)) {
             LoginResult.Success -> {
                 onLoggedIn(profile.id)

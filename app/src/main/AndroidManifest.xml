@@ -69,12 +69,12 @@
         </receiver>
 
         <!--
-          Home screen widget. Exported because the launcher's APPWIDGET_UPDATE has to reach it (the standard
-          app widget setup); the broadcast is protected, and the receiver only redraws from the local cache.
+          Home screen widget. Not exported: the system's widget service (system uid) delivers APPWIDGET_UPDATE with
+          an explicit component, which needs no export; no other app can reach it. It only redraws from the cache.
         -->
         <receiver
             android:name=".widget.QuotaWidgetReceiver"
-            android:exported="true"
+            android:exported="false"
             android:label="@string/app_name">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />

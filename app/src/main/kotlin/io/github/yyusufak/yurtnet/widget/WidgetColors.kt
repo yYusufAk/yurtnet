@@ -2,6 +2,7 @@ package io.github.yyusufak.yurtnet.widget
 
 import androidx.compose.ui.graphics.Color
 import androidx.glance.color.ColorProvider
+import androidx.glance.unit.ColorProvider as GlanceColor
 import androidx.glance.color.ColorProviders
 import androidx.glance.color.colorProviders
 import io.github.yyusufak.yurtnet.ui.theme.BadDark
@@ -18,6 +19,12 @@ import io.github.yyusufak.yurtnet.ui.theme.OkDark
 import io.github.yyusufak.yurtnet.ui.theme.OkLight
 
 private fun day(light: Color, dark: Color) = ColorProvider(day = light, night = dark)
+
+/** Progress track: the text colour at low alpha, so it stays visible on the cream and on the dark background. */
+internal val TrackColor: GlanceColor = ColorProvider(
+    day = LightOnSurface.copy(alpha = 0.18f),
+    night = DarkOnSurface.copy(alpha = 0.28f),
+)
 
 /**
  * The app's palette as a Glance theme. Glance resolves day/night against the system's dark mode when the

@@ -13,6 +13,7 @@ class ManualConnectRunnerTest {
     private class Rig(
         var profile: Profile? = null,
         var locked: Boolean = false,
+        var onGsb: Boolean = true,
         var login: LoginResult = LoginResult.Success,
     ) {
         val events = mutableListOf<String>()
@@ -20,6 +21,7 @@ class ManualConnectRunnerTest {
         fun runner() = ManualConnectRunner(
             selectedProfile = { profile },
             isLocked = { events += "locked?"; locked },
+            isGsb = { events += "gsb?"; onGsb },
             login = { events += "login:${it.id}"; login },
             onLoggedIn = { events += "loggedIn:$it" },
             onWrongPassword = { events += "wrongPassword" },
@@ -38,23 +40,29 @@ class ManualConnectRunnerTest {
         assertEquals(listOf("locked?"), r.events)
     }
 
+    @Test fun notOnGsbNeverLogsIn() = runTest {
+        val r = Rig(profile = alice, onGsb = false)
+        assertEquals(ManualConnectOutcome.NOT_ON_GSB, r.runner().run())
+        assertEquals(listOf("locked?", "gsb?"), r.events)
+    }
+
     @Test fun successLiftsPauseAndAttemptsThroughOnLoggedIn() = runTest {
         val r = Rig(profile = alice)
         assertEquals(ManualConnectOutcome.SUCCESS, r.runner().run())
-        assertEquals(listOf("locked?", "login:a", "loggedIn:a"), r.events)
+        assertEquals(listOf("locked?", "gsb?", "login:a", "loggedIn:a"), r.events)
     }
 
     @Test fun wrongPasswordRaisesTheAlertAndNothingElse() = runTest {
         val r = Rig(profile = alice, login = LoginResult.WrongCredentials("x"))
         assertEquals(ManualConnectOutcome.WRONG_PASSWORD, r.runner().run())
-        assertEquals(listOf("locked?", "login:a", "wrongPassword"), r.events)
+        assertEquals(listOf("locked?", "gsb?", "login:a", "wrongPassword"), r.events)
     }
 
     @Test fun rejectedAndErrorAreAFailureWithoutSideEffects() = runTest {
         for (result in listOf(LoginResult.Rejected("no"), LoginResult.Error(IOException("x")))) {
             val r = Rig(profile = alice, login = result)
             assertEquals(ManualConnectOutcome.FAILED, r.runner().run())
-            assertEquals(listOf("locked?", "login:a"), r.events)
+            assertEquals(listOf("locked?", "gsb?", "login:a"), r.events)
         }
     }
 }

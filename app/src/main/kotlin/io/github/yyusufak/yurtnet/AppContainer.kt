@@ -37,11 +37,15 @@ import io.github.yyusufak.yurtnet.service.ReconnectTrigger
 import io.github.yyusufak.yurtnet.service.StatusNotification
 import io.github.yyusufak.yurtnet.service.WifiWatch
 import io.github.yyusufak.yurtnet.widget.QuotaWidget
+import io.github.yyusufak.yurtnet.widget.WidgetStatus
 import androidx.glance.appwidget.updateAll
 import java.io.File
 import java.io.IOException
 import android.os.SystemClock
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.channels.BufferOverflow
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Deferred
@@ -98,6 +102,12 @@ class AppContainer(context: Context) {
         QuotaNotifier.create(appContext, appSettings, SentAlerts(dataStore))
     }
 
+    /** Something the widget shows may have changed (see the triggers in `init`). */
+    private val widgetDirty = MutableSharedFlow<Unit>(extraBufferCapacity = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
+
+    /** What the last tap on the widget's Bağlan is doing or did (memory only: it is meaningless after a restart). */
+    val widgetStatus = MutableStateFlow(WidgetStatus.IDLE)
+
     init {
         // Every freshly fetched quota (home screen, reconnect service, ...) ends in StateCache.save: this
         // one collector sees them all. The cached value read at start-up is not a save, so it never alerts.
@@ -112,13 +122,19 @@ class AppContainer(context: Context) {
                 }
             }
         }
-        // The home screen widget shows the cached quota: redraw it after every save and after the cache was
-        // emptied (profile switch). All work happens on the IO scope; nothing runs on the main thread here.
+        // The home screen widget collects its data itself while it is live; these triggers only make sure a
+        // widget whose session ended is drawn again. They all end in [refreshWidget], which coalesces them.
         scope.launch(start = CoroutineStart.UNDISPATCHED) {
-            stateCache.saved.collect { updateWidget() }
+            stateCache.saved.collect { refreshWidget() }
         }
         scope.launch(start = CoroutineStart.UNDISPATCHED) {
-            stateCache.cleared.collect { updateWidget() }
+            stateCache.cleared.collect { refreshWidget() }
+        }
+        scope.launch(start = CoroutineStart.UNDISPATCHED) {
+            widgetDirty.collect {
+                updateWidget()
+                delay(WIDGET_COALESCE_MS) // changes meanwhile (save + lock + status in a burst) become one more redraw
+            }
         }
         // App-wide, for as long as the process lives: every probe is recorded whoever made it. UNDISPATCHED
         // subscribes before the constructor returns, so no sample emitted right after can be missed.
@@ -136,7 +152,7 @@ class AppContainer(context: Context) {
     }
 
     /** Redraws every placed [QuotaWidget] from the cache; it can never disturb the caller. */
-    suspend fun updateWidget() {
+    private suspend fun updateWidget() {
         try {
             QuotaWidget().updateAll(appContext)
         } catch (e: CancellationException) {
@@ -146,9 +162,20 @@ class AppContainer(context: Context) {
         }
     }
 
-    /** Fire-and-forget [updateWidget] for changes the cache does not announce (the wrong-password lock). */
+    /** The one way to ask for a redraw; bursts are coalesced and nothing here blocks the caller. */
     fun refreshWidget() {
-        scope.launch { updateWidget() }
+        widgetDirty.tryEmit(Unit)
+    }
+
+    /** Sets the widget's connect [status]; a non-null [clearAfterMs] puts it back to idle unless it changed meanwhile. */
+    fun setWidgetStatus(status: WidgetStatus, clearAfterMs: Long? = null) {
+        widgetStatus.value = status
+        refreshWidget()
+        if (clearAfterMs == null) return
+        scope.launch {
+            delay(clearAfterMs)
+            if (widgetStatus.compareAndSet(status, WidgetStatus.IDLE)) refreshWidget()
+        }
     }
 
     /** Writes the waiting samples to disk (the service is stopping). */
@@ -318,5 +345,9 @@ class AppContainer(context: Context) {
                 .build()
             PortalClient(http, cookies)
         }
+    }
+
+    private companion object {
+        const val WIDGET_COALESCE_MS = 500L
     }
 }
