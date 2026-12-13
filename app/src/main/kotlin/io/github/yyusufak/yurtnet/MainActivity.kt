@@ -131,7 +131,7 @@ class MainActivity : ComponentActivity() {
                             // The button was pressed in the foreground: go straight to the permission screen.
                             if (outcome == UpdateOutcome.PERMISSION_NEEDED) {
                                 try {
-                                    startActivity(UpdateNotification.unknownAppsSettings(applicationContext))
+                                    applicationContext.startActivity(UpdateNotification.unknownAppsSettings(applicationContext))
                                 } catch (e: ActivityNotFoundException) {
                                     // The message still tells what to allow.
                                 }

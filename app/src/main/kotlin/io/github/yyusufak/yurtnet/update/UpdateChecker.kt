@@ -259,17 +259,28 @@ class UpdateRunner(
     private val dir: File,
     private val manual: Boolean = false,
     private val failedTag: () -> String? = { null },
+    /** Called with the tag when the installer rejects the APK for good (wrong package, not newer, changed on disk). */
+    private val rememberFailure: (tag: String) -> Unit = {},
     private val install: (apk: File, release: Release) -> Unit,
 ) {
     suspend fun run(): UpdateOutcome = lock.withLock {
         // Half downloads of a run that was killed; safe to remove here, nobody else is running.
-        dir.listFiles()?.filter { it.name.endsWith(".part") }?.forEach { it.delete() }
+        pruneOldFiles()
         when (val c = source.check(localVersion)) {
             CheckResult.NoRelease, CheckResult.UpToDate -> UpdateOutcome.UP_TO_DATE
             CheckResult.Invalid -> UpdateOutcome.REJECTED
             is CheckResult.Failed -> UpdateOutcome.NETWORK_ERROR
             is CheckResult.Available ->
                 if (!manual && c.release.tag == failedTag()) UpdateOutcome.UP_TO_DATE else fetchAndInstall(c.release)
+        }
+    }
+
+    /** Half downloads of a killed run and APKs of versions already installed (or older); nothing else is running. */
+    private fun pruneOldFiles() {
+        val running = UpdateChecker.runningVersion(localVersion)
+        dir.listFiles()?.forEach { f ->
+            val version = APK_NAME.matchEntire(f.name)?.groupValues?.get(1)
+            if (f.name.endsWith(".part") || (version != null && !isNewer(version, running))) f.delete()
         }
     }
 
@@ -293,6 +304,7 @@ class UpdateRunner(
             UpdateOutcome.PERMISSION_NEEDED // the verified file stays for the next try
         } catch (e: UpdateRejectedException) {
             file.delete()
+            rememberFailure(release.tag) // deterministic: the same APK would be rejected again tomorrow
             UpdateOutcome.REJECTED
         } catch (e: Exception) {
             if (e is kotlinx.coroutines.CancellationException) throw e
@@ -303,5 +315,6 @@ class UpdateRunner(
 
     private companion object {
         val lock = Mutex()
+        val APK_NAME = Regex("""yurtnet-(\d+(?:\.\d+)*)\.apk""")
     }
 }

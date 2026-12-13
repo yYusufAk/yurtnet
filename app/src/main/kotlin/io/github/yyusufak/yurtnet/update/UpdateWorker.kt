@@ -1,6 +1,7 @@
 package io.github.yyusufak.yurtnet.update
 
 import android.content.Context
+import android.content.pm.PackageInstaller
 import android.content.pm.ServiceInfo
 import android.os.Build
 import androidx.work.BackoffPolicy
@@ -45,6 +46,7 @@ class UpdateWorker(context: Context, params: WorkerParameters) : CoroutineWorker
             dir = File(applicationContext.cacheDir, CACHE_DIR),
             manual = manual,
             failedTag = { memory.failed()?.tag },
+            rememberFailure = { memory.recordFailure(FailedUpdate(it, PackageInstaller.STATUS_FAILURE_INVALID)) },
             install = UpdateInstaller(applicationContext, memory)::install,
         )
         val outcome = runner.run()

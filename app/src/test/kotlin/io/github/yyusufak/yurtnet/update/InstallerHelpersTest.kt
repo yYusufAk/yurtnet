@@ -2,6 +2,7 @@ package io.github.yyusufak.yurtnet.update
 
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
+import java.io.IOException
 import java.security.MessageDigest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -36,5 +37,22 @@ class InstallerHelpersTest {
         assertFalse(isUpdateOf("com.evil", 99, us, 1))
         assertFalse(isUpdateOf(null, 99, us, 1))
         assertEquals(false, isUpdateOf("", 99, us, 1))
+    }
+
+    @Test fun abandonRunsForEveryKindOfFailureAndTheErrorPropagates() {
+        val errors = listOf(UpdateRejectedException("x"), IOException("io"), IllegalStateException("bug"))
+        for (e in errors) {
+            var abandoned = 0
+            try {
+                abandonOnFailure(abandon = { abandoned++ }) { throw e }
+                fail("expected exception")
+            } catch (caught: Exception) {
+                assertEquals(e, caught)
+            }
+            assertEquals(e.toString(), 1, abandoned)
+        }
+        var abandoned = 0
+        assertEquals(5, abandonOnFailure(abandon = { abandoned++ }) { 5 })
+        assertEquals(0, abandoned)
     }
 }

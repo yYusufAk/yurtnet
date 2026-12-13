@@ -66,7 +66,7 @@ class UpdateInstaller(
             }
         }
         val id = installer.createSession(params)
-        try {
+        abandonOnFailure(abandon = { abandon(installer, id) }) {
             installer.openSession(id).use { session ->
                 session.openWrite("yurtnet.apk", 0, apk.length()).use { out ->
                     // Hashed again on the way in: the file sat in the cache since it was verified.
@@ -76,12 +76,6 @@ class UpdateInstaller(
                 memory.beginSession(UpdateSession(id, release.tag, apk.name))
                 session.commit(statusReceiver(id))
             }
-        } catch (e: IOException) {
-            abandon(installer, id)
-            throw e
-        } catch (e: RuntimeException) {
-            abandon(installer, id)
-            throw e
         }
     }
 
@@ -123,6 +117,16 @@ class UpdateInstaller(
             intent,
             PendingIntent.FLAG_UPDATE_CURRENT or mutable,
         ).intentSender
+    }
+}
+
+/** Runs [block]; whatever it throws (an I/O error, a rejected APK, a bug) first calls [abandon], then propagates. */
+internal inline fun <T> abandonOnFailure(abandon: () -> Unit, block: () -> T): T {
+    try {
+        return block()
+    } catch (e: Exception) {
+        abandon()
+        throw e
     }
 }
 

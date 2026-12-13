@@ -65,6 +65,14 @@ class InstallActionTest {
         assertEquals(FailedUpdate("v1.1.0", PackageInstaller.STATUS_FAILURE_INCOMPATIBLE), memory.failed())
     }
 
+    @Test fun storageFailureIsNotRememberedButStillCleansUp() {
+        memory.beginSession(session)
+        handler.handle(7, PackageInstaller.STATUS_FAILURE_STORAGE) { log += "ask" }
+        assertEquals(listOf("cancel", "delete:yurtnet-1.1.0.apk"), log)
+        assertNull(memory.session())
+        assertNull(memory.failed())
+    }
+
     @Test fun successForgetsEarlierFailure() {
         memory.recordFailure(FailedUpdate("v1.0.5", PackageInstaller.STATUS_FAILURE_ABORTED))
         memory.beginSession(session)

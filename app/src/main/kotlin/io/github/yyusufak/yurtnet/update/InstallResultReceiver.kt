@@ -30,7 +30,8 @@ enum class InstallAction {
 /**
  * Applies one install status. Only a status of the session recorded in [memory] counts: the late "aborted" of a
  * session the installer replaced must neither delete the fresh verified APK nor cancel its notification.
- * A failed session's release is remembered, so automatic checks skip it until a newer one appears.
+ * A failed session's release is remembered, so automatic checks skip it until a newer one appears (except after
+ * a storage failure, which is not a property of the release).
  */
 class InstallResultHandler(
     private val memory: UpdateMemory,
@@ -47,7 +48,12 @@ class InstallResultHandler(
         cancelReady()
         deleteApk(session.fileName)
         memory.clearSession()
-        if (action == InstallAction.DONE) memory.clearFailure() else memory.recordFailure(FailedUpdate(session.tag, status))
+        when {
+            action == InstallAction.DONE -> memory.clearFailure()
+            // Low storage passes: the same release may install fine tomorrow.
+            status == PackageInstaller.STATUS_FAILURE_STORAGE -> Unit
+            else -> memory.recordFailure(FailedUpdate(session.tag, status))
+        }
     }
 }
 

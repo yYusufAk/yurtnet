@@ -33,12 +33,14 @@ class UpdateRunnerTest {
     }
 
     private val installed = mutableListOf<Pair<File, Release>>()
+    private val remembered = mutableListOf<String>()
+
     private fun runner(
         source: FakeSource,
         manual: Boolean = false,
         failedTag: String? = null,
         install: (File, Release) -> Unit = { f, r -> installed += f to r },
-    ) = UpdateRunner(source, "0.1.0", tmp.root, manual, { failedTag }, install)
+    ) = UpdateRunner(source, "0.1.0", tmp.root, manual, { failedTag }, { remembered += it }, install)
 
     @Test fun availableDownloadsAndHandsTheApkToTheInstaller() = runTest {
         val src = FakeSource({ CheckResult.Available(release) })
@@ -164,5 +166,33 @@ class UpdateRunnerTest {
         gate.complete(Unit)
         awaitAll(a, b)
         assertEquals(listOf("check1", "download1", "download1-done", "check2"), events)
+    }
+
+    @Test fun installerRejectionIsRememberedSoTomorrowDoesNotDownloadAgain() = runTest {
+        val src = FakeSource({ CheckResult.Available(release) })
+        runner(src, install = { _, _ -> throw UpdateRejectedException("wrong package") }).run()
+        assertEquals(listOf("v1.1.0"), remembered)
+    }
+
+    @Test fun otherFailuresAreNotRemembered() = runTest {
+        val src = FakeSource({ CheckResult.Available(release) })
+        runner(src, install = { _, _ -> throw SecurityException("no") }).run()
+        runner(src, install = { _, _ -> throw InstallPermissionNeededException() }).run()
+        runner(src).run()
+        assertEquals(emptyList<String>(), remembered)
+    }
+
+    @Test fun apksOfInstalledOrOlderVersionsArePrunedAtRunStart() = runTest {
+        for (n in listOf("yurtnet-0.1.0.apk", "yurtnet-0.0.9.apk", "yurtnet-0.1.apk", "yurtnet-1.1.0.apk", "notes.txt")) {
+            File(tmp.root, n).writeText("x")
+        }
+        runner(FakeSource({ CheckResult.UpToDate })).run()
+        assertEquals(listOf("notes.txt", "yurtnet-1.1.0.apk"), tmp.root.list()!!.sorted())
+    }
+
+    @Test fun pruneUsesTheVersionWithoutADebugSuffix() = runTest {
+        File(tmp.root, "yurtnet-0.1.0.apk").writeText("x")
+        UpdateRunner(FakeSource({ CheckResult.UpToDate }), "0.1.0-debug", tmp.root, install = { _, _ -> }).run()
+        assertEquals(emptyList<String>(), tmp.root.list()!!.toList())
     }
 }
