@@ -31,6 +31,8 @@ import io.github.yyusufak.yurtnet.ui.activity.ActivityViewModel
 import io.github.yyusufak.yurtnet.ui.home.HomeScreen
 import io.github.yyusufak.yurtnet.ui.home.HomeViewModel
 import io.github.yyusufak.yurtnet.ui.profiles.ProfilesScreen
+import io.github.yyusufak.yurtnet.ui.quality.QualityScreen
+import io.github.yyusufak.yurtnet.ui.quality.QualityViewModel
 import io.github.yyusufak.yurtnet.ui.profiles.ProfilesViewModel
 import io.github.yyusufak.yurtnet.ui.settings.SettingsScreen
 import io.github.yyusufak.yurtnet.ui.settings.SettingsViewModel
@@ -62,7 +64,7 @@ class MainActivity : ComponentActivity() {
                     portal = { withContext(Dispatchers.IO) { c.portal() } },
                     profiles = { c.profiles() },
                     cache = c.stateCache,
-                    probe = { withContext(Dispatchers.IO) { c.connectivityProbe.probe() } },
+                    probe = { withContext(Dispatchers.IO) { c.probeAndRecord() } },
                     clock = System::currentTimeMillis,
                     gate = c.portalGate,
                     portalChanged = c.portalChanged,
@@ -138,6 +140,19 @@ class MainActivity : ComponentActivity() {
                             }
                         }
                     },
+                )
+            }
+        }
+    }
+
+    // Created on first use. Only the container is captured; the store reads its file lazily on IO.
+    private val quality: QualityViewModel by viewModels {
+        viewModelFactory {
+            initializer {
+                val c = (application as YurtNetApp).container
+                QualityViewModel(
+                    load = { c.qualityStore.buckets() },
+                    clear = { c.qualityStore.clear() },
                 )
             }
         }
@@ -252,6 +267,13 @@ class MainActivity : ComponentActivity() {
                             onCancelSpeedTest = settingsVm::cancelSpeedTest,
                             onBack = onBack,
                         )
+                    },
+                    quality = { onBack ->
+                        val qualityVm = quality
+                        val qualityState by qualityVm.ui.collectAsStateWithLifecycle()
+                        // Samples keep arriving while the app is in the background: read again on entering.
+                        LaunchedEffect(Unit) { qualityVm.refresh() }
+                        QualityScreen(state = qualityState, onClear = qualityVm::clearHistory, onBack = onBack)
                     },
                 )
             }

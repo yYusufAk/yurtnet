@@ -10,11 +10,14 @@ import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.preferencesDataStoreFile
 import io.github.yyusufak.yurtnet.core.PortalApi
 import io.github.yyusufak.yurtnet.core.PortalClient
+import io.github.yyusufak.yurtnet.core.Probe
+import io.github.yyusufak.yurtnet.core.Sample
 import io.github.yyusufak.yurtnet.data.AppSettings
 import io.github.yyusufak.yurtnet.data.CredentialLock
 import io.github.yyusufak.yurtnet.data.KeystoreCrypto
 import io.github.yyusufak.yurtnet.data.PrefsCookieStore
 import io.github.yyusufak.yurtnet.data.ProfileRepository
+import io.github.yyusufak.yurtnet.data.QualityStore
 import io.github.yyusufak.yurtnet.data.StateCache
 import io.github.yyusufak.yurtnet.data.ThemeSettings
 import io.github.yyusufak.yurtnet.net.ConnectivityProbe
@@ -27,13 +30,17 @@ import io.github.yyusufak.yurtnet.service.ReconnectTrigger
 import io.github.yyusufak.yurtnet.service.StatusNotification
 import java.io.File
 import java.io.IOException
+import android.os.SystemClock
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.async
+import kotlinx.coroutines.launch
 
 /** Hand-wired dependencies, one per process. Every member is lazy so nothing heavy happens at app start. */
 class AppContainer(context: Context) {
@@ -67,6 +74,51 @@ class AppContainer(context: Context) {
 
     /** One entry per connectivity probe of the reconnect service; the quality history (Task 15) collects it. */
     val probeSamples = MutableSharedFlow<ProbeSample>(extraBufferCapacity = 64)
+
+    /** Seven days of 5-minute buckets in `filesDir/quality.json`; the file is read on first use. */
+    val qualityStore: QualityStore by lazy { QualityStore(File(appContext.filesDir, "quality.json")) }
+
+    init {
+        // App-wide, for as long as the process lives: every probe is recorded whoever made it. UNDISPATCHED
+        // subscribes before the constructor returns, so no sample emitted right after can be missed.
+        scope.launch(start = CoroutineStart.UNDISPATCHED) {
+            probeSamples.collect { s ->
+                try {
+                    qualityStore.record(Sample(s.atMs, s.latencyMs?.coerceIn(0L, Int.MAX_VALUE.toLong())?.toInt()))
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    // A history that cannot be kept must never disturb the probing.
+                }
+            }
+        }
+    }
+
+    /** Writes the waiting samples to disk (the service is stopping). */
+    fun flushQuality() {
+        scope.launch { qualityStore.flush() }
+    }
+
+    /**
+     * The home screen's own probe: same check as the service's, recorded in the history too. Not being on a
+     * Wi-Fi network at all says nothing about the Wi-Fi's quality, so that result is not recorded.
+     */
+    suspend fun probeAndRecord(): Probe {
+        val started = SystemClock.elapsedRealtime()
+        val result = try {
+            connectivityProbe.probe()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            probeSamples.tryEmit(ProbeSample(System.currentTimeMillis(), null))
+            throw e
+        }
+        if (result != Probe.NoWifi) {
+            val latency = if (result == Probe.Online) SystemClock.elapsedRealtime() - started else null
+            probeSamples.tryEmit(ProbeSample(System.currentTimeMillis(), latency))
+        }
+        return result
+    }
 
     /** Starts and stops the reconnect service; remembers a deliberate disconnect. */
     val reconnectTrigger: ReconnectTrigger by lazy {

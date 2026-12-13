@@ -1,0 +1,39 @@
+package io.github.yyusufak.yurtnet.ui.quality
+
+import java.time.Instant
+import java.time.ZoneId
+import java.util.Locale
+
+private val Turkish: Locale = Locale.forLanguageTag("tr-TR")
+
+/** A ratio (0..1) as a percentage without the sign: "3", "3,5", "0,4"; one decimal below 10 %. */
+fun formatPercent(ratio: Double): String {
+    val pct = ratio * 100
+    if (pct >= 9.95) return String.format(Turkish, "%.0f", pct)
+    val s = String.format(Turkish, "%.1f", pct)
+    return s.removeSuffix(",0")
+}
+
+/** The chart's top value: 50, 100, 200, 500, 1000, 2000, ... the smallest of these that holds [maxMs]. */
+fun niceAxisMax(maxMs: Int): Int {
+    var unit = 10
+    while (true) {
+        for (m in intArrayOf(5, 10, 20, 50)) {
+            val candidate = unit * m
+            if (candidate >= maxMs) return candidate
+        }
+        unit *= 10
+    }
+}
+
+/** Instants in (startMs, endMs] that are full hours of the day divisible by [stepHours] in [zone]. */
+fun hourTicks(startMs: Long, endMs: Long, zone: ZoneId, stepHours: Int = 6): List<Long> {
+    var t = Instant.ofEpochMilli(startMs).atZone(zone).truncatedTo(java.time.temporal.ChronoUnit.HOURS)
+    val out = ArrayList<Long>()
+    while (t.toInstant().toEpochMilli() <= endMs) {
+        val ms = t.toInstant().toEpochMilli()
+        if (ms > startMs && t.hour % stepHours == 0) out += ms
+        t = t.plusHours(1)
+    }
+    return out
+}

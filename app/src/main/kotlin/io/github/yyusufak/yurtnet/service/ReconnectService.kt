@@ -117,6 +117,7 @@ class ReconnectService : Service() {
         synchronized(this) { destroyed = true }
         clearWatchers()
         scope.cancel()
+        (application as YurtNetApp).container.flushQuality()
         StatusNotification.cancelStatus(this)
         super.onDestroy()
     }

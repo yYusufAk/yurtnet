@@ -172,6 +172,26 @@
     <string name="about_github">github.com/yYusufAk/yurtnet</string>
     <string name="about_license">MIT lisansı</string>
 
+    <!-- Bağlantı kalitesi -->
+    <string name="msg_quality_failed">Geçmiş okunamadı</string>
+    <string name="msg_quality_clear_failed">Geçmiş silinemedi, tekrar dene</string>
+    <string name="quality_empty">Henüz ölçüm yok. Oto-bağlanma açıkken her 30 saniyede bir ölçülür.</string>
+    <string name="quality_chart_title">Son 24 saat</string>
+    <string name="quality_chart_legend">Çizgi: medyan gecikme, kırmızı çubuk: başarısız yoklama</string>
+    <string name="quality_chart_no_data">Son 24 saatte ölçüm yok</string>
+    <string name="quality_summary_day">Son 24 saat: medyan %1$s ms, %%%2$s başarısız</string>
+    <string name="quality_summary_day_no_latency">Son 24 saat: hiç yoklama başarılı olmadı, %%%1$s başarısız</string>
+    <string name="quality_summary_day_none">Son 24 saatte ölçüm yok</string>
+    <string name="quality_axis_ms">%1$s ms</string>
+    <string name="quality_axis_hour">%1$02d:00</string>
+    <string name="quality_worst_hours">En kötü saatler: %1$s</string>
+    <string name="quality_worst_hours_none">En kötü saatler: henüz yeterli ölçüm yok</string>
+    <string name="quality_week_failed">Son 7 gün: %%%1$s başarısız yoklama</string>
+    <string name="quality_privacy">Kayıtlar yalnızca bu telefonda tutulur, 7 gün sonra silinir.</string>
+    <string name="quality_clear">Geçmişi sil</string>
+    <string name="quality_clear_title">Geçmişi sil?</string>
+    <string name="quality_clear_message">Son 7 günün tüm ölçümleri bu telefondan silinir.</string>
+
     <!-- Gezinme -->
     <string name="nav_home">Ana ekran</string>
     <string name="nav_profiles">Profiller</string>
