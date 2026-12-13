@@ -119,9 +119,10 @@ class QualityStoreTest {
     @Test fun clockSetBackStillFlushes() = runTest {
         val s = store()
         s.record(Sample(now, 20))
-        now -= 3 * day // the user set the clock back
+        now -= 1 * min // the clock was set back a little: the first sample must survive, not be pruned as future
         s.record(Sample(now, 30))
         assertTrue("a backwards clock must not postpone the write forever", file().exists())
+        assertEquals("both samples survive", 2, store().buckets().sumOf { it.count })
     }
 
     @Test fun bucketsFromTheFutureAreDropped() = runTest {
@@ -160,6 +161,30 @@ class QualityStoreTest {
         failing = false
         s.flush()
         assertEquals(2, store().buckets().sumOf { it.count }) // old history and new sample both survive
+    }
+
+    @Test fun existingFileThatFailsTheFileCheckIsNotOverwritten() = runTest {
+        val first = store()
+        first.record(Sample(now, 20))
+        first.flush()
+        val before = file().readText()
+
+        var statFails = true
+        val s = QualityStore(file(), clock = { now }, isFile = { !statFails && it.isFile })
+        s.record(Sample(now + 1_000, 40))
+        s.flush()
+        assertEquals(before, file().readText())
+
+        statFails = false
+        s.flush()
+        assertEquals(2, store().buckets().sumOf { it.count })
+    }
+
+    @Test fun pendingSamplesAreCappedWhileTheFileIsUnreadable() = runTest {
+        file().writeText("{}") // exists
+        val s = QualityStore(file(), clock = { now }, readText = { throw java.io.IOException("busy") })
+        repeat(2_500) { s.record(Sample(now + it, 10)) }
+        assertEquals(QualityStore.MAX_PENDING_WHILE_UNREADABLE, s.buckets().sumOf { it.count })
     }
 
     @Test fun clearFailsLoudlyWhenTheFileCannotBeRemoved() = runTest {

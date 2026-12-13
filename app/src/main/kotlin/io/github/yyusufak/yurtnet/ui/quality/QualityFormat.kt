@@ -6,13 +6,15 @@ import java.util.Locale
 
 private val Turkish: Locale = Locale.forLanguageTag("tr-TR")
 
-/** A ratio (0..1) as a percentage without the sign: "3", "3,5", "0,4"; one decimal below 10 %. */
+/**
+ * A ratio (0..1) as a Turkish percentage, sign first: "%3", "%3,5", "%0,4"; one decimal below 10 %.
+ * Between 0 and 0.1 % it reads "<%0,1" so a few failures never look like none.
+ */
 fun formatPercent(ratio: Double): String {
     val pct = ratio * 100
-    if (pct > 0 && pct < 0.1) return "<0,1" // a few failures must not read as none
-    if (pct >= 9.95) return String.format(Turkish, "%.0f", pct)
-    val s = String.format(Turkish, "%.1f", pct)
-    return s.removeSuffix(",0")
+    if (pct > 0 && pct < 0.1) return "<%0,1"
+    if (pct >= 9.95) return "%" + String.format(Turkish, "%.0f", pct)
+    return "%" + String.format(Turkish, "%.1f", pct).removeSuffix(",0")
 }
 
 /** The chart's top value: 50, 100, 200, 500, 1000, 2000, ... the smallest of these that holds [maxMs]. */

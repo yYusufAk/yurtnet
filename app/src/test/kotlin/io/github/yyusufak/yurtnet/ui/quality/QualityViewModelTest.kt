@@ -102,14 +102,14 @@ class QualityViewModelTest {
     }
 
     @Test fun percentFormatting() {
-        assertEquals("0", formatPercent(0.0))
-        assertEquals("0,4", formatPercent(0.004))
-        assertEquals("<0,1", formatPercent(0.0004))
-        assertEquals("0,1", formatPercent(0.001))
-        assertEquals("3", formatPercent(0.03))
-        assertEquals("3,5", formatPercent(0.035))
-        assertEquals("12", formatPercent(0.123))
-        assertEquals("100", formatPercent(1.0))
+        assertEquals("%0", formatPercent(0.0))
+        assertEquals("%0,4", formatPercent(0.004))
+        assertEquals("<%0,1", formatPercent(0.0004))
+        assertEquals("%0,1", formatPercent(0.001))
+        assertEquals("%3", formatPercent(0.03))
+        assertEquals("%3,5", formatPercent(0.035))
+        assertEquals("%12", formatPercent(0.123))
+        assertEquals("%100", formatPercent(1.0))
     }
 
     @Test fun axisMaxIsANiceRoundNumber() {

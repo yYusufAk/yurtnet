@@ -161,10 +161,15 @@ private fun ChartCard(state: QualityUiState) {
     ) {
         Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text(stringResource(R.string.quality_chart_title), style = MaterialTheme.typography.titleSmall)
-            // The chart itself carries the description; the visible line must not be read out a second time.
-            Text(summary, Modifier.clearAndSetSemantics { }, style = MaterialTheme.typography.bodyMedium)
-            // With nothing in the last 24 hours the summary line above already says so.
-            if (state.dayBuckets.isNotEmpty()) {
+            val chartShown = state.dayBuckets.isNotEmpty()
+            // The chart carries the description itself, so the visible line is hidden from TalkBack only then;
+            // with no chart (empty day) this line is the only thing that says so.
+            Text(
+                summary,
+                if (chartShown) Modifier.clearAndSetSemantics { } else Modifier,
+                style = MaterialTheme.typography.bodyMedium,
+            )
+            if (chartShown) {
                 QualityChart(state, Modifier.fillMaxWidth().height(190.dp).semantics { contentDescription = summary })
                 Text(stringResource(R.string.quality_chart_legend), style = MaterialTheme.typography.bodySmall)
             }

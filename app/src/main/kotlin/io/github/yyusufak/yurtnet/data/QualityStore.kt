@@ -28,6 +28,8 @@ class QualityStore(
     private val flushIntervalMs: Long = FLUSH_INTERVAL_MS,
     /** Reads the file's text; replaceable so tests can make reading fail. */
     private val readText: (File) -> String = { it.readText() },
+    /** Whether the path is a regular file; replaceable for tests (a stat can fail transiently). */
+    private val isFile: (File) -> Boolean = { it.isFile },
 ) {
     private val mutex = Mutex()
     private var stored: List<Bucket>? = null
@@ -41,6 +43,10 @@ class QualityStore(
     suspend fun record(sample: Sample) = mutex.withLock {
         load()
         pending += sample
+        // While the file cannot be read nothing is written: keep memory bounded (the newest samples win).
+        if (unreadable && pending.size > MAX_PENDING_WHILE_UNREADABLE) {
+            pending.subList(0, pending.size - MAX_PENDING_WHILE_UNREADABLE).clear()
+        }
         // A clock that went backwards (clock() < lastFlushMs) would otherwise postpone the write indefinitely.
         val sinceFlush = clock() - lastFlushMs
         if (sinceFlush < 0 || sinceFlush >= flushIntervalMs) flushLocked()
@@ -132,7 +138,11 @@ class QualityStore(
      */
     private fun readFile(): List<Bucket> {
         unreadable = false
-        if (!file.isFile) return emptyList()
+        if (!file.exists()) return emptyList() // nothing there yet: writing is fine
+        if (!isFile(file)) {
+            unreadable = true // something is there that we cannot treat as our file: never overwrite it
+            return emptyList()
+        }
         val text = try {
             readText(file)
         } catch (e: IOException) {
@@ -168,5 +178,6 @@ class QualityStore(
 
     companion object {
         const val FLUSH_INTERVAL_MS = 5 * 60_000L
+        const val MAX_PENDING_WHILE_UNREADABLE = 2_000
     }
 }
