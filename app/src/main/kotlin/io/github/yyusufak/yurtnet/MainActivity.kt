@@ -186,13 +186,13 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         if (container.coldStartPending.compareAndSet(true, false)) {
-            // Cold start of the PROCESS (not of every Activity instance: reopening the app in the same process
-            // after Kes must keep the pause). The start probe path (fresh cache) never calls onGsbConfirmed, so
-            // check once here, off the main thread, whether we are on GSB Wi-Fi. A new process means the user
-            // opened the app, which counts as a user action (the pause flag is in memory and starts cleared);
-            // the trigger starts the reconnect service.
+            // Cold start of the PROCESS (not of every Activity instance). The start probe path (fresh cache) never
+            // calls onGsbConfirmed, so check once here, off the main thread, whether we are on GSB Wi-Fi and let
+            // the trigger start the reconnect service. This is a passive sighting: opening the app is not a
+            // reason to log back in after Kes, and the pause is persisted now, so only an explicit Bağlan /
+            // profile connect (onUserConnect) lifts it.
             lifecycleScope.launch(Dispatchers.IO) {
-                if (container.gsbDetector.gsbNetwork() != null) container.reconnectTrigger.onUserConnect()
+                if (container.gsbDetector.gsbNetwork() != null) container.reconnectTrigger.onGsbSeen()
             }
         }
         // The closed-app login's Wi-Fi watch follows both auto-login switches (and survives this activity).

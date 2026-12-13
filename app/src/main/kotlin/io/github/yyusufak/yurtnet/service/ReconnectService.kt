@@ -14,7 +14,7 @@ import android.os.SystemClock
 import androidx.core.content.ContextCompat
 import io.github.yyusufak.yurtnet.AppContainer
 import io.github.yyusufak.yurtnet.YurtNetApp
-import io.github.yyusufak.yurtnet.core.ReconnectPolicy
+import io.github.yyusufak.yurtnet.data.AutoAttempt
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
@@ -31,7 +31,8 @@ import kotlinx.coroutines.withContext
  * Keeps the GSBWIFI session alive: every [INTERVAL_MS] it probes the connection and, when the captive portal
  * has logged us out, logs in again with the selected profile (decisions in [ReconnectLoop]).
  *
- * Runs only while the app saw the GSB network (see [ReconnectTrigger]) and the setting is on. It ends itself
+ * Runs only while the GSB network was seen (by the app, see [ReconnectTrigger], or by the closed-app login, see
+ * [AutoLoginWorker]), the setting is on and the user has not disconnected on purpose (the pause is persisted). It ends itself
  * when the policy says stop (left GSB, wrong password), when the GSB Wi-Fi is lost, when the setting is turned
  * off or when the user disconnects on purpose. Not sticky: a killed process is not resurrected behind the
  * user's back (that would also forget a deliberate disconnect).
@@ -153,7 +154,7 @@ class ReconnectService : Service() {
 
     private suspend fun runLoop() {
         val container = (application as YurtNetApp).container
-        if (container.reconnectTrigger.userPaused || !container.appSettings.autoReconnect.first()) {
+        if (container.reconnectTrigger.isPausedNow() || !container.appSettings.autoReconnect.first()) {
             finish()
             return
         }
@@ -180,7 +181,8 @@ class ReconnectService : Service() {
             finish()
         }
 
-        val loop = buildLoop(container)
+        // Rate limit and back-off continue from the last automatic attempt of any process (the closed-app worker).
+        val loop = buildLoop(container, container.autoAttempts.get())
         while (true) {
             when (val result = loop.step()) {
                 StepResult.Continue -> delay(INTERVAL_MS)
@@ -193,15 +195,16 @@ class ReconnectService : Service() {
         }
     }
 
-    private fun buildLoop(container: AppContainer): ReconnectLoop {
+    private fun buildLoop(container: AppContainer, previous: AutoAttempt): ReconnectLoop {
         val login = container.reconnectLogin()
+        val policy = previous.policy(SystemClock.elapsedRealtime(), System.currentTimeMillis())
         return ReconnectLoop(
-            policy = ReconnectPolicy(),
+            policy = policy,
             probe = { withContext(Dispatchers.IO) { container.connectivityProbe.probe() } },
             profile = container::selectedProfile,
             isLocked = { container.credentialLock.isLocked(it) },
             lock = { container.credentialLock.lock(it) },
-            login = login::login,
+            login = { profile -> login.login(profile).also { container.recordAutoAttempt(it) } },
             onLoggedIn = {
                 // The Activity list has a new row and the home screen's status/quota changed behind its back.
                 container.sessionChanged.tryEmit(Unit)

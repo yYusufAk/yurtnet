@@ -18,9 +18,10 @@ import android.net.NetworkRequest
  * Registering again with an equal PendingIntent (same operation type, request code and an Intent that is
  * `filterEquals`) REPLACES the earlier registration: ConnectivityManager documents that a PendingIntent
  * registration is identified by the PendingIntent, and ConnectivityService removes the existing request for an
- * equal PendingIntent before adding the new one. So [register] is idempotent. A side effect to keep in mind: the
- * system then delivers an event for the networks that already match, so [register] must never be called from the
- * work an event starts (that would make an endless loop of events); only app start and boot do.
+ * equal PendingIntent before adding the new one. So registering is idempotent. A side effect to keep in mind: the
+ * system then delivers an event for the networks that already match, so a forced [register] must never be called
+ * from the work an event starts (that would make an endless loop of events); only boot and app update force it,
+ * and app start registers only when [isRegistered] says it is not.
  */
 object WifiWatch {
     /** Stable: the registration is identified by it, so it must never change between app versions. */
@@ -46,13 +47,35 @@ object WifiWatch {
         .addCapability(NetworkCapabilities.NET_CAPABILITY_NOT_VPN)
         .build()
 
-    /** False when the system refuses (too many requests, no permission): closed-app login then only has the fallback. */
-    fun register(context: Context): Boolean = try {
+    /**
+     * True while our PendingIntent exists in the system (FLAG_NO_CREATE finds it without creating it). It is
+     * created only by [register], cancelled by [unregister] or a failed [register], and lost on reboot, force
+     * stop and update together with the registration itself, so it stands in for "registered".
+     */
+    fun isRegistered(context: Context): Boolean = PendingIntent.getBroadcast(
+        context.applicationContext,
+        REQUEST_CODE,
+        Intent(context.applicationContext, NetworkEventReceiver::class.java),
+        PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_NO_CREATE,
+    ) != null
+
+    /**
+     * Registers the watch. Without [force] nothing happens when it is registered already: re-registering makes the
+     * system deliver events for the networks that match right now, i.e. a needless worker run at every app start.
+     * Boot and app update pass [force] (the system may have forgotten the registration). False when the system
+     * refuses (too many requests, no permission): closed-app login then only has the 15-minute fallback.
+     */
+    fun register(context: Context, force: Boolean = false): Boolean {
         val app = context.applicationContext
-        app.getSystemService(ConnectivityManager::class.java).registerNetworkCallback(request(), pendingIntent(app))
-        true
-    } catch (e: RuntimeException) { // SecurityException, ConnectivityManager.TooManyRequestsException
-        false
+        if (!force && isRegistered(app)) return true
+        val pending = pendingIntent(app)
+        return try {
+            app.getSystemService(ConnectivityManager::class.java).registerNetworkCallback(request(), pending)
+            true
+        } catch (e: RuntimeException) { // SecurityException, ConnectivityManager.TooManyRequestsException
+            pending.cancel() // so isRegistered() does not claim a registration that never happened
+            false
+        }
     }
 
     fun unregister(context: Context) {

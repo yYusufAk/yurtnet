@@ -12,7 +12,9 @@ import io.github.yyusufak.yurtnet.core.PortalApi
 import io.github.yyusufak.yurtnet.core.PortalClient
 import io.github.yyusufak.yurtnet.core.Probe
 import io.github.yyusufak.yurtnet.core.Sample
+import io.github.yyusufak.yurtnet.core.LoginResult
 import io.github.yyusufak.yurtnet.data.AppSettings
+import io.github.yyusufak.yurtnet.data.AutoAttempts
 import io.github.yyusufak.yurtnet.data.CredentialLock
 import io.github.yyusufak.yurtnet.data.KeystoreCrypto
 import io.github.yyusufak.yurtnet.data.PrefsCookieStore
@@ -42,7 +44,9 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.async
@@ -74,6 +78,9 @@ class AppContainer(context: Context) {
     val stateCache: StateCache by lazy { StateCache(dataStore) }
     val themeSettings: ThemeSettings by lazy { ThemeSettings(dataStore) }
     val appSettings: AppSettings by lazy { AppSettings(dataStore) }
+
+    /** When the last automatic login ran and how many failed in a row; shared by the service and the closed-app worker. */
+    val autoAttempts: AutoAttempts by lazy { AutoAttempts(dataStore) }
 
     /** Profiles whose password the portal refused; the reconnect service never logs in with them. */
     val credentialLock: CredentialLock by lazy { CredentialLock(dataStore) }
@@ -161,7 +168,8 @@ class AppContainer(context: Context) {
      * Keeps the Wi-Fi watch (closed-app login, [WifiWatch]) in step with "Düşünce otomatik bağlan" AND "Uygulama
      * kapalıyken de bağlan": registered while both are on, unregistered (and the 15-minute fallback dropped) as
      * soon as either goes off. Called at app start; the collector lives as long as the process, so a switch in
-     * the settings screen is picked up here too. Boot and app update are handled by BootReceiver.
+     * the settings screen is picked up here too. An existing registration is left alone (see [WifiWatch.register]).
+     * Boot and app update are handled by BootReceiver.
      */
     fun startClosedAppAutoLoginSync() {
         if (!closedAppSyncStarted.compareAndSet(false, true)) return
@@ -169,7 +177,8 @@ class AppContainer(context: Context) {
             appSettings.closedAppAutoLogin.collect { enabled ->
                 try {
                     if (enabled) {
-                        WifiWatch.register(appContext)
+                        // Nothing to do when already registered; if the system refuses, check every 15 minutes instead.
+                        if (!WifiWatch.register(appContext)) AutoLoginWorker.scheduleFallback(appContext, appSettings)
                     } else {
                         WifiWatch.unregister(appContext)
                         AutoLoginWorker.dropFallback(appContext, appSettings)
@@ -222,7 +231,15 @@ class AppContainer(context: Context) {
     suspend fun onLoginSucceeded(profileId: String) {
         credentialLock.clear(profileId)
         StatusNotification.cancelWrongPassword(appContext)
+        autoAttempts.clear() // the user acted: earlier automatic failures no longer hold automatic attempts back
         reconnectTrigger.onUserConnect()
+    }
+
+    /** Remembers an automatic login's outcome for the next run's rate limit and back-off (even if cancelled meanwhile). */
+    suspend fun recordAutoAttempt(result: LoginResult) {
+        withContext(NonCancellable) {
+            autoAttempts.set(autoAttempts.get().after(result, System.currentTimeMillis()))
+        }
     }
 
     /** The profile was deleted, or (Task 12) its credentials were edited: its lock no longer applies. */

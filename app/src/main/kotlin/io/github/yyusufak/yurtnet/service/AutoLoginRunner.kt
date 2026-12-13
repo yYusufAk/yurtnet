@@ -1,8 +1,12 @@
 package io.github.yyusufak.yurtnet.service
 
+import io.github.yyusufak.yurtnet.core.Action
 import io.github.yyusufak.yurtnet.core.LoginResult
 import io.github.yyusufak.yurtnet.core.Probe
+import io.github.yyusufak.yurtnet.data.AutoAttempt
 import io.github.yyusufak.yurtnet.data.Profile
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.withContext
 
 enum class AutoLoginOutcome {
     DONE,
@@ -39,6 +43,11 @@ class AutoLoginRunner(
     private val onLoggedIn: () -> Unit,
     /** Result of every service start attempt: the worker keeps the 15-minute fallback in step with it. */
     private val onServiceStart: suspend (started: Boolean) -> Unit,
+    /** The persisted back-off state shared with the service ([AutoAttempt]). */
+    private val loadAttempt: suspend () -> AutoAttempt,
+    private val saveAttempt: suspend (AutoAttempt) -> Unit,
+    /** Wall clock in milliseconds: [AutoAttempt] has to mean the same in every process. */
+    private val wallClock: () -> Long,
 ) {
     suspend fun run(): AutoLoginOutcome {
         val enabled = settingOn()
@@ -50,18 +59,34 @@ class AutoLoginRunner(
         val locked = profile == null || isLocked(profile.id)
         when (AutoLoginDecision.decide(enabled, paused, locked, isGsb, probe)) {
             AutoLoginAction.Nothing -> return AutoLoginOutcome.DONE
-            AutoLoginAction.StartWatch -> Unit
+            AutoLoginAction.StartWatch -> {
+                // Online again: whatever failed before is over (ReconnectPolicy clears its counter on Online too).
+                val attempt = loadAttempt()
+                if (attempt.failures != 0) saveAttempt(attempt.copy(failures = 0))
+            }
             AutoLoginAction.LogIn -> {
-                val result = tryLogin(checkNotNull(profile)) ?: return AutoLoginOutcome.RETRY
-                when (result) {
-                    is LoginResult.WrongCredentials -> {
-                        onWrongPassword()
-                        return AutoLoginOutcome.DONE
+                val attempt = loadAttempt()
+                // Too many automatic failures in a row: nothing more happens by itself, not even the service
+                // (it would try again), until the user connects on purpose or a login/probe succeeds.
+                if (attempt.gaveUp()) return AutoLoginOutcome.DONE
+                val now = wallClock()
+                // Same rate limit and back-off as the service, continued from the last attempt of any process.
+                val mayLogIn = attempt.policy(now, now).next(Probe.CaptivePortal, null, now) == Action.Login
+                if (mayLogIn) {
+                    val result = tryLogin(checkNotNull(profile)) ?: return AutoLoginOutcome.RETRY
+                    when (result) {
+                        is LoginResult.WrongCredentials -> {
+                            onWrongPassword()
+                            return AutoLoginOutcome.DONE
+                        }
+                        LoginResult.Success -> onLoggedIn()
+                        // A failed attempt is not fatal: the service has the back-off for retrying.
+                        is LoginResult.Rejected, is LoginResult.Error -> Unit
                     }
-                    LoginResult.Success -> onLoggedIn()
-                    // A failed attempt is not fatal: the service has the back-off for retrying.
-                    is LoginResult.Rejected, is LoginResult.Error -> Unit
+                    // Recorded even if the work is cancelled right now: the next run must see this attempt.
+                    withContext(NonCancellable) { saveAttempt(attempt.after(result, wallClock())) }
                 }
+                // Inside the rate-limit window the service takes over; its first step honours the same state.
             }
         }
         onServiceStart(startService())

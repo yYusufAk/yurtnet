@@ -32,7 +32,7 @@ class AppSettings(private val dataStore: DataStore<Preferences>) {
         dataStore.edit { it[QUOTA_ALERTS] = enabled }
     }
 
-    /** "Uygulama kapalıyken de bağlan": connect on its own while the app is closed (Task 17 reads it). On by default. */
+    /** "Uygulama kapalıyken de bağlan": connect on its own while the app is closed; with [autoReconnect] it forms [closedAppAutoLogin]. On by default. */
     val autoConnectWhenClosed: Flow<Boolean> = dataStore.data.map { it[AUTO_CONNECT_WHEN_CLOSED] ?: true }
 
     suspend fun setAutoConnectWhenClosed(enabled: Boolean) {

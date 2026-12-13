@@ -127,4 +127,26 @@ class ReconnectPolicyTest {
         assertEquals(Action.Login, p.next(Probe.CaptivePortal, null, now + 61 * sec))
         assertEquals(Action.Wait, p.next(Probe.CaptivePortal, LoginResult.Success, now + 100 * sec))
     }
+
+    @Test fun restoredAttemptKeepsTheMinimumInterval() {
+        val p = ReconnectPolicy()
+        p.restore(lastAttemptAtMs = 100 * sec, consecutiveFailures = 0)
+        assertEquals(Action.Wait, p.next(Probe.CaptivePortal, null, 130 * sec))
+        assertEquals(Action.Login, p.next(Probe.CaptivePortal, null, 161 * sec))
+    }
+
+    @Test fun restoredFailuresBackOffLikeLiveOnes() {
+        val p = ReconnectPolicy()
+        p.restore(lastAttemptAtMs = 0, consecutiveFailures = 4)
+        assertEquals(Action.Wait, p.next(Probe.CaptivePortal, null, 100 * sec))
+        assertEquals(Action.Login, p.next(Probe.CaptivePortal, null, 121 * sec))
+    }
+
+    @Test fun restoreWithoutAnAttemptAllowsALoginAndReportsNothingPending() {
+        val p = ReconnectPolicy()
+        p.restore(null, 0)
+        // no attempt is pending, so a stray result is ignored
+        assertEquals(Action.Wait, p.next(Probe.Online, LoginResult.WrongCredentials("x"), 0))
+        assertEquals(Action.Login, p.next(Probe.CaptivePortal, null, sec))
+    }
 }

@@ -133,4 +133,39 @@ class ReconnectTriggerTest {
         advanceUntilIdle()
         assertEquals(1, r.starts)
     }
+
+    @Test fun kesThenANewProcessOpenedOnGsbDoesNotStartAnything() = runTest {
+        // Process 1: Kes. Process 2 (fresh trigger, same store): the app is opened on GSB, which is passive.
+        val first = PersistRig(this)
+        first.trigger.onUserDisconnect()
+        advanceUntilIdle()
+        val second = PersistRig(this, stored = first.stored)
+        second.trigger.onGsbSeen() // what MainActivity's cold start calls
+        advanceUntilIdle()
+        assertEquals(0, second.starts)
+        assertTrue(second.trigger.isPausedNow()) // so the service's own start check refuses as well
+        assertTrue(second.stored) // opening the app did not lift it
+    }
+
+    @Test fun isPausedNowIsFalseWithoutAStoredPauseAndTrueWithOne() = runTest {
+        assertFalse(PersistRig(this).trigger.isPausedNow())
+        assertTrue(PersistRig(this, stored = true).trigger.isPausedNow())
+    }
+
+    @Test fun anUnreadableFlagCountsAsPausedOnlyWhenAskedTo() = runTest {
+        val t = ReconnectTrigger(
+            { true }, {}, {}, CoroutineScope(StandardTestDispatcher(testScheduler)),
+            persistedPause = { error("disk") },
+        )
+        assertFalse(t.isPausedNow())
+        assertTrue(t.isPausedNow(unreadableMeansPaused = true))
+    }
+
+    @Test fun aUserActionBeatsAStoredPause() = runTest {
+        val r = PersistRig(this, stored = true)
+        r.trigger.onUserConnect()
+        assertFalse(r.trigger.isPausedNow()) // before the write even ran
+        advanceUntilIdle()
+        assertFalse(r.stored)
+    }
 }

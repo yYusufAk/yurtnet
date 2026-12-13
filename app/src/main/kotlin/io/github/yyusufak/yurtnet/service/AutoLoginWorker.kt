@@ -48,12 +48,14 @@ class AutoLoginWorker(context: Context, params: WorkerParameters) : CoroutineWor
         val settings = container.appSettings
         // Boot and app update: the system forgot the Wi-Fi watch. Never on an ordinary event (that would loop).
         if (inputData.getBoolean(KEY_REREGISTER, false) && settings.closedAppAutoLogin.first()) {
-            WifiWatch.register(applicationContext)
+            // No watch means no wake-ups: the 15-minute check has to stand in for it.
+            if (!WifiWatch.register(applicationContext, force = true)) scheduleFallback(applicationContext, settings)
         }
         val lock = container.credentialLock
         val runner = AutoLoginRunner(
             settingOn = { settings.closedAppAutoLogin.first() },
-            isPaused = { container.reconnectTrigger.userPaused || settings.userPaused.first() },
+            // The stored pause (Kes in an earlier process) counts; a failing read counts as paused (no login on a doubt).
+            isPaused = { container.reconnectTrigger.isPausedNow(unreadableMeansPaused = true) },
             serviceActive = ReconnectService::isActive,
             selectedProfile = container::selectedProfile,
             isLocked = lock::isLocked,
@@ -75,8 +77,15 @@ class AutoLoginWorker(context: Context, params: WorkerParameters) : CoroutineWor
                 container.portalChanged.tryEmit(Unit)
             },
             onServiceStart = { started ->
-                if (started) dropFallback(applicationContext, settings) else scheduleFallback(applicationContext, settings)
+                when {
+                    !started -> scheduleFallback(applicationContext, settings)
+                    // The fallback also stands in for a missing Wi-Fi watch: keep it then.
+                    WifiWatch.isRegistered(applicationContext) -> dropFallback(applicationContext, settings)
+                }
             },
+            loadAttempt = container.autoAttempts::get,
+            saveAttempt = container.autoAttempts::set,
+            wallClock = System::currentTimeMillis,
         )
         return when (runner.run()) {
             AutoLoginOutcome.DONE -> Result.success()

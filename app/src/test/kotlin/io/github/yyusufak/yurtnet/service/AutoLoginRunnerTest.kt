@@ -2,6 +2,7 @@ package io.github.yyusufak.yurtnet.service
 
 import io.github.yyusufak.yurtnet.core.LoginResult
 import io.github.yyusufak.yurtnet.core.Probe
+import io.github.yyusufak.yurtnet.data.AutoAttempt
 import io.github.yyusufak.yurtnet.data.Profile
 import java.io.IOException
 import kotlinx.coroutines.test.runTest
@@ -23,6 +24,8 @@ class AutoLoginRunnerTest {
         var probe: Probe = Probe.CaptivePortal,
         var login: LoginResult? = LoginResult.Success,
         var serviceStarts: Boolean = true,
+        var attempt: AutoAttempt = AutoAttempt.NONE,
+        var now: Long = 10_000_000L,
     ) {
         val events = mutableListOf<String>()
 
@@ -39,6 +42,9 @@ class AutoLoginRunnerTest {
             onWrongPassword = { events += "wrongPassword" },
             onLoggedIn = { events += "loggedIn" },
             onServiceStart = { events += "serviceStart:$it" },
+            loadAttempt = { attempt },
+            saveAttempt = { attempt = it; events += "save:${it.failures}" },
+            wallClock = { now },
         )
     }
 
@@ -69,7 +75,7 @@ class AutoLoginRunnerTest {
     @Test fun captiveLogsInThenStartsTheService() = runTest {
         val r = Rig(profile = alice)
         assertEquals(AutoLoginOutcome.DONE, r.runner().run())
-        assertEquals(listOf("gsb", "probe", "login", "loggedIn", "start", "serviceStart:true"), r.events)
+        assertEquals(listOf("gsb", "probe", "login", "loggedIn", "save:0", "start", "serviceStart:true"), r.events)
     }
 
     @Test fun onlineOnlyStartsTheService() = runTest {
@@ -93,7 +99,7 @@ class AutoLoginRunnerTest {
     @Test fun aFailedLoginStillHandsOverToTheServiceWhichRetriesWithBackoff() = runTest {
         val r = Rig(profile = alice, login = LoginResult.Error(IOException("x")))
         assertEquals(AutoLoginOutcome.DONE, r.runner().run())
-        assertEquals(listOf("gsb", "probe", "login", "start", "serviceStart:true"), r.events)
+        assertEquals(listOf("gsb", "probe", "login", "save:1", "start", "serviceStart:true"), r.events)
     }
 
     @Test fun aRefusedServiceStartIsReportedSoTheFallbackCanBeScheduled() = runTest {
@@ -108,11 +114,58 @@ class AutoLoginRunnerTest {
             selectedProfile = { alice }, isLocked = { error("disk") },
             isGsb = { true }, probe = { Probe.CaptivePortal }, tryLogin = { null },
             startService = { true }, onWrongPassword = {}, onLoggedIn = {}, onServiceStart = {},
+            loadAttempt = { AutoAttempt.NONE }, saveAttempt = {}, wallClock = { 0L },
         )
         try {
             boom.run()
             org.junit.Assert.fail("expected the failure to propagate (the worker fails closed)")
         } catch (e: IllegalStateException) {
         }
+    }
+
+    @Test fun aLoginInsideTheRateLimitWindowIsSkippedAndTheServiceTakesOver() = runTest {
+        // The service (or an earlier event) logged in 10 s ago: no second login within the 60 s minimum.
+        val r = Rig(profile = alice, attempt = AutoAttempt(10_000_000L - 10_000, 0))
+        assertEquals(AutoLoginOutcome.DONE, r.runner().run())
+        assertEquals(listOf("gsb", "probe", "start", "serviceStart:true"), r.events)
+    }
+
+    @Test fun afterTheWindowALoginIsAllowedAgain() = runTest {
+        val r = Rig(profile = alice, attempt = AutoAttempt(10_000_000L - 61_000, 0))
+        r.runner().run()
+        assertTrue("login" in r.events)
+    }
+
+    @Test fun backOffAfterFailuresHoldsBackTheLoginLonger() = runTest {
+        // Two failures: still the 60 s interval; but the stored count survives into the next failure.
+        val r = Rig(profile = alice, attempt = AutoAttempt(10_000_000L - 61_000, 2), login = LoginResult.Error(IOException("x")))
+        r.runner().run()
+        assertEquals(3, r.attempt.failures) // saved with the new count
+        assertEquals(10_000_000L, r.attempt.atMs)
+    }
+
+    @Test fun afterMaxFailuresNothingHappensByItself() = runTest {
+        val r = Rig(profile = alice, attempt = AutoAttempt(0, 3))
+        assertEquals(AutoLoginOutcome.DONE, r.runner().run())
+        assertEquals(listOf("gsb", "probe"), r.events) // no login, no service start
+    }
+
+    @Test fun onlineClearsTheFailureCountSoAutomaticAttemptsResume() = runTest {
+        val r = Rig(profile = alice, probe = Probe.Online, attempt = AutoAttempt(5, 3))
+        r.runner().run()
+        assertEquals(0, r.attempt.failures)
+        assertEquals(listOf("gsb", "probe", "save:0", "start", "serviceStart:true"), r.events)
+    }
+
+    @Test fun aBusyGateRecordsNoAttempt() = runTest {
+        val r = Rig(profile = alice, login = null)
+        r.runner().run()
+        assertEquals(AutoAttempt.NONE, r.attempt)
+    }
+
+    @Test fun wrongPasswordRecordsNoBackOff() = runTest {
+        val r = Rig(profile = alice, login = LoginResult.WrongCredentials("x"))
+        r.runner().run()
+        assertEquals(AutoAttempt.NONE, r.attempt) // the profile is locked instead
     }
 }

@@ -107,6 +107,19 @@ class ReconnectPolicy(
         }
     }
 
+    /**
+     * Continues what an earlier run (another process, see AutoAttempt in the app) learned: the time of its last
+     * automatic login (same clock as the `nowMs` of later calls) and how many in a row failed. Clears any
+     * pending attempt and the wrong-credentials latch (the app locks such a profile itself).
+     */
+    @Synchronized
+    fun restore(lastAttemptAtMs: Long?, consecutiveFailures: Int) {
+        this.lastAttemptAtMs = lastAttemptAtMs
+        attemptPending = false
+        this.consecutiveFailures = consecutiveFailures.coerceAtLeast(0)
+        wrongCredentials = false
+    }
+
     /** Forget every attempt, failure and the wrong-credentials latch. */
     @Synchronized
     fun reset() {

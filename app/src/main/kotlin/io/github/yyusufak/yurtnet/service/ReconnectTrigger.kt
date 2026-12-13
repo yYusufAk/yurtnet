@@ -10,12 +10,12 @@ import kotlinx.coroutines.sync.withLock
  * Decides when the reconnect service runs. The service only runs while the app has seen the GSB network and the
  * setting is on. Passive sightings ([onGsbSeen]: start probe, refreshes) only start it when the user has not
  * disconnected on purpose. A deliberate disconnect ([onUserDisconnect]) stops it and keeps it off until the user
- * acts again ([onUserConnect]: a successful Connect or profile switch, or a fresh app process).
+ * acts again ([onUserConnect]: a successful Connect or profile switch). Merely opening the app is not such an action.
  *
  * The pause is also persisted ([persistPause]; set by Kes, cleared by [onUserConnect]) because the closed-app
- * login (AutoLoginWorker) runs without the app and must not log back in after Kes. A fresh process still starts
- * unpaused in memory (the user opening the app is an action), but a passive sighting reads the stored flag first
- * ([persistedPause]) unless the user already acted in this process.
+ * login (AutoLoginWorker) runs without the app and must not log back in after Kes. A fresh process starts
+ * unpaused in memory but asks the stored flag ([persistedPause], through [isPausedNow]) before anything logs in,
+ * unless the user already acted in this process.
  */
 class ReconnectTrigger(
     private val autoReconnect: suspend () -> Boolean,
@@ -36,13 +36,21 @@ class ReconnectTrigger(
 
     private val writeLock = Mutex()
 
-    /** A passive sighting of the GSB network (refresh, start probe): starts the service unless paused or off. */
+    /** Makes "the user acted" and the flag change together, so a stored value can never overwrite a fresh action. */
+    private val lock = Any()
+
+    /**
+     * A passive sighting of the GSB network (refresh, start probe, a cold start of the app): starts the service
+     * unless paused or off. It never lifts a pause, not even the one stored by an earlier process.
+     */
     fun onGsbSeen() = startIfAllowed()
 
-    /** The user logged in on purpose (or opened the app on GSB): lifts a pause, then starts like [onGsbSeen]. */
+    /** The user logged in on purpose (Bağlan, profile switch): lifts the pause (also the stored one), then starts like [onGsbSeen]. */
     fun onUserConnect() {
-        userActed = true
-        userPaused = false
+        synchronized(lock) {
+            userActed = true
+            userPaused = false
+        }
         savePause()
         startIfAllowed()
     }
@@ -62,23 +70,37 @@ class ReconnectTrigger(
         }
     }
 
-    private suspend fun pausedByAnEarlierProcess(): Boolean {
+    /**
+     * The pause as it stands now, for anything that is about to log in: the in-memory flag, or (when the user
+     * has not acted in this process yet) the one stored by an earlier process, which is then adopted. The read
+     * and the adoption happen under [writeLock], i.e. after a write already in flight, and the user's own
+     * actions win over a stored value ([lock]). [unreadableMeansPaused]: what a failing read counts as; the
+     * closed-app login passes true (no login on a doubt), the in-process default is "not paused".
+     */
+    suspend fun isPausedNow(unreadableMeansPaused: Boolean = false): Boolean {
+        if (userPaused) return true
         if (userActed) return false
-        val stored = try {
-            persistedPause()
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            false
+        return writeLock.withLock {
+            var readable = true
+            val stored = try {
+                persistedPause()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                readable = false
+                false
+            }
+            synchronized(lock) {
+                if (!userActed && stored) userPaused = true // only a value that was really read is adopted
+                userPaused || (!readable && unreadableMeansPaused && !userActed)
+            }
         }
-        if (stored && !userActed) userPaused = true
-        return stored && !userActed
     }
 
     private fun startIfAllowed() {
         if (userPaused) return
         scope.launch {
-            if (pausedByAnEarlierProcess()) return@launch
+            if (isPausedNow()) return@launch
             val enabled = try {
                 autoReconnect()
             } catch (e: CancellationException) {
@@ -92,8 +114,10 @@ class ReconnectTrigger(
 
     /** The user tapped Disconnect: stop the service and do not log back in on our own. */
     fun onUserDisconnect() {
-        userActed = true
-        userPaused = true
+        synchronized(lock) {
+            userActed = true
+            userPaused = true
+        }
         savePause()
         stop()
     }

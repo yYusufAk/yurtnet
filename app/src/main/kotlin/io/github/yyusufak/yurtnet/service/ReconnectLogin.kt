@@ -10,7 +10,7 @@ import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
 
 /**
- * The login the service performs, wrapped in every re-check that matters because it may wait on the portal gate
+ * The login the service and the closed-app worker perform, wrapped in every re-check that matters because it may wait on the portal gate
  * while the user acts. Once the gate is ours it re-reads what the user did meanwhile:
  * - disconnected on purpose ([isPaused]) -> no login;
  * - switched profile -> no login with the stale one;
@@ -78,7 +78,7 @@ class ReconnectLogin(
 }
 
 /**
- * At service start: a leftover "pending auto login" marker means a login request was sent and the process died
+ * At service start and in the closed-app login (both inside the portal gate, where a marker is never live): a leftover "pending auto login" marker means a login request was sent and the process died
  * before its outcome was recorded. The outcome (possibly "wrong password") is unknown, so the profile is locked
  * and the marker dropped. Returns true when that happened (the caller shows the alert and does not start).
  */
