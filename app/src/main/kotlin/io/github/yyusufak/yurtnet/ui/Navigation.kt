@@ -41,12 +41,14 @@ enum class Route(@StringRes val title: Int) {
 fun YurtNetNavHost(
     home: @Composable (onNavigate: (Route) -> Unit) -> Unit,
     profiles: @Composable (onBack: () -> Unit) -> Unit,
+    activity: @Composable (onBack: () -> Unit) -> Unit,
 ) {
     var route by rememberSaveable { mutableStateOf(Route.HOME) }
     BackHandler(enabled = route != Route.HOME) { route = Route.HOME }
     when (route) {
         Route.HOME -> home { route = it }
         Route.PROFILES -> profiles { route = Route.HOME }
+        Route.ACTIVITY -> activity { route = Route.HOME }
         else -> PlaceholderScreen(route.title) { route = Route.HOME }
     }
 }

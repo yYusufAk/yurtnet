@@ -9,6 +9,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
@@ -16,6 +17,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import io.github.yyusufak.yurtnet.ui.YurtNetNavHost
+import io.github.yyusufak.yurtnet.ui.activity.ActivityScreen
+import io.github.yyusufak.yurtnet.ui.activity.ActivityViewModel
 import io.github.yyusufak.yurtnet.ui.home.HomeScreen
 import io.github.yyusufak.yurtnet.ui.home.HomeViewModel
 import io.github.yyusufak.yurtnet.ui.profiles.ProfilesScreen
@@ -67,6 +70,19 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    // Created on first use, like the profiles one. Captures only the container, never the activity.
+    private val activity: ActivityViewModel by viewModels {
+        viewModelFactory {
+            initializer {
+                val c = (application as YurtNetApp).container
+                ActivityViewModel(
+                    portal = { withContext(Dispatchers.IO) { c.portal() } },
+                    gate = c.portalGate,
+                )
+            }
+        }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
@@ -105,6 +121,19 @@ class MainActivity : ComponentActivity() {
                             onAdd = profilesVm::add,
                             onRemove = profilesVm::remove,
                             onSwitch = profilesVm::switchTo,
+                            onBack = onBack,
+                        )
+                    },
+                    activity = { onBack ->
+                        val activityVm = activity
+                        val activityState by activityVm.ui.collectAsStateWithLifecycle()
+                        // Entering the screen loads (or skips when the data is fresh); rotation also lands here
+                        // but the freshness check keeps it from refetching.
+                        LaunchedEffect(Unit) { activityVm.onOpen() }
+                        ActivityScreen(
+                            state = activityState,
+                            onRefresh = activityVm::refresh,
+                            onShowEmptyChange = activityVm::setShowEmpty,
                             onBack = onBack,
                         )
                     },

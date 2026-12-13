@@ -65,6 +65,15 @@
     <string name="password_hide">Gizle</string>
     <string name="profile_add_title">Yeni profil</string>
 
+    <!-- Son hareketler -->
+    <string name="msg_activity_failed">Hareketler okunamadı, tekrar dene</string>
+    <string name="activity_refresh">Yenile</string>
+    <string name="activity_show_empty">Boşları göster</string>
+    <string name="activity_open_session">Açık oturum</string>
+    <string name="activity_empty">Gösterilecek hareket yok</string>
+    <string name="activity_footer">Site yalnızca son 10 kaydı gösterir</string>
+    <string name="activity_transfer">%1$s ↓ %2$s ↑</string>
+
     <!-- Gezinme -->
     <string name="nav_home">Ana ekran</string>
     <string name="nav_profiles">Profiller</string>
