@@ -1,6 +1,7 @@
 package io.github.yyusufak.yurtnet.ui.theme
 
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
@@ -90,8 +91,13 @@ private val DarkExtras = YurtNetColors(
 
 @Composable
 fun YurtNetTheme(darkTheme: Boolean = isSystemInDarkTheme(), content: @Composable () -> Unit) {
+    val scheme = if (darkTheme) DarkColors else LightColors
     CompositionLocalProvider(LocalYurtNetColors provides if (darkTheme) DarkExtras else LightExtras) {
-        MaterialTheme(colorScheme = if (darkTheme) DarkColors else LightColors, content = content)
+        MaterialTheme(colorScheme = scheme) {
+            // Material 3 only sets the content colour inside Surface/Card; plain text on the screen background
+            // (labels, footnotes) would stay black, unreadable on the dark background.
+            CompositionLocalProvider(LocalContentColor provides scheme.onBackground, content = content)
+        }
     }
 }
 

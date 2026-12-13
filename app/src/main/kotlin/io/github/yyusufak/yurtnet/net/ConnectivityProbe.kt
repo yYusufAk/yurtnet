@@ -13,13 +13,16 @@ import okhttp3.Request
 /**
  * Pure decision of the probe, kept apart from the network code so it can be unit tested.
  * [code] is the HTTP status of generate_204 (null when the request failed). Only 204 proves internet access;
- * anything else asks [portalState]: LoginRequired means the captive portal is blocking us, while LoggedIn and
+ * anything else asks [portalState]: LoginRequired (or DeviceLimit: the account is open on another device) means this device is not online, while LoggedIn and
  * Unknown (page not understood) and Unreachable count as Online so the service never logs in blindly.
  */
 internal suspend fun decideProbe(code: Int?, portalState: suspend () -> PortalState): Probe {
     if (code == 204) return Probe.Online
     return when (portalState()) {
         PortalState.LoginRequired -> Probe.CaptivePortal
+        // The account is open on another device: this one is not online (and not a password problem). Treated as
+        // captive so the login path runs, where ReconnectLogin turns it into a DeviceLimit failure (back-off).
+        is PortalState.DeviceLimit -> Probe.CaptivePortal
         is PortalState.LoggedIn -> Probe.Online
         is PortalState.Unknown -> Probe.Online
         is PortalState.Unreachable -> Probe.Online

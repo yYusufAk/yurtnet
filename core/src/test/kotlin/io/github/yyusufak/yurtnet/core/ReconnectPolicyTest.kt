@@ -97,6 +97,19 @@ class ReconnectPolicyTest {
         }
     }
 
+    @Test fun deviceLimitBacksOffLikeRejectedAndNeverStops() {
+        val p = ReconnectPolicy()
+        var t = 0L
+        p.next(Probe.CaptivePortal, null, t)
+        val limit = LoginResult.DeviceLimit(listOf(ActiveSession("13-12-2026 01:06:24", "02-00-00-00-00-01")))
+        repeat(4) {
+            val w = if (it < 3) 60 else 120 // the third failure in a row starts the back-off
+            assertEquals(Action.Wait, p.next(Probe.CaptivePortal, limit, t + 1))
+            t += w * sec
+            assertEquals(Action.Login, p.next(Probe.CaptivePortal, null, t))
+        }
+    }
+
     @Test fun noWifiStops() {
         assertEquals(Action.Stop(StopReason.LEFT_GSB), ReconnectPolicy().next(Probe.NoWifi, null, 0))
     }

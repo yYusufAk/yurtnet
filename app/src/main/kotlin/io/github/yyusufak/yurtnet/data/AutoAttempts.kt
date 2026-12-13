@@ -22,7 +22,7 @@ data class AutoAttempt(val atMs: Long?, val failures: Int) {
         when (result) {
             LoginResult.Success -> 0
             is LoginResult.WrongCredentials -> failures // locked elsewhere; not a back-off matter
-            is LoginResult.Rejected, is LoginResult.Error -> failures + 1
+            is LoginResult.Rejected, is LoginResult.DeviceLimit, is LoginResult.Error -> failures + 1
         },
     )
 

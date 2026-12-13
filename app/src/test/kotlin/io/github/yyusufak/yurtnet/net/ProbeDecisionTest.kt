@@ -1,5 +1,6 @@
 package io.github.yyusufak.yurtnet.net
 
+import io.github.yyusufak.yurtnet.core.ActiveSession
 import io.github.yyusufak.yurtnet.core.PortalState
 import io.github.yyusufak.yurtnet.core.Probe
 import kotlinx.coroutines.test.runTest
@@ -44,5 +45,13 @@ class ProbeDecisionTest {
     @Test fun `unknown portal state never triggers a login`() = runTest {
         assertEquals(Probe.Online, decide(302, PortalState.Unknown("x")))
         assertEquals(Probe.Online, decide(null, PortalState.Unknown("x")))
+    }
+
+    @Test fun `device limit page is not online and not a credential problem`() = runTest {
+        val limit = PortalState.DeviceLimit(listOf(ActiveSession("13-12-2026 01:06:24", "02-00-00-00-00-01")))
+        // Captive: the login path runs, where ReconnectLogin answers DeviceLimit without sending credentials.
+        assertEquals(Probe.CaptivePortal, decide(302, limit))
+        assertEquals(Probe.CaptivePortal, decide(null, limit))
+        assertEquals(Probe.Online, decide(204, limit))
     }
 }

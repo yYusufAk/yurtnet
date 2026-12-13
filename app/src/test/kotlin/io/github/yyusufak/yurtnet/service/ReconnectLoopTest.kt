@@ -1,5 +1,6 @@
 package io.github.yyusufak.yurtnet.service
 
+import io.github.yyusufak.yurtnet.core.ActiveSession
 import io.github.yyusufak.yurtnet.core.LoginResult
 import io.github.yyusufak.yurtnet.core.Probe
 import io.github.yyusufak.yurtnet.core.ReconnectPolicy
@@ -28,6 +29,7 @@ class ReconnectLoopTest {
         var loginResults = ArrayDeque<LoginResult>()
         val logins = mutableListOf<Profile>()
         var loggedInCount = 0
+        var deviceLimitCount = 0
         val samples = mutableListOf<ProbeSample>()
         val statuses = mutableListOf<ServiceStatus>()
 
@@ -51,6 +53,7 @@ class ReconnectLoopTest {
             wallClock = { now + 5 },
             onSample = { samples += it },
             onStatus = { statuses += it },
+            onDeviceLimit = { deviceLimitCount++ },
         )
 
         /** One 30 s round. */
@@ -265,5 +268,59 @@ class ReconnectLoopTest {
         h.round(Probe.CaptivePortal, LoginResult.Success)
         assertEquals(2, h.logins.size)
         assertFalse(h.locked.isNotEmpty())
+    }
+
+    private val limit = LoginResult.DeviceLimit(listOf(ActiveSession("13-12-2026 01:06:24", "02-00-00-00-00-01")))
+
+    @Test fun deviceLimitBacksOffNeverLocksAndKeepsTheLoopRunning() = runTest {
+        val h = Harness().apply { selected = alice }
+        assertEquals(StepResult.Continue, h.round(Probe.CaptivePortal, limit))
+        assertEquals(ServiceStatus.RetryLater, h.statuses.last())
+        assertTrue(h.locked.isEmpty())
+        // still inside the 60 s window: no second login
+        assertEquals(StepResult.Continue, h.round(Probe.CaptivePortal))
+        assertEquals(1, h.logins.size)
+        // Over 20 minutes the back-off keeps the attempts well below one per minute.
+        repeat(40) {
+            h.probes += Probe.CaptivePortal
+            h.loginResults += limit
+            assertEquals(StepResult.Continue, h.loop.step())
+            h.now += 30_000
+        }
+        assertTrue("attempts=${h.logins.size}", h.logins.size in 6..11)
+        assertTrue(h.locked.isEmpty())
+    }
+
+    @Test fun deviceLimitIsAnnouncedOncePerEpisode() = runTest {
+        val h = Harness().apply { selected = alice }
+        repeat(8) {
+            h.probes += Probe.CaptivePortal
+            h.loginResults += limit
+            h.loop.step()
+            h.now += 120_000
+        }
+        assertTrue(h.logins.size > 1)
+        assertEquals(1, h.deviceLimitCount)
+        assertEquals(0, h.loggedInCount)
+    }
+
+    @Test fun aNewEpisodeAfterBeingOnlineAnnouncesAgain() = runTest {
+        val h = Harness().apply { selected = alice }
+        h.round(Probe.CaptivePortal, limit)
+        h.now += 120_000
+        h.round(Probe.Online)
+        h.now += 120_000
+        h.round(Probe.CaptivePortal, limit)
+        assertEquals(2, h.deviceLimitCount)
+    }
+
+    @Test fun aSuccessEndsTheEpisode() = runTest {
+        val h = Harness().apply { selected = alice }
+        h.round(Probe.CaptivePortal, limit)
+        h.now += 120_000
+        h.round(Probe.CaptivePortal, LoginResult.Success)
+        h.now += 120_000
+        h.round(Probe.CaptivePortal, limit)
+        assertEquals(2, h.deviceLimitCount)
     }
 }

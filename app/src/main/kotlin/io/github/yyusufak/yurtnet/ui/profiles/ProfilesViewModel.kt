@@ -226,7 +226,8 @@ class ProfilesViewModel(
                 }
                 loggedOut = true
             }
-            PortalState.LoginRequired -> Unit
+            // No session of ours to end: this device is not logged in (the account is open elsewhere).
+            PortalState.LoginRequired, is PortalState.DeviceLimit -> Unit
             // Whether a session exists is unknown: touching it could do harm, so change nothing.
             is PortalState.Unknown -> {
                 _ui.update { it.copy(message = R.string.msg_site_changed) }
@@ -250,6 +251,8 @@ class ProfilesViewModel(
                 ignoringFailure { onWrongCredentials(target.id) }
                 _ui.update { it.copy(message = R.string.msg_wrong_password, wrongCredentialsProfileId = target.id) }
             }
+            // Ending the other session is the home screen's explicit, confirmed action; here the user is only told.
+            is LoginResult.DeviceLimit -> _ui.update { it.copy(message = R.string.device_limit_message) }
             is LoginResult.Rejected -> _ui.update {
                 it.copy(message = R.string.msg_login_rejected, messageDetail = result.message.ifBlank { null })
             }

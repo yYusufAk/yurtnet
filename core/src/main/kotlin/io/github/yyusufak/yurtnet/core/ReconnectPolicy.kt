@@ -55,8 +55,8 @@ enum class StopReason {
  *   when no attempt is pending or when it was already reported, so replays cannot double count.
  * - [LoginResult.Success] clears the failure counter. [LoginResult.WrongCredentials] latches
  *   [Action.Stop] with [StopReason.WRONG_CREDENTIALS] for all later calls until [reset].
- *   [LoginResult.Error] and [LoginResult.Rejected] (portal refused for a non-password reason,
- *   e.g. quota or device limit) are both treated as transient failures and back off alike.
+ *   [LoginResult.Error], [LoginResult.Rejected] (portal refused for a non-password reason,
+ *   e.g. quota) and [LoginResult.DeviceLimit] (account open on another device; never a lock) are all treated as transient failures and back off alike.
  * - Rate limiting: after an attempt the next [Action.Login] is not returned before
  *   [minLoginIntervalMs] has passed. Once [maxFailures] consecutive failures have happened the
  *   wait doubles with every further failure (min interval, x2, x4, ...), capped at 600 s.
@@ -84,7 +84,7 @@ class ReconnectPolicy(
             when (lastResult) {
                 LoginResult.Success -> consecutiveFailures = 0
                 is LoginResult.WrongCredentials -> wrongCredentials = true
-                is LoginResult.Rejected, is LoginResult.Error -> consecutiveFailures++
+                is LoginResult.Rejected, is LoginResult.DeviceLimit, is LoginResult.Error -> consecutiveFailures++
             }
         }
         if (wrongCredentials) return Action.Stop(StopReason.WRONG_CREDENTIALS)

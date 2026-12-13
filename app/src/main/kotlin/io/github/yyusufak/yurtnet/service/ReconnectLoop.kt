@@ -72,7 +72,10 @@ class ReconnectLoop(
     private val wallClock: () -> Long,
     private val onSample: (ProbeSample) -> Unit,
     private val onStatus: (ServiceStatus) -> Unit,
+    /** The account is open on another device. Called at most once per episode (until a login works or the probe is online). */
+    private val onDeviceLimit: () -> Unit = {},
 ) {
+    private var deviceLimitNotified = false
     private var lastResult: LoginResult? = null
     private var lastProfileId: String? = null
     private var seenProfile = false
@@ -136,6 +139,7 @@ class ReconnectLoop(
             }
         }
         lastResult = null
+        if (result == Probe.Online) deviceLimitNotified = false
 
         if (result == Probe.CaptivePortal) {
             if (current == null) return StepResult.Stop(LoopStop.NO_PROFILE)
@@ -159,11 +163,21 @@ class ReconnectLoop(
                 lastResult = outcome
                 when (outcome) {
                     LoginResult.Success -> {
+                        deviceLimitNotified = false
                         onStatus(ServiceStatus.Connected(null))
                         onLoggedIn()
                         StepResult.Continue
                     }
                     is LoginResult.WrongCredentials -> StepResult.Stop(LoopStop.WRONG_CREDENTIALS)
+                    is LoginResult.DeviceLimit -> {
+                        // Not a credential problem: no lock, no stop. The policy backs off like for any failure.
+                        onStatus(ServiceStatus.RetryLater)
+                        if (!deviceLimitNotified) {
+                            deviceLimitNotified = true
+                            onDeviceLimit()
+                        }
+                        StepResult.Continue
+                    }
                     is LoginResult.Rejected, is LoginResult.Error -> {
                         onStatus(ServiceStatus.RetryLater)
                         StepResult.Continue

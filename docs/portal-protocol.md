@@ -42,7 +42,7 @@ j_username=<TC>&j_password=<şifre>&submit=Giriş
 
 - **Başarılı:** `302 Location: https://wifi.gsb.gov.tr/` → ana sayfa.
 - **Yanlış şifre:** `302 Location: https://wifi.gsb.gov.tr/login.html?error=true` → giriş sayfası; mesaj kırmızı `span.myinfo` içinde: `Kullanıcı Adı/Şifre yanlış.` (`login_wrong_password.html`).
-- `error=true` ile gelen başka mesajlar (kota bitti, cihaz sınırı vb.) görülmedi; metin "Kullanıcı Adı/Şifre yanlış" içermiyorsa `Rejected(mesaj)` sayılır.
+- `error=true` ile gelen başka mesajlar (kota bitti vb.; cihaz sınırı ayrı bir sayfadır, aşağıya bakın) görülmedi; metin "Kullanıcı Adı/Şifre yanlış" içermiyorsa `Rejected(mesaj)` sayılır.
 - Yönlendirmeyi el ile izlemek gerekmez; OkHttp'nin izlediği son URL'ye ve sayfaya bakılır.
 
 ## Çıkış (logout)
@@ -84,7 +84,47 @@ Yukarıdaki AJAX isteği "Son Hareketler Listesi" butonuyla yapılır; yanıtın
 - Aynı dakikada 0/0/0 ya da 0/0/boş "eş" satırlar sitenin kendi verisinde var (bizim isteklerimizden bağımsız).
 - Geri dönüş: "Ana Sayfa" butonu `userUpdateForm` üzerinden AJAX POST `/sonHareketler.html`; istemcinin buna ihtiyacı yok.
 
+## Cihaz sınırı (maksimumCihazHakkiDolu)
+
+Hesap aynı anda tek cihazla açılabilir. Başka bir cihaz (ör. PC) oturumu tutarken telefonun girişi şöyle sonuçlanır (2026-12-13, telefon günlüğü):
+
+```
+POST /j_spring_security_check  -> 302 Location: https://wifi.gsb.gov.tr/
+GET  /                         -> 302 Location: https://wifi.gsb.gov.tr/maksimumCihazHakkiDolu.html
+GET  /maksimumCihazHakkiDolu.html -> 200
+```
+
+Giriş yapılmamış cihaz için de `GET /` aynı sayfaya yönlenir (uygulama açılışında da görüldü). Örnek: `device_limit.html` (MAC `02-00-00-00-00-01` olarak değiştirildi).
+
+- **Tanıma:** son URL yolu `maksimumCihazHakkiDolu` içeriyorsa ya da sayfa yapısı uyuyorsa (aşağıdaki tablo satırları + `data-pfconfirmcommand` düğmesi). Ana sayfa ya da giriş formu yoksa bu sayfa aranır. İstemci: `PortalState.DeviceLimit(sessions)`, `LoginResult.DeviceLimit(sessions)`; şifre sorunu değildir, profil kilitlenmez.
+- **İleti:** `.ui-message-error-detail`: "Giriş Başarısız: Maksimum giriş sayısına ulaştınız. Aynı anda birden fazla cihazla giriş yapılamamaktadır. Bir önceki oturumunuzu kapatmanız gerekmektedir."
+- **Oturum tablosu:** PrimeFaces datatable (`Başlangıç Zamanı`, `Mac`, `İşlem`); her açık oturum için bir satır. Başlangıç `dd-MM-yyyy HH:mm:ss`, MAC `02-00-00-00-00-01` biçimi. İstemci ham metni saklar.
+- **Satır formu:** her satırda kendi formu (`j_idt20:0:j_idt26`, action `/maksimumCihazHakkiDolu.html`) ve "Sonlandır" düğmesi. Kimlikler üretilmiştir; satırlar yapıyla, düğme `data-pfconfirmcommand` özniteliğiyle bulunur. Onay penceresi ("Oturum Sonlandırma — Oturumunuzun sonlanması zaman alabilir. İşlem sonrası giriş sayfasına yönlendirileceksiniz.") yalnızca istemci tarafıdır; Tamam, `PrimeFaces.ab({s:"<düğme>",u:"<satır formu>"})` çağırır.
+- Sayfada ayrıca "Yenile", "Çıkış" (`/logout`) ve "Sık Sorulan Sorular" düğmeleri var.
+
+### Diğer oturumu sonlandırma (DOĞRULANMADI)
+
+İstemci, `PrimeFaces.ab({s:..., u:...})` çağrısından çıkarılan şu istek gövdesini gönderir; **canlıda denenmedi** (çıkarım):
+
+`POST <satır formunun action'ı>` (aynı köken şart), başlıklar `Faces-Request: partial/ajax`, `X-Requested-With: XMLHttpRequest`, gövde:
+
+```
+javax.faces.partial.ajax=true
+javax.faces.source=<düğme>
+javax.faces.partial.execute=@all
+javax.faces.partial.render=<satır formu>
+<düğme>=<düğme>
+<satır formu>=<satır formu>
+javax.faces.ViewState=<sayfadaki ViewState>
+```
+
+Oturum gecikmeyle kapanır ("zaman alabilir"): istemci ardından girişi 2, 5, 10, 20 ve 30. saniyelerde (kümülatif) yeniden dener ve sayfa device-limit olmaktan çıkınca durur. Bu yalnızca kullanıcı açıkça onayladığında yapılır (Home'daki "O oturumu kapat ve bağlan"); servis, worker ve widget hiçbir zaman başka oturumu sonlandırmaz.
+
+### Çıkış ve cihaz sınırı
+
+Bu cihazın oturumu yoksa (`state()` = `DeviceLimit` ya da `LoginRequired`) çıkış zaten yapılmış sayılır, `logout()` `true` döner.
+
 ## Bilinmeyenler
 
-- Aynı hesapla eşzamanlı cihaz sınırı: görülmedi, test edilmedi.
+- Diğer oturumu sonlandırma isteğinin gövdesi canlıda doğrulanmadı (yukarıya bakın); ayrıca kaç saniyede etkili olduğu bilinmiyor.
 - Kota bitince giriş davranışı.

@@ -3,7 +3,7 @@ package io.github.yyusufak.yurtnet.service
 import io.github.yyusufak.yurtnet.core.LoginResult
 import io.github.yyusufak.yurtnet.data.Profile
 
-enum class ManualConnectOutcome { NO_PROFILE, LOCKED, NOT_ON_GSB, SUCCESS, WRONG_PASSWORD, FAILED }
+enum class ManualConnectOutcome { NO_PROFILE, LOCKED, NOT_ON_GSB, SUCCESS, WRONG_PASSWORD, DEVICE_LIMIT, FAILED }
 
 /**
  * One connect the user asked for outside the app (the widget's Bağlan), free of Android so the order of the
@@ -37,6 +37,8 @@ class ManualConnectRunner(
                 onWrongPassword()
                 ManualConnectOutcome.WRONG_PASSWORD
             }
+            // Never ends the other session by itself: the app asks the user first.
+            is LoginResult.DeviceLimit -> ManualConnectOutcome.DEVICE_LIMIT
             is LoginResult.Rejected, is LoginResult.Error -> ManualConnectOutcome.FAILED
         }
     }

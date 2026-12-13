@@ -8,6 +8,7 @@
     <string name="status_not_on_gsb">GSBWIFI\'a bağlı değilsin</string>
     <string name="status_site_changed">Site değişmiş olabilir</string>
     <string name="status_unreachable">Siteye ulaşılamadı, bağlantı zayıf olabilir</string>
+    <string name="status_device_limit">Başka cihazda açık</string>
     <string name="status_unknown">Durum bilinmiyor</string>
     <string name="status_checking">Kontrol ediliyor…</string>
 
@@ -23,6 +24,16 @@
     <string name="msg_login_rejected">Giriş reddedildi</string>
     <string name="msg_unreachable">Siteye ulaşılamadı, bağlantı zayıf olabilir</string>
     <string name="msg_connect_failed">Bağlanılamadı, tekrar dene</string>
+    <string name="msg_end_other_failed">Diğer oturum kapatılamadı, tekrar dene</string>
+    <string name="msg_end_other_still_open">Diğer oturum hâlâ açık görünüyor. Biraz sonra tekrar dene</string>
+    <string name="device_limit_message">Hesabın başka bir cihazda açık. Aynı anda tek cihaz bağlanabilir.</string>
+    <string name="device_limit_message_session">Hesabın başka bir cihazda açık (başlangıç %1$s, %2$s). Aynı anda tek cihaz bağlanabilir.</string>
+    <string name="device_limit_end_action">O oturumu kapat ve bağlan</string>
+    <string name="device_limit_confirm_title">Diğer oturum kapatılsın mı?</string>
+    <string name="device_limit_confirm_text">Diğer cihazın (MAC %1$s) GSB internet bağlantısı kesilecek. Devam edilsin mi?</string>
+    <string name="device_limit_confirm_text_unknown">Diğer cihazın GSB internet bağlantısı kesilecek. Devam edilsin mi?</string>
+    <string name="device_limit_confirm_yes">Kapat ve bağlan</string>
+    <string name="device_limit_confirm_no">Vazgeç</string>
     <string name="msg_disconnect_failed">Bağlantı kesilemedi, tekrar dene</string>
     <string name="msg_profiles_load_failed">Kayıtlı profiller okunamadı, yeniden eklemen gerekebilir</string>
     <string name="msg_logout_failed">Mevcut oturum kapatılamadı</string>
@@ -98,6 +109,7 @@
     <string name="notif_retry_later">Giriş yapılamadı, tekrar denenecek</string>
     <string name="notif_auto_login">GSBWIFI\'a bağlanılıyor…</string>
     <string name="notif_not_on_gsb">GSBWIFI\'a bağlı değil</string>
+    <string name="notif_device_limit">Hesabın başka bir cihazda açık. Aynı anda tek cihaz bağlanabilir.</string>
     <string name="notif_wrong_password">Şifre hatalı, oto-bağlanma durdu</string>
     <string name="notif_wrong_password_text">Profilini düzeltip Bağlan\'a bas. Hesabın kilitlenmesin diye tekrar denenmeyecek</string>
 
@@ -254,6 +266,7 @@
     <string name="widget_connecting">Bağlanıyor…</string>
     <string name="widget_not_on_gsb">GSBWIFI yok</string>
     <string name="widget_failed">Bağlanamadı</string>
+    <string name="widget_device_limit">Başka cihazda açık</string>
     <string name="widget_update_password">Şifreyi güncelle</string>
     <string name="widget_progress_description">%1$s, yüzde %2$d kaldı</string>
 </resources>

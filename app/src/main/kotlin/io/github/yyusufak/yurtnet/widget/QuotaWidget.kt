@@ -132,6 +132,7 @@ private fun WidgetContent(ui: WidgetUi, wide: Boolean) {
 @Composable
 private fun hint(status: WidgetStatus): String? = when (status) {
     WidgetStatus.NOT_ON_GSB -> str(R.string.widget_not_on_gsb)
+    WidgetStatus.DEVICE_LIMIT -> str(R.string.widget_device_limit)
     WidgetStatus.FAILED -> str(R.string.widget_failed)
     WidgetStatus.IDLE, WidgetStatus.CONNECTING -> null
 }

@@ -25,20 +25,28 @@ object HomePageParser {
     private val labelToField: Map<String, Field> =
         Field.entries.flatMap { f -> f.labels.map { normalize(it) to f } }.toMap()
 
-    fun parse(html: String): PortalState = try {
-        parseOrThrow(html)
+    /**
+     * [path] is the URL path the page was served from, when known: the device-limit page is recognised by it
+     * ([DeviceLimitParser.PATH_MARKER]) as well as by its structure, so a redesigned page still counts.
+     */
+    fun parse(html: String, path: String? = null): PortalState = try {
+        parseOrThrow(html, path)
     } catch (e: Exception) {
         PortalState.Unknown("Ayrıştırma hatası: ${e.javaClass.simpleName}")
     }
 
-    private fun parseOrThrow(html: String): PortalState {
+    private fun parseOrThrow(html: String, path: String?): PortalState {
         val doc = Jsoup.parse(html)
+        val deviceLimit by lazy { DeviceLimitParser.parseDocument(doc) }
+        if (path != null && path.contains(DeviceLimitParser.PATH_MARKER)) {
+            return PortalState.DeviceLimit(deviceLimit?.sessions.orEmpty())
+        }
         val quotaBlock = doc.getElementById("mainPanel:kotaDisplay")
         if (quotaBlock == null) {
-            return if (doc.selectFirst("form[action*=j_spring_security_check]") != null) {
-                PortalState.LoginRequired
-            } else {
-                PortalState.Unknown("Ana sayfa ya da giriş formu bulunamadı")
+            return when {
+                doc.selectFirst("form[action*=j_spring_security_check]") != null -> PortalState.LoginRequired
+                deviceLimit != null -> PortalState.DeviceLimit(deviceLimit!!.sessions)
+                else -> PortalState.Unknown("Ana sayfa ya da giriş formu bulunamadı")
             }
         }
 

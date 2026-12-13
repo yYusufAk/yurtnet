@@ -14,7 +14,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 internal data class WidgetCache(val quotas: List<QuotaPackage>, val atMs: Long, val locked: Boolean)
 
 /** What the last tap on Bağlan is doing or did; held in memory by the container and cleared after a while. */
-enum class WidgetStatus { IDLE, CONNECTING, NOT_ON_GSB, FAILED }
+enum class WidgetStatus { IDLE, CONNECTING, NOT_ON_GSB, DEVICE_LIMIT, FAILED }
 
 /** Texts from the string resources, so [buildWidgetUi] stays free of Android and testable on the JVM. */
 internal class WidgetLabels(

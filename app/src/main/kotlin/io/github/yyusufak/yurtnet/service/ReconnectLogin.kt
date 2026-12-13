@@ -71,6 +71,9 @@ class ReconnectLogin(
                     result
                 }
             }
+            // Another device holds the account's only slot: a login would just land on the same page. Say so
+            // without sending credentials; the caller backs off and never locks the profile for it.
+            is PortalState.DeviceLimit -> LoginResult.DeviceLimit(state.sessions)
             is PortalState.Unknown, is PortalState.Unreachable ->
                 LoginResult.Error(IOException("portal state unknown"))
         }

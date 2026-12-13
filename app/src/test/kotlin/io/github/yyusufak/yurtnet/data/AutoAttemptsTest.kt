@@ -28,7 +28,8 @@ class AutoAttemptsTest {
         var a = AutoAttempt.NONE
         a = a.after(err, 1); assertEquals(AutoAttempt(1, 1), a)
         a = a.after(LoginResult.Rejected("quota"), 2); assertEquals(2, a.failures)
-        a = a.after(LoginResult.WrongCredentials("x"), 3); assertEquals(2, a.failures) // locked, not back-off
+        a = a.after(LoginResult.DeviceLimit(emptyList()), 2); assertEquals(AutoAttempt(2, 3), a)
+        a = a.after(LoginResult.WrongCredentials("x"), 3); assertEquals(3, a.failures) // locked, not back-off
         a = a.after(LoginResult.Success, 4); assertEquals(AutoAttempt(4, 0), a)
     }
 

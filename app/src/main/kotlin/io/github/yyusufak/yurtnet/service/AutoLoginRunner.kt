@@ -41,6 +41,8 @@ class AutoLoginRunner(
     private val startService: () -> Boolean,
     private val onWrongPassword: () -> Unit,
     private val onLoggedIn: () -> Unit,
+    /** The account is open on another device (nothing is ended automatically; the user decides in the app). */
+    private val onDeviceLimit: () -> Unit = {},
     /** Result of every service start attempt: the worker keeps the 15-minute fallback in step with it. */
     private val onServiceStart: suspend (started: Boolean) -> Unit,
     /** The persisted back-off state shared with the service ([AutoAttempt]). */
@@ -80,6 +82,7 @@ class AutoLoginRunner(
                             return AutoLoginOutcome.DONE
                         }
                         LoginResult.Success -> onLoggedIn()
+                        is LoginResult.DeviceLimit -> onDeviceLimit()
                         // A failed attempt is not fatal: the service has the back-off for retrying.
                         is LoginResult.Rejected, is LoginResult.Error -> Unit
                     }

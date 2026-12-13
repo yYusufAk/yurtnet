@@ -205,7 +205,9 @@ class ReconnectService : Service() {
             isLocked = { container.credentialLock.isLocked(it) },
             lock = { container.credentialLock.lock(it) },
             login = { profile -> login.login(profile).also { container.recordAutoAttempt(it) } },
+            onDeviceLimit = { StatusNotification.showDeviceLimit(this) },
             onLoggedIn = {
+                StatusNotification.cancelDeviceLimit(this)
                 // The Activity list has a new row and the home screen's status/quota changed behind its back.
                 container.sessionChanged.tryEmit(Unit)
                 container.portalChanged.tryEmit(Unit)

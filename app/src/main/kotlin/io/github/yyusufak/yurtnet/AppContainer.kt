@@ -326,6 +326,7 @@ class AppContainer(context: Context) {
     suspend fun onLoginSucceeded(profileId: String) {
         credentialLock.clear(profileId)
         StatusNotification.cancelWrongPassword(appContext)
+        StatusNotification.cancelDeviceLimit(appContext)
         refreshWidget()
         autoAttempts.clear() // the user acted: earlier automatic failures no longer hold automatic attempts back
         reconnectTrigger.onUserConnect()

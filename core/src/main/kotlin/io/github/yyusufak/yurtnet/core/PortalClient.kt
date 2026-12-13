@@ -44,7 +44,7 @@ class PortalClient(
     private class Page(val url: HttpUrl, val body: String)
 
     override suspend fun state(): PortalState = try {
-        withContext(Dispatchers.IO) { HomePageParser.parse(get(baseUrl).body) }
+        withContext(Dispatchers.IO) { parsePage(get(baseUrl)) }
     } catch (e: CancellationException) {
         throw e
     } catch (e: IOException) {
@@ -76,23 +76,38 @@ class PortalClient(
                 LoginResult.Rejected(message)
             }
         }
-        return when (val state = HomePageParser.parse(page.body)) {
+        return when (val state = parsePage(page)) {
             is PortalState.LoggedIn -> LoginResult.Success
             PortalState.LoginRequired -> LoginResult.Rejected("Giriş yapılamadı")
+            is PortalState.DeviceLimit -> LoginResult.DeviceLimit(state.sessions)
             is PortalState.Unknown -> LoginResult.Error(IllegalStateException(state.reason))
             is PortalState.Unreachable -> LoginResult.Error(IllegalStateException(state.reason))
         }
     }
 
     override suspend fun logout(): Boolean = io(false) {
-        val home = get(baseUrl).body
-        val body = JsfForm.ajaxBody(home, JsfForm.END_SESSION)
-            ?: return@io HomePageParser.parse(home) == PortalState.LoginRequired
+        val home = get(baseUrl)
+        val body = JsfForm.ajaxBody(home.body, JsfForm.END_SESSION)
+            ?: return@io isLoggedOut(parsePage(home))
         post(baseUrl.resolve("index.html")!!, body)
         val done = get(baseUrl.resolve("logout")!!)
         done.url.toString().contains("logout=1") ||
             done.body.contains("logout=1") ||
-            HomePageParser.parse(get(baseUrl).body) == PortalState.LoginRequired
+            isLoggedOut(parsePage(get(baseUrl)))
+    }
+
+    /** The device-limit page means this device holds no session either: nothing to log out of. */
+    private fun isLoggedOut(state: PortalState) = state == PortalState.LoginRequired || state is PortalState.DeviceLimit
+
+    override suspend fun endOtherSession(): Boolean = io(false) {
+        val page = get(baseUrl)
+        if (parsePage(page) !is PortalState.DeviceLimit) return@io false
+        val ajax = JsfForm.endSessionPost(page.body) ?: return@io false
+        // The action comes from the page: it must stay on the portal (the network interceptor enforces it too).
+        val url = page.url.resolve(ajax.action) ?: return@io false
+        if (url.host != baseUrl.host || url.port != baseUrl.port || url.scheme != baseUrl.scheme) return@io false
+        post(url, ajax.body)
+        true
     }
 
     override suspend fun activities(): ActivityPage? = io(null) {
@@ -100,6 +115,8 @@ class PortalClient(
         val body = JsfForm.ajaxBody(home, JsfForm.LAST_ACTIONS) ?: return@io null
         ActivityParser.parse(post(baseUrl.resolve("index.html")!!, body).body)
     }
+
+    private fun parsePage(page: Page): PortalState = HomePageParser.parse(page.body, page.url.encodedPath)
 
     private fun errorMessage(html: String): String {
         val doc = Jsoup.parse(html)

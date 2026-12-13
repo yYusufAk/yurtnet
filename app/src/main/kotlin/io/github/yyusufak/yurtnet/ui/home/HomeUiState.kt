@@ -1,9 +1,10 @@
 package io.github.yyusufak.yurtnet.ui.home
 
 import androidx.annotation.StringRes
+import io.github.yyusufak.yurtnet.core.ActiveSession
 import io.github.yyusufak.yurtnet.core.QuotaPackage
 
-enum class Status { CONNECTED, LOGIN_REQUIRED, NOT_ON_GSB, SITE_CHANGED, UNREACHABLE, UNKNOWN }
+enum class Status { CONNECTED, LOGIN_REQUIRED, DEVICE_LIMIT, NOT_ON_GSB, SITE_CHANGED, UNREACHABLE, UNKNOWN }
 
 data class ProfileChoice(val id: String, val alias: String)
 
@@ -17,6 +18,8 @@ data class HomeUiState(
     @StringRes val message: Int? = null,
     /** Server-supplied text that goes with [message] (e.g. the portal's refusal reason). */
     val messageDetail: String? = null,
+    /** The sessions holding the account's single device slot while the portal reports the device limit; null otherwise. */
+    val deviceLimit: List<ActiveSession>? = null,
     val profiles: List<ProfileChoice> = emptyList(),
     val selectedProfileId: String? = null,
     val profilesLoadFailed: Boolean = false,

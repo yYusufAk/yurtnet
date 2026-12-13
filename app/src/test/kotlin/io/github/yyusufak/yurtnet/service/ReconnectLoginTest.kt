@@ -1,5 +1,6 @@
 package io.github.yyusufak.yurtnet.service
 
+import io.github.yyusufak.yurtnet.core.ActiveSession
 import io.github.yyusufak.yurtnet.core.ActivityPage
 import io.github.yyusufak.yurtnet.core.LoginResult
 import io.github.yyusufak.yurtnet.core.PortalApi
@@ -28,6 +29,7 @@ class ReconnectLoginTest {
         override suspend fun state(): PortalState { calls += "state"; return states.removeFirst() }
         override suspend fun login(tc: String, password: String): LoginResult { calls += "login:$tc"; return login }
         override suspend fun logout(): Boolean = true
+        override suspend fun endOtherSession(): Boolean = false
         override suspend fun activities(): ActivityPage? = null
     }
 
@@ -132,6 +134,7 @@ class ReconnectLoginTest {
                 return LoginResult.Success
             }
             override suspend fun logout(): Boolean = true
+            override suspend fun endOtherSession(): Boolean = false
             override suspend fun activities(): ActivityPage? = null
         }
         s = Setup(null, alice)
@@ -178,6 +181,7 @@ class ReconnectLoginTest {
                 return LoginResult.WrongCredentials("x")
             }
             override suspend fun logout(): Boolean = true
+            override suspend fun endOtherSession(): Boolean = false
             override suspend fun activities(): ActivityPage? = null
         }
         val s = Setup(null, alice)
@@ -267,5 +271,27 @@ class ReconnectLoginTest {
         )
         login.tryLogin(alice) // already logged in: no login, no check
         assertEquals(0, checked)
+    }
+
+    @Test fun deviceLimitStateMeansNoLoginRequestAndNoLock() = runTest {
+        val sessions = listOf(ActiveSession("13-12-2026 01:06:24", "02-00-00-00-00-01"))
+        val api = Api(ArrayDeque(listOf(PortalState.DeviceLimit(sessions))))
+        val s = Setup(api, alice)
+        assertEquals(LoginResult.DeviceLimit(sessions), s.login.login(alice))
+        assertEquals(listOf("state"), api.calls) // credentials are never sent just to land on the same page
+        assertTrue(s.locks.isEmpty())
+        assertEquals(null, s.pending)
+        assertTrue(s.saved.isEmpty())
+    }
+
+    @Test fun deviceLimitAfterTheLoginRequestIsReturnedAsIsAndNeverLocks() = runTest {
+        val sessions = listOf(ActiveSession("13-12-2026 01:06:24", "02-00-00-00-00-01"))
+        val api = Api(ArrayDeque(listOf(PortalState.LoginRequired)), LoginResult.DeviceLimit(sessions))
+        val s = Setup(api, alice)
+        assertEquals(LoginResult.DeviceLimit(sessions), s.login.login(alice))
+        assertEquals(listOf("state", "login:11111111111"), api.calls)
+        assertTrue(s.locks.isEmpty())
+        assertEquals(null, s.pending)
+        assertTrue(s.saved.isEmpty())
     }
 }

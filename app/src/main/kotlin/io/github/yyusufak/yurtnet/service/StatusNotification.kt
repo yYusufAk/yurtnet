@@ -13,6 +13,7 @@ import io.github.yyusufak.yurtnet.R
 object StatusNotification {
     const val STATUS_ID = 1
     private const val ALERT_ID = 2
+    private const val DEVICE_LIMIT_ID = 6
     const val AUTO_LOGIN_ID = 5
     private const val CHANNEL_STATUS = "status"
     private const val CHANNEL_ALERT = "alert"
@@ -83,6 +84,31 @@ object StatusNotification {
     }
 
     fun cancelWrongPassword(context: Context) = manager(context).cancel(ALERT_ID)
+
+    /**
+     * "Hesabın başka bir cihazda açık". One per episode: the loop remembers that it posted, and while the
+     * notification is still there (another process, the closed-app worker) nothing is posted again. It is
+     * cancelled by the next successful login ([cancelDeviceLimit]). Never contains TC, password or MAC.
+     */
+    fun showDeviceLimit(context: Context) {
+        val m = manager(context)
+        if (m.activeNotifications.any { it.id == DEVICE_LIMIT_ID }) return
+        ensureChannels(context)
+        val text = context.getString(R.string.notif_device_limit)
+        val n = Notification.Builder(context, CHANNEL_ALERT)
+            .setSmallIcon(R.drawable.ic_stat_wifi)
+            .setContentTitle(context.getString(R.string.app_name))
+            .setContentText(text)
+            .setStyle(Notification.BigTextStyle().bigText(text))
+            .setAutoCancel(true)
+            .setOnlyAlertOnce(true)
+            .setCategory(Notification.CATEGORY_STATUS)
+            .setContentIntent(openApp(context))
+            .build()
+        m.notify(DEVICE_LIMIT_ID, n)
+    }
+
+    fun cancelDeviceLimit(context: Context) = manager(context).cancel(DEVICE_LIMIT_ID)
 
     @Volatile
     private var channelsCreated = false

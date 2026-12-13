@@ -1,5 +1,6 @@
 package io.github.yyusufak.yurtnet.service
 
+import io.github.yyusufak.yurtnet.core.ActiveSession
 import io.github.yyusufak.yurtnet.core.LoginResult
 import io.github.yyusufak.yurtnet.core.Probe
 import io.github.yyusufak.yurtnet.data.AutoAttempt
@@ -41,6 +42,7 @@ class AutoLoginRunnerTest {
             startService = { events += "start"; serviceStarts },
             onWrongPassword = { events += "wrongPassword" },
             onLoggedIn = { events += "loggedIn" },
+            onDeviceLimit = { events += "deviceLimit" },
             onServiceStart = { events += "serviceStart:$it" },
             loadAttempt = { attempt },
             saveAttempt = { attempt = it; events += "save:${it.failures}" },
@@ -167,5 +169,17 @@ class AutoLoginRunnerTest {
         val r = Rig(profile = alice, login = LoginResult.WrongCredentials("x"))
         r.runner().run()
         assertEquals(AutoAttempt.NONE, r.attempt) // the profile is locked instead
+    }
+
+    @Test fun deviceLimitNotifiesCountsAsAFailureAndHandsOverToTheService() = runTest {
+        val r = Rig(profile = alice, login = LoginResult.DeviceLimit(listOf(ActiveSession("13-12-2026 01:06:24", "02-00-00-00-00-01"))))
+        assertEquals(AutoLoginOutcome.DONE, r.runner().run())
+        assertEquals(listOf("gsb", "probe", "login", "deviceLimit", "save:1", "start", "serviceStart:true"), r.events)
+    }
+
+    @Test fun afterEnoughDeviceLimitFailuresTheWorkerGivesUp() = runTest {
+        val r = Rig(profile = alice, attempt = AutoAttempt(10_000_000L - 600_000L, 3), login = LoginResult.DeviceLimit(emptyList()))
+        assertEquals(AutoLoginOutcome.DONE, r.runner().run())
+        assertFalse(r.events.toString(), "login" in r.events || "start" in r.events)
     }
 }

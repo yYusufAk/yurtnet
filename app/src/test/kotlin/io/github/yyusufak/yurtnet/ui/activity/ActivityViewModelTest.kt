@@ -47,6 +47,7 @@ class ActivityViewModelTest {
         override suspend fun state(): PortalState = PortalState.LoginRequired
         override suspend fun login(tc: String, password: String): LoginResult = LoginResult.Success
         override suspend fun logout(): Boolean = true
+        override suspend fun endOtherSession(): Boolean = false
         override suspend fun activities(): ActivityPage? {
             activityCalls++
             gateBusyDuringCall = gate?.busy?.value == true

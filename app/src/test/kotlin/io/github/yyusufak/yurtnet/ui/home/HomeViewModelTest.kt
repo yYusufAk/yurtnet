@@ -4,6 +4,7 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.emptyPreferences
 import io.github.yyusufak.yurtnet.R
+import io.github.yyusufak.yurtnet.core.ActiveSession
 import io.github.yyusufak.yurtnet.core.ActivityPage
 import io.github.yyusufak.yurtnet.core.LoginResult
 import io.github.yyusufak.yurtnet.core.PackageType
@@ -96,6 +97,12 @@ class HomeViewModelTest {
             return logoutOk
         }
 
+        var endOk = true
+        override suspend fun endOtherSession(): Boolean {
+            calls += "endOther"
+            return endOk
+        }
+
         override suspend fun activities(): ActivityPage? = null
     }
 
@@ -125,6 +132,7 @@ class HomeViewModelTest {
         disclaimerDismissed: Flow<Boolean> = kotlinx.coroutines.flow.flowOf(true),
         menuPreview: suspend () -> List<String> = { emptyList() },
         onDisclaimerDismissed: suspend () -> Unit = {},
+        pollWait: suspend (Long) -> Unit = {},
     ) = HomeViewModel(
         portal = { providerCalls?.add(Unit); portal },
         probe = probe,
@@ -143,6 +151,7 @@ class HomeViewModelTest {
         disclaimerDismissed = disclaimerDismissed,
         onDisclaimerDismissed = onDisclaimerDismissed,
         menuPreview = menuPreview,
+        pollWait = pollWait,
     )
 
     private fun TestScope.settle() = advanceUntilIdle()
@@ -667,5 +676,98 @@ class HomeViewModelTest {
         settle()
         assertEquals(listOf("state"), api.calls)
         assertEquals(Status.CONNECTED, vm.ui.value.status)
+    }
+
+    // ---- device limit ----
+
+    private val session = ActiveSession("13-12-2026 01:06:24", "02-00-00-00-00-01")
+    private val limitState = PortalState.DeviceLimit(listOf(session))
+
+    @Test fun startOnTheDeviceLimitPageShowsItsOwnStatusNotTheGenericFailure() = runTest {
+        val vm = vm(FakePortal(state = limitState), checkOnStart = true)
+        settle()
+        assertEquals(Status.DEVICE_LIMIT, vm.ui.value.status)
+        assertEquals(listOf(session), vm.ui.value.deviceLimit)
+        assertNull(vm.ui.value.message) // passive work raises no error banner
+        assertFalse(vm.ui.value.busy)
+    }
+
+    @Test fun connectOnADeviceLimitOffersEndingTheOtherSessionButNeverDoesIt() = runTest {
+        val api = FakePortal(login = LoginResult.DeviceLimit(listOf(session)))
+        var wrong = 0
+        var succeeded = 0
+        val vm = vm(api, onWrongCredentials = { wrong++ }, onLoginSucceeded = { succeeded++ })
+        vm.connect()
+        settle()
+        assertEquals(Status.DEVICE_LIMIT, vm.ui.value.status)
+        assertEquals(listOf(session), vm.ui.value.deviceLimit)
+        assertNull(vm.ui.value.wrongCredentialsProfileId)
+        assertEquals(0, wrong) // not a password problem: nothing is locked
+        assertEquals(0, succeeded)
+        assertEquals(listOf("login:11111111111:pwA"), api.calls) // no endOther
+    }
+
+    @Test fun endOtherSessionEndsThenLogsInAndClearsTheOffer() = runTest {
+        val api = FakePortal(state = loggedIn)
+        val waits = mutableListOf<Long>()
+        var succeeded = 0
+        val vm = vm(api, onLoginSucceeded = { succeeded++ }, pollWait = { waits += it })
+        vm.endOtherSession()
+        settle()
+        assertEquals(listOf("endOther", "login:11111111111:pwA", "state"), api.calls)
+        assertEquals(listOf(2_000L), waits)
+        assertEquals(Status.CONNECTED, vm.ui.value.status)
+        assertNull(vm.ui.value.deviceLimit)
+        assertNull(vm.ui.value.message)
+        assertEquals(1, succeeded)
+        assertFalse(vm.ui.value.busy)
+    }
+
+    @Test fun endOtherSessionRetriesWhileTheOldSessionLingersThenSaysSo() = runTest {
+        val api = FakePortal(login = LoginResult.DeviceLimit(listOf(session)))
+        val waits = mutableListOf<Long>()
+        val vm = vm(api, pollWait = { waits += it })
+        vm.endOtherSession()
+        settle()
+        assertEquals(5, api.calls.count { it.startsWith("login") })
+        assertEquals(30_000L, waits.sum())
+        assertEquals(R.string.msg_end_other_still_open, vm.ui.value.message)
+        assertEquals(Status.DEVICE_LIMIT, vm.ui.value.status)
+        assertEquals(listOf(session), vm.ui.value.deviceLimit)
+        assertFalse(vm.ui.value.busy)
+    }
+
+    @Test fun endOtherSessionThatCouldNotBeSentReportsItWithoutLoggingIn() = runTest {
+        val api = FakePortal().apply { endOk = false }
+        val vm = vm(api)
+        vm.endOtherSession()
+        settle()
+        assertEquals(listOf("endOther"), api.calls)
+        assertEquals(R.string.msg_end_other_failed, vm.ui.value.message)
+        assertFalse(vm.ui.value.busy)
+    }
+
+    @Test fun endOtherSessionNeedsAProfileAndANetwork() = runTest {
+        val none = FakePortal()
+        val noProfile = vm(none, FakeProfiles())
+        noProfile.endOtherSession()
+        settle()
+        assertEquals(R.string.msg_add_profile_first, noProfile.ui.value.message)
+        assertTrue(none.calls.isEmpty())
+
+        val offWifi = vm(null)
+        offWifi.endOtherSession()
+        settle()
+        assertEquals(R.string.msg_not_on_gsb, offWifi.ui.value.message)
+    }
+
+    @Test fun nothingButEndOtherSessionEverEndsTheOtherSession() = runTest {
+        val api = FakePortal(state = limitState, login = LoginResult.DeviceLimit(listOf(session)))
+        val vm = vm(api, checkOnStart = true)
+        settle()
+        vm.refresh(force = true); settle()
+        vm.connect(); settle()
+        vm.disconnect(); settle()
+        assertFalse(api.calls.toString(), "endOther" in api.calls)
     }
 }

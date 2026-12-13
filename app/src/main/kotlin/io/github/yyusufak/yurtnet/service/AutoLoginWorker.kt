@@ -73,7 +73,9 @@ class AutoLoginWorker(context: Context, params: WorkerParameters) : CoroutineWor
             },
             startService = { ReconnectService.start(applicationContext) },
             onWrongPassword = { StatusNotification.showWrongPassword(applicationContext) },
+            onDeviceLimit = { StatusNotification.showDeviceLimit(applicationContext) },
             onLoggedIn = {
+                StatusNotification.cancelDeviceLimit(applicationContext)
                 // Same as the service: the activity list and the home screen changed behind a possibly open app.
                 container.sessionChanged.tryEmit(Unit)
                 container.portalChanged.tryEmit(Unit)
@@ -133,6 +135,10 @@ class AutoLoginWorker(context: Context, params: WorkerParameters) : CoroutineWor
             status = when (runner.run()) {
                 ManualConnectOutcome.SUCCESS, ManualConnectOutcome.WRONG_PASSWORD, ManualConnectOutcome.LOCKED -> WidgetStatus.IDLE
                 ManualConnectOutcome.NOT_ON_GSB -> WidgetStatus.NOT_ON_GSB
+                ManualConnectOutcome.DEVICE_LIMIT -> {
+                    StatusNotification.showDeviceLimit(applicationContext)
+                    WidgetStatus.DEVICE_LIMIT
+                }
                 ManualConnectOutcome.NO_PROFILE, ManualConnectOutcome.FAILED -> WidgetStatus.FAILED
             }
         } catch (e: CancellationException) {

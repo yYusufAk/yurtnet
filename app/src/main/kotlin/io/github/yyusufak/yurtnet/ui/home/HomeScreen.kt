@@ -23,6 +23,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -38,8 +39,11 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -53,6 +57,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.yyusufak.yurtnet.R
+import io.github.yyusufak.yurtnet.core.ActiveSession
 import io.github.yyusufak.yurtnet.core.PackageType
 import io.github.yyusufak.yurtnet.core.QuotaPackage
 import io.github.yyusufak.yurtnet.core.formatDuration
@@ -78,6 +83,8 @@ fun HomeScreen(
     onNavigate: (Route) -> Unit,
     modifier: Modifier = Modifier,
     onDismissDisclaimer: () -> Unit = {},
+    /** Only called after the user confirmed in the dialog. */
+    onEndOtherSession: () -> Unit = {},
 ) {
     Column(modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
         Header(state.status, state.busy, onMenu = { onNavigate(Route.MENU) })
@@ -94,6 +101,7 @@ fun HomeScreen(
             if (state.showDisclaimer) DisclaimerCard(onDismissDisclaimer)
             state.lockedProfiles.forEach { LockedBanner(it.alias, onFix = { onNavigate(Route.PROFILES) }) }
             if (state.message != null) Banner(state.message, state.messageDetail)
+            state.deviceLimit?.let { DeviceLimitCard(it, busy = state.busy, onEnd = onEndOtherSession) }
             if (state.profilesLoadFailed) {
                 Text(
                     stringResource(R.string.msg_profiles_load_failed),
@@ -156,6 +164,7 @@ private fun StatusStrip(status: Status, busy: Boolean) {
     val (label, dot) = when {
         status == Status.CONNECTED -> R.string.status_connected to colors.ok
         status == Status.LOGIN_REQUIRED -> R.string.status_login_required to colors.warn
+        status == Status.DEVICE_LIMIT -> R.string.status_device_limit to colors.warn
         status == Status.NOT_ON_GSB -> R.string.status_not_on_gsb to colors.bad
         status == Status.SITE_CHANGED -> R.string.status_site_changed to colors.warn
         status == Status.UNREACHABLE -> R.string.status_unreachable to colors.warn
@@ -185,6 +194,55 @@ private fun Banner(@StringRes message: Int, detail: String?) {
             Modifier.padding(12.dp),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurface,
+        )
+    }
+}
+
+/**
+ * The account is open on another device. Ending that session is offered, never done by itself: the button only
+ * opens a confirmation, and [onEnd] runs after "Kapat ve bağlan".
+ */
+@Composable
+private fun DeviceLimitCard(sessions: List<ActiveSession>, busy: Boolean, onEnd: () -> Unit) {
+    val first = sessions.firstOrNull()
+    var confirming by rememberSaveable { mutableStateOf(false) }
+    val text = if (first == null) {
+        stringResource(R.string.device_limit_message)
+    } else {
+        stringResource(R.string.device_limit_message_session, DeviceLimitFormat.startLabel(first.startedAt), first.mac)
+    }
+    Surface(
+        shape = RoundedCornerShape(12.dp),
+        color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(1.dp, YurtNetTheme.colors.warn),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Column(Modifier.padding(start = 12.dp, top = 12.dp, end = 12.dp, bottom = 4.dp)) {
+            Text(text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface)
+            TextButton(onClick = { confirming = true }, enabled = !busy, modifier = Modifier.align(Alignment.End)) {
+                Text(stringResource(R.string.device_limit_end_action))
+            }
+        }
+    }
+    if (confirming) {
+        AlertDialog(
+            onDismissRequest = { confirming = false },
+            title = { Text(stringResource(R.string.device_limit_confirm_title)) },
+            text = {
+                Text(
+                    if (first == null) {
+                        stringResource(R.string.device_limit_confirm_text_unknown)
+                    } else {
+                        stringResource(R.string.device_limit_confirm_text, first.mac)
+                    },
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = { confirming = false; onEnd() }) { Text(stringResource(R.string.device_limit_confirm_yes)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirming = false }) { Text(stringResource(R.string.device_limit_confirm_no)) }
+            },
         )
     }
 }
@@ -262,7 +320,11 @@ private fun ProfilePicker(
         return
     }
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(stringResource(R.string.profile_label), style = MaterialTheme.typography.labelMedium)
+        Text(
+            stringResource(R.string.profile_label),
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onBackground,
+        )
         Row(
             Modifier.horizontalScroll(rememberScrollState()).padding(top = 4.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -299,6 +361,7 @@ private fun QuotaSection(quotas: List<QuotaPackage>, updatedAtMs: Long?, cacheLo
                 Modifier.fillMaxWidth(),
                 textAlign = TextAlign.Center,
                 style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onBackground,
             )
         }
         quotas.forEach { QuotaCard(it) }
@@ -347,6 +410,7 @@ private fun UpdatedLine(updatedAtMs: Long) {
         Modifier.fillMaxWidth(),
         textAlign = TextAlign.Center,
         style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onBackground,
     )
 }
 

@@ -99,6 +99,7 @@ class ProfilesViewModelTest {
         override suspend fun state(): PortalState { log += "state"; return state }
         override suspend fun login(tc: String, password: String): LoginResult { log += "login:$tc:$password"; return login }
         override suspend fun logout(): Boolean { log += "logout"; return logoutOk }
+        override suspend fun endOtherSession(): Boolean = false
         override suspend fun activities(): ActivityPage? = null
     }
 
@@ -304,6 +305,15 @@ class ProfilesViewModelTest {
         assertTrue(store.calls.isEmpty())
     }
 
+    @Test fun deviceLimitOnSwitchIsExplainedAndNeverLocks() = runTest {
+        val api = FakePortal(state = PortalState.DeviceLimit(emptyList()), login = LoginResult.DeviceLimit(emptyList()))
+        val vm = vm(api)
+        vm.switchTo("b"); settle()
+        assertEquals(R.string.device_limit_message, vm.ui.value.message)
+        assertNull(vm.ui.value.wrongCredentialsProfileId)
+        assertFalse(api.calls.toString(), "logout" in api.calls) // this device holds no session to end
+    }
+
     @Test fun rejectedAndErrorOnSwitch() = runTest {
         val api = FakePortal(login = LoginResult.Rejected("Kota doldu"))
         val vm = vm(api)
@@ -459,6 +469,7 @@ class ProfilesViewModelTest {
             override suspend fun state(): PortalState = op("state", PortalState.LoginRequired)
             override suspend fun login(tc: String, password: String): LoginResult = op("login:$tc", LoginResult.Success)
             override suspend fun logout(): Boolean = op("logout", true)
+            override suspend fun endOtherSession(): Boolean = false
             override suspend fun activities(): ActivityPage? = null
         }
         val gate = PortalGate()

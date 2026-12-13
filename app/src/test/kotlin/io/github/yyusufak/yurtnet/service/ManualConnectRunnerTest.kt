@@ -1,5 +1,6 @@
 package io.github.yyusufak.yurtnet.service
 
+import io.github.yyusufak.yurtnet.core.ActiveSession
 import io.github.yyusufak.yurtnet.core.LoginResult
 import io.github.yyusufak.yurtnet.data.Profile
 import java.io.IOException
@@ -64,5 +65,11 @@ class ManualConnectRunnerTest {
             assertEquals(ManualConnectOutcome.FAILED, r.runner().run())
             assertEquals(listOf("locked?", "gsb?", "login:a"), r.events)
         }
+    }
+
+    @Test fun deviceLimitIsReportedAndNothingElseHappens() = runTest {
+        val r = Rig(profile = alice, login = LoginResult.DeviceLimit(listOf(ActiveSession("13-12-2026 01:06:24", "02-00-00-00-00-01"))))
+        assertEquals(ManualConnectOutcome.DEVICE_LIMIT, r.runner().run())
+        assertEquals(listOf("locked?", "gsb?", "login:a"), r.events) // no lock, no wrong-password alert, no onLoggedIn
     }
 }
