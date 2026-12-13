@@ -9,6 +9,7 @@ import io.github.yyusufak.yurtnet.core.LoginResult
 import io.github.yyusufak.yurtnet.core.PackageType
 import io.github.yyusufak.yurtnet.core.PortalApi
 import io.github.yyusufak.yurtnet.core.PortalState
+import io.github.yyusufak.yurtnet.core.Probe
 import io.github.yyusufak.yurtnet.core.QuotaPackage
 import io.github.yyusufak.yurtnet.data.Profile
 import io.github.yyusufak.yurtnet.data.ProfileSource
@@ -58,7 +59,9 @@ class HomeViewModelTest {
         override val profiles = MutableStateFlow(list)
         override val selectedId = MutableStateFlow(selected)
         override val loadFailed = MutableStateFlow(failed)
+        var selectFails = false
         override suspend fun select(id: String) {
+            if (selectFails) error("disk")
             selectedId.value = id
         }
     }
@@ -70,9 +73,11 @@ class HomeViewModelTest {
         private val delayMs: Long = 0,
     ) : PortalApi {
         val calls = mutableListOf<String>()
+        var stateFails = false
         override suspend fun state(): PortalState {
             calls += "state"
             if (delayMs > 0) delay(delayMs)
+            if (stateFails) error("boom")
             return state
         }
 
@@ -104,8 +109,10 @@ class HomeViewModelTest {
         checkOnStart: Boolean = false,
         onGsb: () -> Unit = {},
         providerCalls: MutableList<Unit>? = null,
+        probe: suspend () -> Probe? = { null },
     ) = HomeViewModel(
         portal = { providerCalls?.add(Unit); portal },
+        probe = probe,
         profiles = { profiles },
         cache = cache,
         clock = { now },
@@ -117,12 +124,14 @@ class HomeViewModelTest {
 
     @Test fun showsCacheImmediately() = runTest {
         val cache = StateCache(MemoryDataStore())
-        cache.save(loggedIn, now - 60_000)
+        cache.save(loggedIn, now - 6 * 60_000) // stale: the portal will be asked
         val vm = vm(FakePortal(state = loggedIn, delayMs = 2_000), cache = cache, checkOnStart = true)
+        assertFalse(vm.ui.value.cacheLoaded)
         runCurrent()
         // The portal is still 2 s away, yet the cached quota is already on screen.
+        assertTrue(vm.ui.value.cacheLoaded)
         assertEquals(listOf(quota), vm.ui.value.quotas)
-        assertEquals(now - 60_000, vm.ui.value.updatedAtMs)
+        assertEquals(now - 6 * 60_000, vm.ui.value.updatedAtMs)
         assertTrue(vm.ui.value.busy)
         settle()
         assertEquals(Status.CONNECTED, vm.ui.value.status)
@@ -140,14 +149,28 @@ class HomeViewModelTest {
     }
 
     @Test fun notOnGsbMakesNoPortalCall() = runTest {
-        val api = FakePortal()
+        val api = FakePortal(state = loggedIn)
+        var onWifi = false
         var gsb = 0
-        val vm = vm(portal = null, onGsb = { gsb++ })
-        vm.connect(); vm.disconnect(); vm.refresh(force = true)
-        settle()
+        val vm = HomeViewModel(
+            portal = { if (onWifi) api else null },
+            profiles = { FakeProfiles(listOf(alice)) },
+            cache = StateCache(MemoryDataStore()),
+            clock = { now },
+            onGsbConfirmed = { gsb++ },
+            checkOnStart = false,
+        )
+        vm.connect(); settle()
+        vm.disconnect(); settle()
+        vm.refresh(force = true); settle()
         assertTrue(api.calls.isEmpty())
         assertEquals(0, gsb)
         assertEquals(R.string.msg_not_on_gsb, vm.ui.value.message)
+        // Control: the same view model does use the portal once we are on the network.
+        onWifi = true
+        vm.connect(); settle()
+        assertEquals(listOf("login:11111111111:pwA", "state"), api.calls)
+        assertEquals(1, gsb)
     }
 
     @Test fun connectUsesSelectedProfile() = runTest {
@@ -203,11 +226,128 @@ class HomeViewModelTest {
         assertEquals(now, cache.last().first()?.second)
     }
 
-    @Test fun checksPortalOnStart() = runTest {
-        val vm = vm(FakePortal(state = PortalState.LoginRequired), checkOnStart = true)
+    @Test fun freshCacheStartUsesProbeOnly() = runTest {
+        val cache = StateCache(MemoryDataStore())
+        cache.save(loggedIn, now - 60_000)
+        val api = FakePortal(state = loggedIn)
+        val vm = vm(api, cache = cache, checkOnStart = true, probe = { Probe.Online })
         settle()
-        assertEquals(Status.LOGIN_REQUIRED, vm.ui.value.status)
+        vm.refresh() // the ON_START refresh that follows a cold start
+        settle()
+        assertTrue(api.calls.isEmpty())
+        assertEquals(Status.CONNECTED, vm.ui.value.status)
+        assertEquals(listOf(quota), vm.ui.value.quotas)
         assertFalse(vm.ui.value.busy)
+    }
+
+    @Test fun freshCacheStartMapsOtherProbeResults() = runTest {
+        suspend fun statusFor(p: Probe): HomeUiState {
+            val cache = StateCache(MemoryDataStore())
+            cache.save(loggedIn, now - 60_000)
+            val vm = vm(FakePortal(), cache = cache, checkOnStart = true, probe = { p })
+            settle()
+            return vm.ui.value
+        }
+        assertEquals(Status.LOGIN_REQUIRED, statusFor(Probe.CaptivePortal).status)
+        val off = statusFor(Probe.NoWifi)
+        assertEquals(Status.NOT_ON_GSB, off.status)
+        assertNull(off.message) // passive: strip only, no error banner
+    }
+
+    @Test fun staleCacheStartMakesExactlyOneStateCall() = runTest {
+        val cache = StateCache(MemoryDataStore())
+        cache.save(loggedIn, now - 6 * 60_000)
+        val api = FakePortal(state = loggedIn, delayMs = 1_000)
+        val vm = vm(api, cache = cache, checkOnStart = true, probe = { error("probe must not run") })
+        runCurrent()
+        vm.refresh() // ON_START racing the start check
+        settle()
+        vm.refresh() // cache is now fresh
+        settle()
+        assertEquals(listOf("state"), api.calls)
+        assertEquals(Status.CONNECTED, vm.ui.value.status)
+        assertFalse(vm.ui.value.busy)
+    }
+
+    @Test fun emptyCacheStartAsksPortalOnce() = runTest {
+        val api = FakePortal(state = PortalState.LoginRequired)
+        val vm = vm(api, checkOnStart = true)
+        settle()
+        assertEquals(listOf("state"), api.calls)
+        assertEquals(Status.LOGIN_REQUIRED, vm.ui.value.status)
+        assertTrue(vm.ui.value.cacheLoaded)
+        assertFalse(vm.ui.value.busy)
+    }
+
+    @Test fun userActionTakesOverSlowStartProbe() = runTest {
+        val cache = StateCache(MemoryDataStore())
+        cache.save(loggedIn, now - 60_000)
+        val api = FakePortal(state = loggedIn)
+        val vm = vm(api, cache = cache, checkOnStart = true, probe = { delay(10_000); Probe.Online })
+        runCurrent()
+        vm.connect()
+        settle()
+        assertEquals(listOf("login:11111111111:pwA", "state"), api.calls)
+        assertEquals(Status.CONNECTED, vm.ui.value.status)
+        assertFalse(vm.ui.value.busy)
+    }
+
+    @Test fun unreachablePortalKeepsCachedQuotas() = runTest {
+        val cache = StateCache(MemoryDataStore())
+        cache.save(loggedIn, now - 6 * 60_000)
+        val vm = vm(FakePortal(state = PortalState.Unreachable("timeout")), cache = cache, checkOnStart = true)
+        settle()
+        assertEquals(Status.UNREACHABLE, vm.ui.value.status)
+        assertEquals(listOf(quota), vm.ui.value.quotas)
+        assertNull(vm.ui.value.message) // passive check: no banner
+    }
+
+    @Test fun unreachableAfterUserActionShowsMessageNotSiteChanged() = runTest {
+        val api = FakePortal(state = PortalState.Unreachable("timeout"))
+        val vm = vm(api)
+        vm.connect()
+        settle()
+        assertEquals(Status.UNREACHABLE, vm.ui.value.status)
+        assertEquals(R.string.msg_unreachable, vm.ui.value.message)
+    }
+
+    @Test fun passiveRefreshKeepsMessageAndBusyUntouched() = runTest {
+        val cache = StateCache(MemoryDataStore())
+        cache.save(loggedIn, now - 60_000)
+        val api = FakePortal(login = LoginResult.WrongCredentials("x"))
+        val vm = vm(api, cache = cache)
+        vm.connect()
+        settle()
+        assertEquals(R.string.msg_wrong_password, vm.ui.value.message)
+        vm.refresh() // throttled
+        settle()
+        assertEquals(R.string.msg_wrong_password, vm.ui.value.message)
+        assertFalse(vm.ui.value.busy)
+    }
+
+    @Test fun passiveNotOnGsbShowsNoBanner() = runTest {
+        val vm = vm(portal = null)
+        vm.refresh(force = true)
+        settle()
+        assertEquals(Status.NOT_ON_GSB, vm.ui.value.status)
+        assertNull(vm.ui.value.message)
+    }
+
+    @Test fun unexpectedFailureBecomesMessageNotCrash() = runTest {
+        val api = FakePortal(state = loggedIn).also { it.stateFails = true }
+        val vm = vm(api)
+        vm.connect()
+        settle()
+        assertEquals(R.string.msg_connect_failed, vm.ui.value.message)
+        assertFalse(vm.ui.value.busy)
+    }
+
+    @Test fun failingProfileSelectionBecomesMessage() = runTest {
+        val src = FakeProfiles(listOf(alice, bob)).also { it.selectFails = true }
+        val vm = vm(FakePortal(), src)
+        vm.selectProfile("b")
+        settle()
+        assertEquals(R.string.msg_connect_failed, vm.ui.value.message)
     }
 
     @Test fun wrongPasswordIsReportedAndFlagged() = runTest {

@@ -6,10 +6,12 @@ import io.github.yyusufak.yurtnet.R
 import io.github.yyusufak.yurtnet.core.LoginResult
 import io.github.yyusufak.yurtnet.core.PortalApi
 import io.github.yyusufak.yurtnet.core.PortalState
+import io.github.yyusufak.yurtnet.core.Probe
 import io.github.yyusufak.yurtnet.data.Profile
 import io.github.yyusufak.yurtnet.data.ProfileSource
 import io.github.yyusufak.yurtnet.data.StateCache
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -25,8 +27,11 @@ import kotlinx.coroutines.launch
  * [portal] yields a client bound to the GSB Wi-Fi network, or null when we are not on it; a null result ends
  * the action without any request. [profiles] is a suspend getter because the profile store is built off the
  * main thread. [onGsbConfirmed] fires whenever a portal client was obtained, i.e. we are on GSB Wi-Fi.
- * With [checkOnStart] the screen verifies the connection once when it is created (opening the app is a user
- * action); later [refresh] calls are throttled to the site's 5-minute update interval.
+ * [probe] is the cheap connectivity check (null result = unknown); it is used on start when the cached quota
+ * is fresh, so that opening the app does not cost a portal request. With a stale or empty cache one
+ * `state()` call is made, which is also the quota fetch. Later [refresh] calls are throttled the same way.
+ *
+ * Passive work (start, refresh) never clears or raises error banners; only user actions do.
  */
 class HomeViewModel(
     private val portal: suspend () -> PortalApi?,
@@ -35,40 +40,38 @@ class HomeViewModel(
     private val clock: () -> Long,
     private val onGsbConfirmed: () -> Unit = {},
     checkOnStart: Boolean = true,
+    private val probe: suspend () -> Probe? = { null },
 ) : ViewModel() {
 
-    private val _ui = MutableStateFlow(HomeUiState(busy = checkOnStart))
+    private val _ui = MutableStateFlow(HomeUiState())
     val ui: StateFlow<HomeUiState> = _ui.asStateFlow()
 
-    private var busyJob: Job? = null
+    private var activeJob: Job? = null
+    private var activeIsPassive = false
 
     init {
         viewModelScope.launch { observeProfiles() }
         if (checkOnStart) {
-            busyJob = viewModelScope.launch {
-                try {
-                    loadCache()
-                    check()
-                } finally {
-                    _ui.update { it.copy(busy = false) }
-                }
+            launchExclusive(userAction = false) {
+                loadCache()
+                start()
             }
         } else {
             viewModelScope.launch { loadCache() }
         }
     }
 
-    fun connect() = exclusive {
-        val api = gsbApi() ?: return@exclusive
+    fun connect() = launchExclusive(userAction = true) {
+        val api = gsbApi(announce = true) ?: return@launchExclusive
         val profile = selectedProfile()
         if (profile == null) {
             _ui.update { it.copy(message = R.string.msg_add_profile_first) }
-            return@exclusive
+            return@launchExclusive
         }
         when (val result = api.login(profile.tc, profile.password)) {
             LoginResult.Success -> {
                 _ui.update { it.copy(wrongCredentialsProfileId = null) }
-                apply(api.state())
+                apply(api.state(), announce = true)
             }
             is LoginResult.WrongCredentials -> _ui.update {
                 it.copy(message = R.string.msg_wrong_password, wrongCredentialsProfileId = profile.id)
@@ -80,47 +83,101 @@ class HomeViewModel(
         }
     }
 
-    fun disconnect() = exclusive {
-        val api = gsbApi() ?: return@exclusive
+    fun disconnect() = launchExclusive(userAction = true) {
+        val api = gsbApi(announce = true) ?: return@launchExclusive
         if (api.logout()) {
-            apply(api.state())
+            apply(api.state(), announce = true)
         } else {
             _ui.update { it.copy(message = R.string.msg_disconnect_failed) }
         }
     }
 
     /** Re-reads the portal unless the cached state is younger than 5 minutes; [force] skips that check. */
-    fun refresh(force: Boolean = false) = exclusive {
-        if (!force) {
-            val last = cache.last().first()
-            if (last != null && !cache.isStale(last.second, clock())) return@exclusive
-        }
-        check()
+    fun refresh(force: Boolean = false) = launchExclusive(userAction = false) {
+        if (!force && cacheIsFresh()) return@launchExclusive
+        fetch()
     }
 
     fun selectProfile(id: String) {
-        viewModelScope.launch { profiles().select(id) }
-    }
-
-    /** Runs [block] unless another action is in flight, so double taps cannot send two logins. */
-    private fun exclusive(block: suspend () -> Unit) {
-        if (busyJob?.isActive == true) return
-        _ui.update { it.copy(busy = true, message = null, messageDetail = null) }
-        busyJob = viewModelScope.launch {
+        viewModelScope.launch {
             try {
-                block()
-            } finally {
-                _ui.update { it.copy(busy = false) }
+                profiles().select(id)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _ui.update { it.copy(message = R.string.msg_connect_failed) }
             }
         }
     }
 
-    private suspend fun check() {
-        val api = gsbApi() ?: return
-        apply(api.state())
+    /**
+     * Runs [block] unless another action is in flight, so double taps cannot send two logins. A user action
+     * may take over from passive work (e.g. a slow start probe); passive work never displaces anything.
+     * Only user actions touch busy/message up front; passive work raises busy itself when it really fetches.
+     */
+    private fun launchExclusive(userAction: Boolean, block: suspend () -> Unit) {
+        val running = activeJob
+        if (running?.isActive == true) {
+            if (!(userAction && activeIsPassive)) return
+            running.cancel()
+        }
+        if (userAction) _ui.update { it.copy(busy = true, message = null, messageDetail = null) }
+        // Lazy so `activeJob` is set before the body can run (Main.immediate may run it to completion at once).
+        val job = viewModelScope.launch(start = CoroutineStart.LAZY) {
+            try {
+                block()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                if (userAction) _ui.update { it.copy(message = R.string.msg_connect_failed) }
+            } finally {
+                if (activeJob === coroutineContext[Job]) _ui.update { it.copy(busy = false) }
+            }
+        }
+        activeJob = job
+        activeIsPassive = !userAction
+        job.start()
     }
 
-    private suspend fun gsbApi(): PortalApi? {
+    private suspend fun start() {
+        if (cacheIsFresh()) {
+            val result = try {
+                probe()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                null
+            }
+            when (result) {
+                Probe.Online -> _ui.update { it.copy(status = Status.CONNECTED) }
+                Probe.CaptivePortal -> _ui.update { it.copy(status = Status.LOGIN_REQUIRED) }
+                Probe.NoWifi -> _ui.update { it.copy(status = Status.NOT_ON_GSB) }
+                null -> Unit
+            }
+        } else {
+            fetch()
+        }
+    }
+
+    private suspend fun cacheIsFresh(): Boolean {
+        val last = try {
+            cache.last().first()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            null
+        }
+        return last != null && !cache.isStale(last.second, clock())
+    }
+
+    /** The one request that costs: portal state, which doubles as the quota fetch. */
+    private suspend fun fetch() {
+        _ui.update { it.copy(busy = true) }
+        val api = gsbApi(announce = false) ?: return
+        apply(api.state(), announce = false)
+    }
+
+    private suspend fun gsbApi(announce: Boolean): PortalApi? {
         val api = try {
             portal()
         } catch (e: CancellationException) {
@@ -129,14 +186,16 @@ class HomeViewModel(
             null
         }
         if (api == null) {
-            _ui.update { it.copy(status = Status.NOT_ON_GSB, message = R.string.msg_not_on_gsb) }
+            _ui.update {
+                it.copy(status = Status.NOT_ON_GSB, message = if (announce) R.string.msg_not_on_gsb else it.message)
+            }
             return null
         }
         onGsbConfirmed()
         return api
     }
 
-    private suspend fun apply(state: PortalState) {
+    private suspend fun apply(state: PortalState, announce: Boolean) {
         when (state) {
             is PortalState.LoggedIn -> {
                 val now = clock()
@@ -153,6 +212,10 @@ class HomeViewModel(
             is PortalState.Unknown -> _ui.update {
                 it.copy(status = Status.SITE_CHANGED, message = R.string.msg_site_changed)
             }
+            // Quotas stay as they were: a failed fetch says nothing about them.
+            is PortalState.Unreachable -> _ui.update {
+                it.copy(status = Status.UNREACHABLE, message = if (announce) R.string.msg_unreachable else it.message)
+            }
         }
     }
 
@@ -163,8 +226,11 @@ class HomeViewModel(
             throw e
         } catch (e: Exception) {
             null
-        } ?: return
-        _ui.update { it.copy(quotas = last.first.quotas, updatedAtMs = last.second) }
+        }
+        _ui.update {
+            if (last == null) it.copy(cacheLoaded = true)
+            else it.copy(quotas = last.first.quotas, updatedAtMs = last.second, cacheLoaded = true)
+        }
     }
 
     private suspend fun selectedProfile(): Profile? {
@@ -174,19 +240,25 @@ class HomeViewModel(
     }
 
     private suspend fun observeProfiles() {
-        val source = profiles()
-        combine(source.profiles, source.selectedId, source.loadFailed) { list, selected, failed ->
-            val choices = list.map { ProfileChoice(it.id, it.alias) }
-            Triple(choices, selected, failed)
-        }.collect { (choices, selected, failed) ->
-            _ui.update {
-                it.copy(
-                    profiles = choices,
-                    selectedProfileId = selected,
-                    profileAlias = choices.firstOrNull { c -> c.id == selected }?.alias,
-                    profilesLoadFailed = failed,
-                )
+        try {
+            val source = profiles()
+            combine(source.profiles, source.selectedId, source.loadFailed) { list, selected, failed ->
+                Triple(list.map { ProfileChoice(it.id, it.alias) }, selected, failed)
+            }.collect { (choices, selected, failed) ->
+                _ui.update {
+                    it.copy(
+                        profiles = choices,
+                        selectedProfileId = selected,
+                        profileAlias = choices.firstOrNull { c -> c.id == selected }?.alias,
+                        profilesLoadFailed = failed,
+                        profilesLoaded = true,
+                    )
+                }
             }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            _ui.update { it.copy(profilesLoadFailed = true, profilesLoaded = true) }
         }
     }
 }

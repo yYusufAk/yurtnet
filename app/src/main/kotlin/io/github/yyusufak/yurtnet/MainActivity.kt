@@ -38,6 +38,7 @@ class MainActivity : ComponentActivity() {
                     portal = { withContext(Dispatchers.IO) { c.portal() } },
                     profiles = { c.profiles() },
                     cache = c.stateCache,
+                    probe = { withContext(Dispatchers.IO) { c.connectivityProbe.probe() } },
                     clock = System::currentTimeMillis,
                 )
             }
@@ -46,16 +47,20 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
         val vm = home
         val themeSettings = container.themeSettings
         setContent {
             val mode by themeSettings.mode.collectAsStateWithLifecycle(ThemeMode.SYSTEM)
             val dark = mode.isDark(isSystemInDarkTheme())
-            DisposableEffect(dark) {
-                // The app's own light/dark choice may differ from the system's, so set bar icon colours here.
-                val style = SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT) { dark }
-                enableEdgeToEdge(statusBarStyle = style, navigationBarStyle = style)
-                onDispose {}
+            val systemDark = isSystemInDarkTheme()
+            DisposableEffect(dark, systemDark) {
+                // Only when the app's own light/dark choice differs from the system's do the bar icons need overriding.
+                if (dark != systemDark) {
+                    val style = SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT) { dark }
+                    enableEdgeToEdge(statusBarStyle = style, navigationBarStyle = style)
+                }
+                onDispose { if (dark != systemDark) enableEdgeToEdge() }
             }
             YurtNetTheme(darkTheme = dark) {
                 val state by vm.ui.collectAsStateWithLifecycle()

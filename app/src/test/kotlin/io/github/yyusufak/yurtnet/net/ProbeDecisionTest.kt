@@ -36,6 +36,11 @@ class ProbeDecisionTest {
         assertEquals(Probe.Online, decide(null, loggedIn))
     }
 
+    @Test fun `unreachable portal never triggers a login`() = runTest {
+        assertEquals(Probe.Online, decide(302, PortalState.Unreachable("x")))
+        assertEquals(Probe.Online, decide(null, PortalState.Unreachable("x")))
+    }
+
     @Test fun `unknown portal state never triggers a login`() = runTest {
         assertEquals(Probe.Online, decide(302, PortalState.Unknown("x")))
         assertEquals(Probe.Online, decide(null, PortalState.Unknown("x")))

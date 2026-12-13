@@ -26,7 +26,11 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -98,8 +102,10 @@ fun HomeScreen(
                 busy = state.busy,
                 onClick = if (state.status == Status.CONNECTED) onDisconnect else onConnect,
             )
-            ProfilePicker(state.profiles, state.selectedProfileId, onSelectProfile, onAdd = { onNavigate(Route.PROFILES) })
-            QuotaSection(state.quotas, state.updatedAtMs)
+            if (state.profilesLoaded) {
+                ProfilePicker(state.profiles, state.selectedProfileId, onSelectProfile, onAdd = { onNavigate(Route.PROFILES) })
+            }
+            QuotaSection(state.quotas, state.updatedAtMs, state.cacheLoaded)
             NavGrid(onNavigate)
         }
     }
@@ -117,14 +123,23 @@ private fun Header(status: Status, busy: Boolean, onMenu: () -> Unit) {
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                stringResource(R.string.app_name),
-                Modifier.weight(1f),
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.Bold,
-                color = colors.headerText,
-            )
-            TextButton(onClick = onMenu) { Text(stringResource(R.string.nav_menu), color = colors.headerText) }
+            Box(Modifier.weight(1f)) {
+                Text(
+                    stringResource(R.string.app_name),
+                    Modifier.clip(RoundedCornerShape(50)).background(colors.headerScrim).padding(horizontal = 12.dp, vertical = 2.dp),
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold,
+                    color = colors.headerText,
+                )
+            }
+            Surface(onClick = onMenu, shape = RoundedCornerShape(50), color = MaterialTheme.colorScheme.surface) {
+                Text(
+                    stringResource(R.string.nav_menu),
+                    Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+            }
         }
         StatusStrip(status, busy)
     }
@@ -138,6 +153,7 @@ private fun StatusStrip(status: Status, busy: Boolean) {
         status == Status.LOGIN_REQUIRED -> R.string.status_login_required to colors.warn
         status == Status.NOT_ON_GSB -> R.string.status_not_on_gsb to colors.bad
         status == Status.SITE_CHANGED -> R.string.status_site_changed to colors.warn
+        status == Status.UNREACHABLE -> R.string.status_unreachable to colors.warn
         busy -> R.string.status_checking to colors.warn
         else -> R.string.status_unknown to colors.warn
     }
@@ -210,10 +226,21 @@ private fun ProfilePicker(
         ) {
             val unnamed = stringResource(R.string.profile_unnamed)
             profiles.forEach { choice ->
+                val selected = choice.id == selectedId
                 FilterChip(
-                    selected = choice.id == selectedId,
+                    selected = selected,
                     onClick = { onSelect(choice.id) },
                     label = { Text(choice.alias.ifBlank { unnamed }) },
+                    leadingIcon = if (selected) {
+                        { Icon(Icons.Filled.Check, contentDescription = null, Modifier.size(FilterChipDefaults.IconSize)) }
+                    } else {
+                        null
+                    },
+                    colors = FilterChipDefaults.filterChipColors(
+                        selectedContainerColor = MaterialTheme.colorScheme.primary,
+                        selectedLabelColor = MaterialTheme.colorScheme.onPrimary,
+                        selectedLeadingIconColor = MaterialTheme.colorScheme.onPrimary,
+                    ),
                 )
             }
         }
@@ -221,9 +248,9 @@ private fun ProfilePicker(
 }
 
 @Composable
-private fun QuotaSection(quotas: List<QuotaPackage>, updatedAtMs: Long?) {
+private fun QuotaSection(quotas: List<QuotaPackage>, updatedAtMs: Long?, cacheLoaded: Boolean) {
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        if (quotas.isEmpty()) {
+        if (quotas.isEmpty() && cacheLoaded) {
             Text(
                 stringResource(R.string.quota_empty),
                 Modifier.fillMaxWidth(),

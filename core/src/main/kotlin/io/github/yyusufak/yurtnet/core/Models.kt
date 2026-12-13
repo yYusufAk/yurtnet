@@ -16,5 +16,9 @@ data class QuotaPackage(
 sealed interface PortalState {
     data class LoggedIn(val fullName: String, val quotas: List<QuotaPackage>) : PortalState
     data object LoginRequired : PortalState
+    /** The page was fetched but not understood (site changed). */
     data class Unknown(val reason: String) : PortalState
+
+    /** The portal could not be reached (timeout, connection error); says nothing about the site itself. */
+    data class Unreachable(val reason: String) : PortalState
 }

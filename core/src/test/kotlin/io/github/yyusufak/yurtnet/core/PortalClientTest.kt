@@ -111,9 +111,26 @@ class PortalClientTest {
     }
 
     @Test
-    fun stateNetworkErrorIsUnknown() = runBlocking {
-        server.shutdown()
+    fun stateTimeoutIsUnreachable() = runBlocking {
+        val quick = PortalClient(
+            PortalClient.defaultHttp().newBuilder().callTimeout(1, TimeUnit.SECONDS).build(),
+            store,
+            server.url("/"),
+        )
+        server.enqueue(MockResponse().setSocketPolicy(SocketPolicy.NO_RESPONSE))
+        assertTrue(quick.state() is PortalState.Unreachable)
+    }
+
+    @Test
+    fun stateUnparseablePageIsUnknownNotUnreachable() = runBlocking {
+        server.enqueue(MockResponse().setHeader("Content-Type", "text/html").setBody("<html><body>başka bir site</body></html>"))
         assertTrue(portal.state() is PortalState.Unknown)
+    }
+
+    @Test
+    fun stateNetworkErrorIsUnreachable() = runBlocking {
+        server.shutdown()
+        assertTrue(portal.state() is PortalState.Unreachable)
         assertNull(portal.activities())
         assertFalse(portal.logout())
         assertTrue(portal.login("1", "2") is LoginResult.Error)
@@ -269,7 +286,7 @@ class PortalClientTest {
 
         val state = slow.state()
 
-        assertTrue(state.toString(), state is PortalState.Unknown)
+        assertTrue(state.toString(), state is PortalState.Unreachable)
         val seconds = (System.nanoTime() - started) / 1_000_000_000
         assertTrue("took ${seconds}s", seconds < 5)
     }

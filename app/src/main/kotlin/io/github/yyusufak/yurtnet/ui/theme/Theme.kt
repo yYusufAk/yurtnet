@@ -27,6 +27,8 @@ enum class ThemeMode {
 class YurtNetColors(
     val headerBrush: Brush,
     val headerText: Color,
+    /** Behind the header title: lifts its contrast on the darker gradient. Transparent in light mode. */
+    val headerScrim: Color,
     val ok: Color,
     val warn: Color,
     val bad: Color,
@@ -71,6 +73,7 @@ private val DarkColors = darkColorScheme(
 private val LightExtras = YurtNetColors(
     headerBrush = Brush.horizontalGradient(listOf(LightHeaderStart, LightHeaderEnd)),
     headerText = LightHeaderText,
+    headerScrim = Color.Transparent,
     ok = OkLight,
     warn = WarnLight,
     bad = BadLight,
@@ -79,6 +82,7 @@ private val LightExtras = YurtNetColors(
 private val DarkExtras = YurtNetColors(
     headerBrush = Brush.horizontalGradient(listOf(DarkHeaderStart, DarkHeaderEnd)),
     headerText = DarkHeaderText,
+    headerScrim = Color.Black.copy(alpha = 0.55f),
     ok = OkDark,
     warn = WarnDark,
     bad = BadDark,

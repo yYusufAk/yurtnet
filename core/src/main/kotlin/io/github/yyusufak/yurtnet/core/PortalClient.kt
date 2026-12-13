@@ -47,8 +47,10 @@ class PortalClient(
         withContext(Dispatchers.IO) { HomePageParser.parse(get(baseUrl).body) }
     } catch (e: CancellationException) {
         throw e
+    } catch (e: IOException) {
+        PortalState.Unreachable("Ağ hatası: ${e.javaClass.simpleName}")
     } catch (e: Exception) {
-        PortalState.Unknown("Ağ hatası: ${e.javaClass.simpleName}")
+        PortalState.Unknown("Beklenmeyen hata: ${e.javaClass.simpleName}")
     }
 
     override suspend fun login(tc: String, password: String): LoginResult = try {
@@ -78,6 +80,7 @@ class PortalClient(
             is PortalState.LoggedIn -> LoginResult.Success
             PortalState.LoginRequired -> LoginResult.Rejected("Giriş yapılamadı")
             is PortalState.Unknown -> LoginResult.Error(IllegalStateException(state.reason))
+            is PortalState.Unreachable -> LoginResult.Error(IllegalStateException(state.reason))
         }
     }
 

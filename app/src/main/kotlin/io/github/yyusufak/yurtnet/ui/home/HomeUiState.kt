@@ -3,7 +3,7 @@ package io.github.yyusufak.yurtnet.ui.home
 import androidx.annotation.StringRes
 import io.github.yyusufak.yurtnet.core.QuotaPackage
 
-enum class Status { CONNECTED, LOGIN_REQUIRED, NOT_ON_GSB, SITE_CHANGED, UNKNOWN }
+enum class Status { CONNECTED, LOGIN_REQUIRED, NOT_ON_GSB, SITE_CHANGED, UNREACHABLE, UNKNOWN }
 
 data class ProfileChoice(val id: String, val alias: String)
 
@@ -20,6 +20,10 @@ data class HomeUiState(
     val profiles: List<ProfileChoice> = emptyList(),
     val selectedProfileId: String? = null,
     val profilesLoadFailed: Boolean = false,
+    /** True once the on-disk cache has been read (even if it was empty); the UI shows no empty-state before that. */
+    val cacheLoaded: Boolean = false,
+    /** True once the profile store has answered, so "add a profile" is not flashed while it is still loading. */
+    val profilesLoaded: Boolean = false,
     /** Set when the portal refused this profile's password; whoever auto-connects must not retry it. */
     val wrongCredentialsProfileId: String? = null,
 )

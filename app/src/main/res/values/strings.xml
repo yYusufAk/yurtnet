@@ -7,6 +7,7 @@
     <string name="status_login_required">Giriş yapılmadı</string>
     <string name="status_not_on_gsb">GSBWIFI\'a bağlı değilsin</string>
     <string name="status_site_changed">Site değişmiş olabilir</string>
+    <string name="status_unreachable">Siteye ulaşılamadı, bağlantı zayıf olabilir</string>
     <string name="status_unknown">Durum bilinmiyor</string>
     <string name="status_checking">Kontrol ediliyor…</string>
 
@@ -20,6 +21,7 @@
     <string name="msg_site_changed">Site değişmiş olabilir, güncellemeyi kontrol et</string>
     <string name="msg_wrong_password">Şifre hatalı. Hesabın kilitlenmesin diye profilini düzeltmeden tekrar deneme</string>
     <string name="msg_login_rejected">Giriş reddedildi</string>
+    <string name="msg_unreachable">Siteye ulaşılamadı, bağlantı zayıf olabilir</string>
     <string name="msg_connect_failed">Bağlanılamadı, tekrar dene</string>
     <string name="msg_disconnect_failed">Bağlantı kesilemedi, tekrar dene</string>
     <string name="msg_profiles_load_failed">Kayıtlı profiller okunamadı, yeniden eklemen gerekebilir</string>
