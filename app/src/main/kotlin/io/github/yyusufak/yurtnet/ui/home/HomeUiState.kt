@@ -26,4 +26,8 @@ data class HomeUiState(
     val profilesLoaded: Boolean = false,
     /** Set when the portal refused this profile's password; whoever auto-connects must not retry it. */
     val wrongCredentialsProfileId: String? = null,
+    /** Profiles locked for a wrong password (persistent: survives restarts until the password is updated). */
+    val lockedProfiles: List<ProfileChoice> = emptyList(),
+    /** The first-run "not official" notice is still to be shown. */
+    val showDisclaimer: Boolean = false,
 )

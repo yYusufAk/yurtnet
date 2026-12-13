@@ -30,4 +30,11 @@ interface ProfileStore : ProfileSource {
      * True when the profile is gone (also if it never existed); false when the change could not be saved.
      */
     suspend fun remove(id: String): Boolean
+
+    /**
+     * Changes the alias and password of an existing profile; the TC never changes (delete and re-add instead).
+     * The password must not be blank (same rule as [add]). True when the change is saved; false for an unknown
+     * id, a blank password or a failed save, in which case nothing changed.
+     */
+    suspend fun update(id: String, alias: String, password: String): Boolean
 }

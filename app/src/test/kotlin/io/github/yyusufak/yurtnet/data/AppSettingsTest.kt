@@ -23,4 +23,29 @@ class AppSettingsTest {
         settings.markNotificationPermissionAsked()
         assertTrue(settings.notificationPermissionAsked.first())
     }
+
+    @Test fun extraSwitchesDefaultToOnAndPersist() = runTest {
+        val store = MemoryDataStore()
+        val settings = AppSettings(store)
+        assertTrue(settings.quotaAlerts.first())
+        assertTrue(settings.autoConnectWhenClosed.first())
+        assertTrue(settings.autoUpdate.first())
+        settings.setQuotaAlerts(false)
+        settings.setAutoConnectWhenClosed(false)
+        settings.setAutoUpdate(false)
+        val again = AppSettings(store)
+        assertFalse(again.quotaAlerts.first())
+        assertFalse(again.autoConnectWhenClosed.first())
+        assertFalse(again.autoUpdate.first())
+        // Independent keys: turning one off leaves auto-reconnect alone.
+        assertTrue(again.autoReconnect.first())
+    }
+
+    @Test fun disclaimerShownUntilDismissed() = runTest {
+        val store = MemoryDataStore()
+        val settings = AppSettings(store)
+        assertFalse(settings.disclaimerDismissed.first())
+        settings.dismissDisclaimer()
+        assertTrue(AppSettings(store).disclaimerDismissed.first())
+    }
 }

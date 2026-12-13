@@ -59,6 +59,17 @@ class ProfileRepository(private val file: File, private val crypto: Crypto) : Pr
         runCatching { write(list, sel) }.onSuccess { publish(list, sel) }.isSuccess
     }
 
+    override suspend fun update(id: String, alias: String, password: String): Boolean {
+        if (password.isBlank()) return false
+        return mutex.withLock {
+            val current = _profiles.value.firstOrNull { it.id == id } ?: return@withLock false
+            val list = _profiles.value.map {
+                if (it === current) current.copy(alias = alias.trim(), password = password) else it
+            }
+            runCatching { write(list, _selectedId.value) }.onSuccess { publish(list, _selectedId.value) }.isSuccess
+        }
+    }
+
     override suspend fun select(id: String): Boolean = mutex.withLock {
         if (_profiles.value.none { it.id == id }) return@withLock false
         if (_selectedId.value == id) return@withLock true

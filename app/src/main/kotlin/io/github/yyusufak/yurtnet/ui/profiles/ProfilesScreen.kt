@@ -61,8 +61,19 @@ fun ProfilesScreen(
     onSwitch: (String) -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
+    onUpdate: (id: String, alias: String, password: String) -> Unit = { _, _, _ -> },
+    onEditDismissed: () -> Unit = {},
 ) {
     var pendingDelete by remember { mutableStateOf<ProfileItem?>(null) }
+    var editing by remember { mutableStateOf<ProfileItem?>(null) }
+    // A successful edit bumps the version; the dialog opened before it closes with it.
+    var seenEditVersion by remember { mutableStateOf(state.editVersion) }
+    LaunchedEffect(state.editVersion) {
+        if (state.editVersion != seenEditVersion) {
+            seenEditVersion = state.editVersion
+            editing = null
+        }
+    }
     Column(
         modifier
             .fillMaxSize()
@@ -100,14 +111,23 @@ fun ProfilesScreen(
                 ProfileRow(
                     item = item,
                     selected = item.id == state.selectedId,
-                    wrongPassword = item.id == state.wrongCredentialsProfileId,
+                    wrongPassword = item.id == state.wrongCredentialsProfileId || item.id in state.lockedIds,
                     busy = state.busy,
                     onSwitch = { onSwitch(item.id) },
+                    onEdit = { editing = item },
                     onDelete = { pendingDelete = item },
                 )
             }
             AddForm(state.formError, state.formVersion, onAdd)
         }
+    }
+    editing?.let { item ->
+        EditDialog(
+            item = item,
+            error = state.editError,
+            onSave = { alias, password -> onUpdate(item.id, alias, password) },
+            onDismiss = { editing = null; onEditDismissed() },
+        )
     }
     pendingDelete?.let { item ->
         val unnamed = stringResource(R.string.profile_unnamed)
@@ -152,6 +172,7 @@ private fun ProfileRow(
     wrongPassword: Boolean,
     busy: Boolean,
     onSwitch: () -> Unit,
+    onEdit: () -> Unit,
     onDelete: () -> Unit,
 ) {
     val colors = YurtNetTheme.colors
@@ -174,14 +195,69 @@ private fun ProfileRow(
                 }
                 Text(item.maskedTc, style = MaterialTheme.typography.bodyMedium)
                 if (wrongPassword) {
-                    Text(stringResource(R.string.msg_wrong_password), style = MaterialTheme.typography.bodySmall, color = colors.bad)
+                    Text(stringResource(R.string.profile_locked), style = MaterialTheme.typography.bodySmall, color = colors.bad)
+                    TextButton(onClick = onEdit, enabled = !busy) {
+                        Text(stringResource(R.string.profile_locked_action))
+                    }
                 }
             }
+            TextButton(onClick = onEdit, enabled = !busy) { Text(stringResource(R.string.profile_edit)) }
             TextButton(onClick = onDelete, enabled = !busy) {
                 Text(stringResource(R.string.profile_delete), color = if (busy) MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f) else colors.bad)
             }
         }
     }
+}
+
+/** Alias and password of an existing profile. The new password is not saveable: credentials stay out of saved state. */
+@Composable
+private fun EditDialog(
+    item: ProfileItem,
+    @StringRes error: Int?,
+    onSave: (alias: String, password: String) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    var alias by rememberSaveable(item.id) { mutableStateOf(item.alias) }
+    var password by remember { mutableStateOf("") }
+    var showPassword by remember { mutableStateOf(false) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.profile_edit_title)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(item.maskedTc, style = MaterialTheme.typography.bodyMedium)
+                OutlinedTextField(
+                    value = alias,
+                    onValueChange = { alias = it },
+                    label = { Text(stringResource(R.string.field_alias_edit)) },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                OutlinedTextField(
+                    value = password,
+                    onValueChange = { password = it },
+                    label = { Text(stringResource(R.string.field_password_new)) },
+                    singleLine = true,
+                    visualTransformation = if (showPassword) VisualTransformation.None else PasswordVisualTransformation(),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                    trailingIcon = {
+                        TextButton(onClick = { showPassword = !showPassword }) {
+                            Text(stringResource(if (showPassword) R.string.password_hide else R.string.password_show))
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Text(stringResource(R.string.profile_edit_hint), style = MaterialTheme.typography.bodySmall)
+                if (error != null) {
+                    Text(stringResource(error), style = MaterialTheme.typography.bodySmall, color = YurtNetTheme.colors.bad)
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = { onSave(alias, password) }) { Text(stringResource(R.string.profile_edit_save)) }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) } },
+    )
 }
 
 @Composable

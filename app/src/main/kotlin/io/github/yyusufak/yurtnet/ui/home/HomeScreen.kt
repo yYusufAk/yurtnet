@@ -76,6 +76,7 @@ fun HomeScreen(
     onSelectProfile: (String) -> Unit,
     onNavigate: (Route) -> Unit,
     modifier: Modifier = Modifier,
+    onDismissDisclaimer: () -> Unit = {},
 ) {
     Column(modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
         Header(state.status, state.busy, onMenu = { onNavigate(Route.MENU) })
@@ -89,6 +90,8 @@ fun HomeScreen(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
+            if (state.showDisclaimer) DisclaimerCard(onDismissDisclaimer)
+            state.lockedProfiles.forEach { LockedBanner(it.alias, onFix = { onNavigate(Route.PROFILES) }) }
             if (state.message != null) Banner(state.message, state.messageDetail)
             if (state.profilesLoadFailed) {
                 Text(
@@ -181,6 +184,44 @@ private fun Banner(@StringRes message: Int, detail: String?) {
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurface,
         )
+    }
+}
+
+/** Stays up until the password is updated (CredentialLock), unlike the transient [Banner]. */
+@Composable
+private fun LockedBanner(alias: String, onFix: () -> Unit) {
+    val unnamed = stringResource(R.string.profile_unnamed)
+    Surface(
+        shape = RoundedCornerShape(12.dp),
+        color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(1.dp, YurtNetTheme.colors.bad),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Column(Modifier.padding(start = 12.dp, top = 12.dp, end = 12.dp, bottom = 4.dp)) {
+            Text(
+                stringResource(R.string.lock_banner, alias.ifBlank { unnamed }),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+            TextButton(onClick = onFix, modifier = Modifier.align(Alignment.End)) {
+                Text(stringResource(R.string.profile_locked_action))
+            }
+        }
+    }
+}
+
+/** First-run notice; dismissed for good with one tap. */
+@Composable
+private fun DisclaimerCard(onDismiss: () -> Unit) {
+    Card(
+        Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        shape = RoundedCornerShape(14.dp),
+    ) {
+        Row(Modifier.padding(start = 16.dp, top = 8.dp, bottom = 8.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(stringResource(R.string.disclaimer_text), Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.disclaimer_ok)) }
+        }
     }
 }
 

@@ -18,9 +18,11 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
@@ -61,6 +63,11 @@ class HomeViewModel(
     private val onWrongCredentials: suspend (profileId: String) -> Unit = {},
     /** A user login with this profile worked: its lock is lifted and auto-reconnect is (re)enabled. */
     private val onLoginSucceeded: suspend (profileId: String) -> Unit = {},
+    /** Ids of the profiles locked for a wrong password: the home screen keeps a banner up for each. */
+    private val lockedIds: Flow<Set<String>> = flowOf(emptySet()),
+    /** True once the user dismissed the first-run "not official" notice (default: nothing to show). */
+    disclaimerDismissed: Flow<Boolean> = flowOf(true),
+    private val onDisclaimerDismissed: suspend () -> Unit = {},
 ) : ViewModel() {
 
     private val _ui = MutableStateFlow(HomeUiState())
@@ -71,6 +78,9 @@ class HomeViewModel(
 
     init {
         viewModelScope.launch { observeProfiles() }
+        viewModelScope.launch {
+            disclaimerDismissed.catch { emit(true) }.collect { done -> _ui.update { it.copy(showDisclaimer = !done) } }
+        }
         viewModelScope.launch { portalChanged.collect { refresh(force = true) } }
         if (checkOnStart) {
             launchExclusive(userAction = false) {
@@ -98,6 +108,19 @@ class HomeViewModel(
     fun refresh(force: Boolean = false) = launchExclusive(userAction = false) {
         if (!force && cacheIsFresh()) return@launchExclusive
         if (force) gate.withPortal { fetch() } else gate.tryWithPortal { fetch() }
+    }
+
+    fun dismissDisclaimer() {
+        _ui.update { it.copy(showDisclaimer = false) }
+        viewModelScope.launch {
+            try {
+                onDisclaimerDismissed()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                // Only the "remember it" part failed; the notice is gone for this session.
+            }
+        }
     }
 
     fun selectProfile(id: String) {
@@ -302,9 +325,11 @@ class HomeViewModel(
         try {
             val source = profiles()
             var previous: String? = null
-            combine(source.profiles, source.selectedId, source.loadFailed) { list, selected, failed ->
-                Triple(list.map { ProfileChoice(it.id, it.alias) }, selected, failed)
-            }.collect { (choices, selected, failed) ->
+            val locks = lockedIds.catch { emit(emptySet()) }
+            combine(source.profiles, source.selectedId, source.loadFailed, locks) { list, selected, failed, locked ->
+                val choices = list.map { ProfileChoice(it.id, it.alias) }
+                Observed(choices, selected, failed, choices.filter { it.id in locked })
+            }.collect { (choices, selected, failed, lockedChoices) ->
                 // The quota on screen and in the cache belongs to the profile that was selected before.
                 if (previous != null && selected != previous) dropQuota()
                 previous = selected
@@ -315,6 +340,7 @@ class HomeViewModel(
                         profileAlias = choices.firstOrNull { c -> c.id == selected }?.alias,
                         profilesLoadFailed = failed,
                         profilesLoaded = true,
+                        lockedProfiles = lockedChoices,
                     )
                 }
             }
@@ -325,3 +351,10 @@ class HomeViewModel(
         }
     }
 }
+
+private data class Observed(
+    val choices: List<ProfileChoice>,
+    val selected: String?,
+    val failed: Boolean,
+    val locked: List<ProfileChoice>,
+)

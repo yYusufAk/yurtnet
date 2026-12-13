@@ -84,6 +84,45 @@ class ProfileRepositoryTest {
         assertTrue(repo(file).profiles.value.isEmpty())
     }
 
+    @Test fun updateChangesAliasAndPasswordButNotTcOrSelection() = runTest {
+        val file = File(tmp.root, "profiles.bin")
+        val r = repo(file)
+        val a = r.add("A", "11111111111", "old").getOrThrow()
+        val b = r.add("B", "22222222222", "b").getOrThrow()
+        r.select(b.id)
+        assertTrue(r.update(a.id, "  Yurt  ", "yeni-şifre"))
+        val edited = r.profiles.value.first { it.id == a.id }
+        assertEquals(Profile(a.id, "Yurt", "11111111111", "yeni-şifre"), edited)
+        assertEquals(b, r.profiles.value.first { it.id == b.id })
+        assertEquals(b.id, r.selectedId.value)
+        // Persisted, encrypted.
+        val again = repo(file)
+        assertEquals(edited, again.profiles.value.first { it.id == a.id })
+        assertFalse(String(file.readBytes(), Charsets.ISO_8859_1).contains("yeni"))
+    }
+
+    @Test fun updateRejectsBlankPasswordAndUnknownId() = runTest {
+        val r = repo()
+        val a = r.add("A", "11111111111", "old").getOrThrow()
+        assertFalse(r.update(a.id, "X", "   "))
+        assertFalse(r.update("nope", "X", "pw"))
+        assertEquals(a, r.profiles.value.single())
+    }
+
+    @Test fun updateKeepsOldStateWhenSaveFails() = runTest {
+        val file = File(tmp.root, "profiles.bin")
+        val failing = object : Crypto {
+            var fail = false
+            override fun encrypt(plain: ByteArray) = if (fail) error("keystore") else FakeCrypto().encrypt(plain)
+            override fun decrypt(blob: ByteArray) = FakeCrypto().decrypt(blob)
+        }
+        val r = ProfileRepository(file, failing)
+        val a = r.add("A", "11111111111", "old").getOrThrow()
+        failing.fail = true
+        assertFalse(r.update(a.id, "X", "new"))
+        assertEquals(a, r.profiles.value.single())
+    }
+
     @Test fun corruptFileStartsEmpty() = runTest {
         val file = File(tmp.root, "profiles.bin")
         file.writeBytes(byteArrayOf(1, 2, 3))

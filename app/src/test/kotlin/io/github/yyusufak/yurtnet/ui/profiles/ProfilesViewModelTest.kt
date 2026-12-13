@@ -68,6 +68,17 @@ class ProfilesViewModelTest {
             return Result.success(p)
         }
 
+        var updateResult: Boolean? = null // null: behave like the real store
+
+        override suspend fun update(id: String, alias: String, password: String): Boolean {
+            calls += "update:$id:$alias:$password"
+            updateResult?.let { return it }
+            if (password.isBlank()) return false
+            val p = profiles.value.firstOrNull { it.id == id } ?: return false
+            profiles.value = profiles.value.map { if (it === p) p.copy(alias = alias.trim(), password = password) else it }
+            return true
+        }
+
         override suspend fun remove(id: String): Boolean {
             if (removeFails) error("disk")
             if (removeReturnsFalse) return false
@@ -103,12 +114,92 @@ class ProfilesViewModelTest {
         onWrong: suspend (String) -> Unit = {},
         onSuccess: suspend (String) -> Unit = {},
         onRemoved: suspend (String) -> Unit = {},
+        onEdited: suspend (String) -> Unit = {},
+        locked: kotlinx.coroutines.flow.Flow<Set<String>> = kotlinx.coroutines.flow.flowOf(emptySet()),
     ) = ProfilesViewModel(
         portal = { portal }, store = { store }, gate = gate, onPortalChanged = { changed += Unit },
         onWrongCredentials = onWrong, onLoginSucceeded = onSuccess, onProfileRemoved = onRemoved,
+        onPasswordEdited = onEdited, lockedIds = locked,
     )
 
     private fun TestScope.settle() = advanceUntilIdle()
+
+    @Test fun editPasswordSavesAndLiftsTheLock() = runTest {
+        val store = FakeStore(listOf(alice, bob))
+        val edited = mutableListOf<String>()
+        val vm = vm(null, store, onEdited = { edited += it })
+        settle()
+        vm.update("a", " Yurt ", "yeni"); settle()
+        assertEquals(Profile("a", "Yurt", "11111111111", "yeni"), store.profiles.value.first { it.id == "a" })
+        assertEquals(listOf("a"), edited)
+        assertNull(vm.ui.value.editError)
+        assertEquals(1, vm.ui.value.editVersion)
+        assertEquals("Yurt", vm.ui.value.profiles.first { it.id == "a" }.alias)
+    }
+
+    @Test fun editClearsTheWrongPasswordMarkOfThatProfile() = runTest {
+        val api = FakePortal(login = LoginResult.WrongCredentials("x"))
+        val vm = vm(api, FakeStore(listOf(alice, bob)))
+        vm.switchTo("b"); settle()
+        assertEquals("b", vm.ui.value.wrongCredentialsProfileId)
+        vm.update("b", "", "düzgün"); settle()
+        assertNull(vm.ui.value.wrongCredentialsProfileId)
+    }
+
+    @Test fun aliasOnlyEditKeepsPasswordAndKeepsTheLock() = runTest {
+        val store = FakeStore(listOf(alice, bob))
+        val edited = mutableListOf<String>()
+        val vm = vm(null, store, onEdited = { edited += it })
+        vm.update("a", "Yeni ad", ""); settle()
+        assertEquals(Profile("a", "Yeni ad", "11111111111", "pwA"), store.profiles.value.first { it.id == "a" })
+        assertTrue(edited.isEmpty())
+        assertEquals(1, vm.ui.value.editVersion)
+    }
+
+    @Test fun blankAliasKeepsTheCurrentAlias() = runTest {
+        val store = FakeStore(listOf(alice, bob))
+        val vm = vm(null, store)
+        vm.update("a", "  ", "yeni"); settle()
+        assertEquals("Ali", store.profiles.value.first { it.id == "a" }.alias)
+    }
+
+    @Test fun failedEditShowsErrorAndKeepsTheLock() = runTest {
+        val store = FakeStore(listOf(alice, bob)).also { it.updateResult = false }
+        val edited = mutableListOf<String>()
+        val vm = vm(null, store, onEdited = { edited += it })
+        vm.update("a", "x", "yeni"); settle()
+        assertEquals(R.string.msg_profile_save_failed, vm.ui.value.editError)
+        assertEquals(0, vm.ui.value.editVersion)
+        assertTrue(edited.isEmpty())
+        vm.clearEditError()
+        assertNull(vm.ui.value.editError)
+    }
+
+    @Test fun editOfUnknownProfileFails() = runTest {
+        val vm = vm(null)
+        vm.update("zzz", "x", "y"); settle()
+        assertEquals(R.string.msg_profile_action_failed, vm.ui.value.editError)
+    }
+
+    @Test fun lockFailureDoesNotBreakAnEditThatWasSaved() = runTest {
+        val vm = vm(null, onEdited = { error("datastore") })
+        vm.update("a", "x", "yeni"); settle()
+        assertNull(vm.ui.value.editError)
+        assertEquals(1, vm.ui.value.editVersion)
+    }
+
+    @Test fun lockedIdsReachTheState() = runTest {
+        val locked = MutableStateFlow(emptySet<String>())
+        val vm = vm(null, locked = locked)
+        settle()
+        assertTrue(vm.ui.value.lockedIds.isEmpty())
+        locked.value = setOf("b")
+        settle()
+        assertEquals(setOf("b"), vm.ui.value.lockedIds)
+        locked.value = emptySet()
+        settle()
+        assertTrue(vm.ui.value.lockedIds.isEmpty())
+    }
 
     @Test fun switchLogsOutThenIn() = runTest {
         val log = mutableListOf<String>()

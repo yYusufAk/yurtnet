@@ -61,6 +61,9 @@ class MainActivity : ComponentActivity() {
                     onUserDisconnect = { c.reconnectTrigger.onUserDisconnect() },
                     onWrongCredentials = c::onWrongCredentials,
                     onLoginSucceeded = c::onLoginSucceeded,
+                    lockedIds = c.credentialLock.lockedIds,
+                    disclaimerDismissed = c.appSettings.disclaimerDismissed,
+                    onDisclaimerDismissed = c.appSettings::dismissDisclaimer,
                 )
             }
         }
@@ -82,6 +85,8 @@ class MainActivity : ComponentActivity() {
                     onWrongCredentials = c::onWrongCredentials,
                     onLoginSucceeded = c::onLoginSucceeded,
                     onProfileRemoved = c::clearCredentialLock,
+                    onPasswordEdited = c::clearCredentialLock,
+                    lockedIds = c.credentialLock.lockedIds,
                 )
             }
         }
@@ -160,6 +165,7 @@ class MainActivity : ComponentActivity() {
                             onDisconnect = vm::disconnect,
                             onSelectProfile = vm::selectProfile,
                             onNavigate = navigate,
+                            onDismissDisclaimer = vm::dismissDisclaimer,
                         )
                     },
                     profiles = { onBack ->
@@ -171,6 +177,8 @@ class MainActivity : ComponentActivity() {
                             onRemove = profilesVm::remove,
                             onSwitch = profilesVm::switchTo,
                             onBack = onBack,
+                            onUpdate = profilesVm::update,
+                            onEditDismissed = profilesVm::clearEditError,
                         )
                     },
                     activity = { onBack ->

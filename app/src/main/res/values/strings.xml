@@ -64,6 +64,17 @@
     <string name="password_show">Göster</string>
     <string name="password_hide">Gizle</string>
     <string name="profile_add_title">Yeni profil</string>
+    <string name="profile_edit">Düzenle</string>
+    <string name="profile_edit_title">Profili düzenle</string>
+    <string name="profile_edit_save">Kaydet</string>
+    <string name="field_alias_edit">Takma ad</string>
+    <string name="field_password_new">Yeni şifre</string>
+    <string name="profile_edit_hint">Şifre alanını boş bırakırsan şifre değişmez. TC değiştirilemez; değiştirmek için profili silip yeniden ekle</string>
+    <string name="profile_locked">Şifre hatalı, oto-bağlanma durdu</string>
+    <string name="profile_locked_action">Şifreyi güncelle</string>
+    <string name="lock_banner">%1$s için şifre hatalı; oto-bağlanma durdu.</string>
+    <string name="disclaimer_text">Resmi değildir. GSB/KYK ile bağlantısı yoktur.</string>
+    <string name="disclaimer_ok">Tamam</string>
 
     <!-- Son hareketler -->
     <string name="msg_activity_failed">Hareketler okunamadı, tekrar dene</string>

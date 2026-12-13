@@ -13,10 +13,13 @@ import io.github.yyusufak.yurtnet.net.PortalGate
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
@@ -38,6 +41,19 @@ data class ProfilesUiState(
     val wrongCredentialsProfileId: String? = null,
     val loadFailed: Boolean = false,
     val loaded: Boolean = false,
+    /** Profiles whose password the portal refused (CredentialLock): auto-reconnect is off for them. */
+    val lockedIds: Set<String> = emptySet(),
+    /** Why the edit dialog was refused (string resource). */
+    @StringRes val editError: Int? = null,
+    /** Bumped after each successful edit so the dialog can close itself. */
+    val editVersion: Int = 0,
+)
+
+private data class ProfilesSnapshot(
+    val items: List<ProfileItem>,
+    val selected: String?,
+    val failed: Boolean,
+    val locked: Set<String>,
 )
 
 /** Last four digits only: "•••••••8901". */
@@ -67,6 +83,10 @@ class ProfilesViewModel(
     private val onLoginSucceeded: suspend (profileId: String) -> Unit = {},
     /** The profile was deleted: its lock goes with it. */
     private val onProfileRemoved: suspend (profileId: String) -> Unit = {},
+    /** The profile's password was changed: its lock is lifted so auto-reconnect can resume. */
+    private val onPasswordEdited: suspend (profileId: String) -> Unit = {},
+    /** Ids of the profiles locked for a wrong password (AppContainer.credentialLock.lockedIds). */
+    private val lockedIds: Flow<Set<String>> = flowOf(emptySet()),
 ) : ViewModel() {
 
     private val _ui = MutableStateFlow(ProfilesUiState())
@@ -74,6 +94,7 @@ class ProfilesViewModel(
 
     private var switchJob: Job? = null
     private var addJob: Job? = null
+    private var editJob: Job? = null
 
     init {
         viewModelScope.launch { observe() }
@@ -98,6 +119,46 @@ class ProfilesViewModel(
             }
         }
     }
+
+    /**
+     * Edits an existing profile (the TC is immutable). A blank [alias] keeps the current one; a blank [password]
+     * keeps the current password. Only a new password lifts the profile's lock: renaming must not re-enable
+     * auto-login with a password the portal refused.
+     */
+    fun update(id: String, alias: String, password: String) {
+        if (editJob?.isActive == true) return
+        editJob = viewModelScope.launch {
+            try {
+                val source = store()
+                val current = source.profiles.value.firstOrNull { it.id == id }
+                if (current == null) {
+                    _ui.update { it.copy(editError = R.string.msg_profile_action_failed) }
+                    return@launch
+                }
+                val passwordChanged = password.isNotBlank()
+                val saved = source.update(
+                    id,
+                    alias.trim().ifEmpty { current.alias },
+                    if (passwordChanged) password else current.password,
+                )
+                if (!saved) {
+                    _ui.update { it.copy(editError = R.string.msg_profile_save_failed) }
+                    return@launch
+                }
+                if (passwordChanged) {
+                    ignoringFailure { onPasswordEdited(id) }
+                    _ui.update { if (it.wrongCredentialsProfileId == id) it.copy(wrongCredentialsProfileId = null) else it }
+                }
+                _ui.update { it.copy(editError = null, editVersion = it.editVersion + 1) }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _ui.update { it.copy(editError = R.string.msg_profile_action_failed) }
+            }
+        }
+    }
+
+    fun clearEditError() = _ui.update { it.copy(editError = null) }
 
     fun remove(id: String) {
         if (_ui.value.busy) return // the profile may be the one being switched to
@@ -218,10 +279,19 @@ class ProfilesViewModel(
     private suspend fun observe() {
         try {
             val source = store()
-            combine(source.profiles, source.selectedId, source.loadFailed) { list, selected, failed ->
-                Triple(list.map { ProfileItem(it.id, it.alias, maskTc(it.tc)) }, selected, failed)
-            }.collect { (items, selected, failed) ->
-                _ui.update { it.copy(profiles = items, selectedId = selected, loadFailed = failed, loaded = true) }
+            val locks = lockedIds.catch { emit(emptySet()) }
+            combine(source.profiles, source.selectedId, source.loadFailed, locks) { list, selected, failed, locked ->
+                ProfilesSnapshot(list.map { ProfileItem(it.id, it.alias, maskTc(it.tc)) }, selected, failed, locked)
+            }.collect { snap ->
+                _ui.update {
+                    it.copy(
+                        profiles = snap.items,
+                        selectedId = snap.selected,
+                        loadFailed = snap.failed,
+                        lockedIds = snap.locked,
+                        loaded = true,
+                    )
+                }
             }
         } catch (e: CancellationException) {
             throw e

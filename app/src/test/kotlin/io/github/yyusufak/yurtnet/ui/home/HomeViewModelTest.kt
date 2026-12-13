@@ -121,6 +121,9 @@ class HomeViewModelTest {
         onUserDisconnect: () -> Unit = {},
         onWrongCredentials: suspend (String) -> Unit = {},
         onLoginSucceeded: suspend (String) -> Unit = {},
+        lockedIds: Flow<Set<String>> = kotlinx.coroutines.flow.flowOf(emptySet()),
+        disclaimerDismissed: Flow<Boolean> = kotlinx.coroutines.flow.flowOf(true),
+        onDisclaimerDismissed: suspend () -> Unit = {},
     ) = HomeViewModel(
         portal = { providerCalls?.add(Unit); portal },
         probe = probe,
@@ -135,9 +138,44 @@ class HomeViewModelTest {
         onUserDisconnect = onUserDisconnect,
         onWrongCredentials = onWrongCredentials,
         onLoginSucceeded = onLoginSucceeded,
+        lockedIds = lockedIds,
+        disclaimerDismissed = disclaimerDismissed,
+        onDisclaimerDismissed = onDisclaimerDismissed,
     )
 
     private fun TestScope.settle() = advanceUntilIdle()
+
+    @Test fun lockedProfilesGetABannerUntilTheLockIsLifted() = runTest {
+        val locks = MutableStateFlow(emptySet<String>())
+        val v = vm(null, FakeProfiles(listOf(alice, bob)), lockedIds = locks)
+        settle()
+        assertTrue(v.ui.value.lockedProfiles.isEmpty())
+        locks.value = setOf("b", "ghost") // an id without a profile is ignored
+        settle()
+        assertEquals(listOf(ProfileChoice("b", "Bob")), v.ui.value.lockedProfiles)
+        locks.value = emptySet()
+        settle()
+        assertTrue(v.ui.value.lockedProfiles.isEmpty())
+    }
+
+    @Test fun disclaimerShownOnFirstRunUntilDismissed() = runTest {
+        val dismissed = MutableStateFlow(false)
+        val saved = mutableListOf<Unit>()
+        val v = vm(null, disclaimerDismissed = dismissed, onDisclaimerDismissed = { saved += Unit; dismissed.value = true })
+        settle()
+        assertTrue(v.ui.value.showDisclaimer)
+        v.dismissDisclaimer()
+        assertFalse(v.ui.value.showDisclaimer)
+        settle()
+        assertEquals(1, saved.size)
+        assertFalse(v.ui.value.showDisclaimer)
+    }
+
+    @Test fun disclaimerStaysHiddenOnLaterRuns() = runTest {
+        val v = vm(null, disclaimerDismissed = kotlinx.coroutines.flow.flowOf(true))
+        settle()
+        assertFalse(v.ui.value.showDisclaimer)
+    }
 
     @Test fun showsCacheImmediately() = runTest {
         val cache = StateCache(MemoryDataStore())
