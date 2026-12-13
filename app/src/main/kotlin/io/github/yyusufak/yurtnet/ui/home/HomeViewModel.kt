@@ -197,7 +197,7 @@ class HomeViewModel(
             LoginResult.Success -> {
                 _ui.update { it.copy(wrongCredentialsProfileId = null) }
                 ignoringFailure { onLoginSucceeded(profile.id) }
-                apply(api.state(), announce = true)
+                apply(api.state(), announce = true, profileId = profile.id)
             }
             is LoginResult.WrongCredentials -> {
                 ignoringFailure { onWrongCredentials(profile.id) }
@@ -212,8 +212,9 @@ class HomeViewModel(
 
     private suspend fun doDisconnect() {
         val api = gsbApi(announce = true, confirmGsb = false) ?: return
+        val profileId = selectedProfile()?.id
         if (api.logout()) {
-            apply(api.state(), announce = true)
+            apply(api.state(), announce = true, profileId = profileId)
         } else {
             _ui.update { it.copy(message = R.string.msg_disconnect_failed) }
         }
@@ -244,8 +245,9 @@ class HomeViewModel(
     /** The one request that costs: portal state, which doubles as the quota fetch. */
     private suspend fun fetch() {
         _ui.update { it.copy(busy = true) }
+        val profileId = selectedProfile()?.id // before the request: a switch while it runs cannot misattribute
         val api = gsbApi(announce = false) ?: return
-        apply(api.state(), announce = false)
+        apply(api.state(), announce = false, profileId = profileId)
     }
 
     private suspend fun gsbApi(announce: Boolean, confirmGsb: Boolean = true): PortalApi? {
@@ -266,13 +268,14 @@ class HomeViewModel(
         return api
     }
 
-    private suspend fun apply(state: PortalState, announce: Boolean) {
+    /** [profileId]: the profile this request was made for (captured before it), so the quota alerts stay per profile. */
+    private suspend fun apply(state: PortalState, announce: Boolean, profileId: String?) {
         when (state) {
             is PortalState.LoggedIn -> {
                 val now = clock()
                 _ui.update { it.copy(status = Status.CONNECTED, quotas = state.quotas, updatedAtMs = now) }
                 try {
-                    cache.save(state, now)
+                    cache.save(state, now, profileId)
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {

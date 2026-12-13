@@ -24,7 +24,8 @@ class ReconnectLogin(
     private val selectedProfile: suspend () -> Profile?,
     private val isLocked: suspend (String) -> Boolean,
     private val isPaused: () -> Boolean,
-    private val saveState: suspend (PortalState.LoggedIn) -> Unit,
+    /** Receives the fetched quota with the id of the profile that was logged in. */
+    private val saveState: suspend (PortalState.LoggedIn, profileId: String) -> Unit,
     /** Persists the lock of a profile whose password was refused. */
     private val lock: suspend (String) -> Unit = {},
     /** Persisted right before the login request; see [CredentialLock.pendingAutoLogin]. */
@@ -41,7 +42,7 @@ class ReconnectLogin(
         val api = portal() ?: return@withPortal LoginResult.Error(IOException("not on the GSB network"))
         when (val state = api.state()) {
             is PortalState.LoggedIn -> {
-                saveState(state)
+                saveState(state, profile.id)
                 LoginResult.Success
             }
             PortalState.LoginRequired -> {
@@ -53,7 +54,7 @@ class ReconnectLogin(
                     val result = api.login(profile.tc, profile.password)
                     if (result is LoginResult.WrongCredentials) lock(profile.id)
                     clearPending() // only after the outcome is safely recorded
-                    if (result == LoginResult.Success) (api.state() as? PortalState.LoggedIn)?.let { saveState(it) }
+                    if (result == LoginResult.Success) (api.state() as? PortalState.LoggedIn)?.let { saveState(it, profile.id) }
                     result
                 }
             }

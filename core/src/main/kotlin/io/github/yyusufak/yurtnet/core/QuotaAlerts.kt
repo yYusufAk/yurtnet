@@ -10,6 +10,9 @@ object QuotaAlerts {
     private const val FIRST_PERCENT = 80
     private const val SECOND_PERCENT = 95
 
+    /** Absorbs floating-point noise of MB values like 24280.82 so exactly 80 % used still counts. */
+    private const val EPS = 1e-6
+
     /**
      * The alerts to show for [quotas] that are not in [sent] yet. A general package at 95 % or more used
      * gives only GENERAL_95 (never GENERAL_80 as well); one between 80 and 95 % gives GENERAL_80, unless the
@@ -24,8 +27,8 @@ object QuotaAlerts {
                 PackageType.TOTAL -> {
                     val used = (q.totalMb - q.remainingMb) * 100
                     val kind = when {
-                        used >= SECOND_PERCENT * q.totalMb -> AlertKind.GENERAL_95
-                        used >= FIRST_PERCENT * q.totalMb -> AlertKind.GENERAL_80
+                        used >= SECOND_PERCENT * q.totalMb - EPS -> AlertKind.GENERAL_95
+                        used >= FIRST_PERCENT * q.totalMb - EPS -> AlertKind.GENERAL_80
                         else -> null
                     } ?: continue
                     // Once 95 went out, the 80 alert of that period must not come back.

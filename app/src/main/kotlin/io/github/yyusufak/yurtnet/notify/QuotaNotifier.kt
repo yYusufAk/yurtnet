@@ -13,10 +13,10 @@ import androidx.core.content.ContextCompat
 import io.github.yyusufak.yurtnet.MainActivity
 import io.github.yyusufak.yurtnet.R
 import io.github.yyusufak.yurtnet.core.AlertKind
-import io.github.yyusufak.yurtnet.core.PortalState
 import io.github.yyusufak.yurtnet.core.QuotaAlert
 import io.github.yyusufak.yurtnet.core.QuotaAlerts
 import io.github.yyusufak.yurtnet.data.AppSettings
+import io.github.yyusufak.yurtnet.data.SavedQuota
 import io.github.yyusufak.yurtnet.data.SentAlerts
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.Mutex
@@ -36,12 +36,12 @@ class QuotaNotifier(
 ) {
     private val mutex = Mutex()
 
-    suspend fun onQuota(state: PortalState.LoggedIn) = mutex.withLock {
+    suspend fun onQuota(saved: SavedQuota) = mutex.withLock {
         if (!enabled()) return
-        val due = QuotaAlerts.due(state.quotas, sent.keys())
+        val due = QuotaAlerts.due(saved.state.quotas, sent.keys(saved.profileId))
         if (due.isEmpty()) return
         val shown = due.filter { show(it) }
-        sent.add(shown.map { it.key })
+        sent.add(saved.profileId, shown.map { it.key })
     }
 
     companion object {
@@ -73,12 +73,14 @@ class QuotaNotifier(
             }
             val manager = NotificationManagerCompat.from(context)
             if (!manager.areNotificationsEnabled()) return false
-            manager.createNotificationChannel(
-                NotificationChannelCompat.Builder(CHANNEL_ID, NotificationManagerCompat.IMPORTANCE_DEFAULT)
-                    .setName(context.getString(R.string.notif_channel_quota))
-                    .setDescription(context.getString(R.string.notif_channel_quota_desc))
-                    .build(),
-            )
+            if (manager.getNotificationChannelCompat(CHANNEL_ID) == null) { // created once
+                manager.createNotificationChannel(
+                    NotificationChannelCompat.Builder(CHANNEL_ID, NotificationManagerCompat.IMPORTANCE_DEFAULT)
+                        .setName(context.getString(R.string.notif_channel_quota))
+                        .setDescription(context.getString(R.string.notif_channel_quota_desc))
+                        .build(),
+                )
+            }
             val message = context.getString(text(alert.kind))
             val id = if (alert.kind == AlertKind.SOCIAL_EMPTY) SOCIAL_ID else GENERAL_ID
             val tap = PendingIntent.getActivity(

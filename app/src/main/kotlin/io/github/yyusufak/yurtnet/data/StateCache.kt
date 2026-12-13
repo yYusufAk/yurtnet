@@ -17,10 +17,13 @@ import kotlinx.coroutines.flow.map
 import org.json.JSONArray
 import org.json.JSONObject
 
+/** A quota that was just fetched, with the id of the profile it was fetched for (null when unknown). */
+data class SavedQuota(val profileId: String?, val state: PortalState.LoggedIn)
+
 /** Last known quota, so the home screen can paint instantly from disk. Holds no credentials. */
 class StateCache(private val dataStore: DataStore<Preferences>) {
 
-    private val savedFlow = MutableSharedFlow<PortalState.LoggedIn>(
+    private val savedFlow = MutableSharedFlow<SavedQuota>(
         extraBufferCapacity = 8,
         onBufferOverflow = BufferOverflow.DROP_OLDEST,
     )
@@ -29,9 +32,10 @@ class StateCache(private val dataStore: DataStore<Preferences>) {
      * Emits every freshly fetched quota right after [save] stored it (never the value read from disk at
      * start-up). Whoever fetched it, this is the one place that sees it: the quota alerts hang here.
      */
-    val saved: SharedFlow<PortalState.LoggedIn> = savedFlow
+    val saved: SharedFlow<SavedQuota> = savedFlow
 
-    suspend fun save(state: PortalState.LoggedIn, atMs: Long) {
+    /** [profileId] is the profile this fetch was made for; it travels with [saved] so alerts are kept per profile. */
+    suspend fun save(state: PortalState.LoggedIn, atMs: Long, profileId: String? = null) {
         val json = JSONObject().put("name", state.fullName).put(
             "quotas",
             JSONArray().also { arr ->
@@ -48,7 +52,7 @@ class StateCache(private val dataStore: DataStore<Preferences>) {
             it[STATE] = json
             it[AT] = atMs
         }
-        savedFlow.tryEmit(state)
+        savedFlow.tryEmit(SavedQuota(profileId, state))
     }
 
     /** Forgets the cached quota, e.g. when the selected profile changes (the cache is not per profile). */

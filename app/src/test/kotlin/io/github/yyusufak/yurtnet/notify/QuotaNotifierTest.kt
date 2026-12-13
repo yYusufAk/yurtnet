@@ -6,6 +6,7 @@ import io.github.yyusufak.yurtnet.core.PortalState
 import io.github.yyusufak.yurtnet.core.QuotaAlert
 import io.github.yyusufak.yurtnet.core.QuotaPackage
 import io.github.yyusufak.yurtnet.data.MemoryDataStore
+import io.github.yyusufak.yurtnet.data.SavedQuota
 import io.github.yyusufak.yurtnet.data.SentAlerts
 import io.github.yyusufak.yurtnet.data.StateCache
 import java.time.LocalDate
@@ -29,6 +30,8 @@ class QuotaNotifierTest {
             ),
         )
 
+    private fun saved(s: PortalState.LoggedIn, profile: String? = "a") = SavedQuota(profile, s)
+
     private class Fixture(var enabled: Boolean = true, var canPost: Boolean = true) {
         val sent = SentAlerts(MemoryDataStore())
         val shown = mutableListOf<QuotaAlert>()
@@ -41,56 +44,69 @@ class QuotaNotifierTest {
 
     @Test fun showsOnceThenRemembers() = runTest {
         val f = Fixture()
-        f.notifier.onQuota(state(150.0))
-        f.notifier.onQuota(state(140.0))
+        f.notifier.onQuota(saved(state(150.0)))
+        f.notifier.onQuota(saved(state(140.0)))
         assertEquals(listOf(AlertKind.GENERAL_80), f.shown.map { it.kind })
     }
 
     @Test fun climbingThresholdsShowEachOnce() = runTest {
         val f = Fixture()
-        f.notifier.onQuota(state(150.0))
-        f.notifier.onQuota(state(30.0))
-        f.notifier.onQuota(state(20.0))
+        f.notifier.onQuota(saved(state(150.0)))
+        f.notifier.onQuota(saved(state(30.0)))
+        f.notifier.onQuota(saved(state(20.0)))
         assertEquals(listOf(AlertKind.GENERAL_80, AlertKind.GENERAL_95), f.shown.map { it.kind })
     }
 
     @Test fun socialEmptyAlerts() = runTest {
         val f = Fixture()
-        f.notifier.onQuota(state(900.0, socialRemaining = 0.0))
+        f.notifier.onQuota(saved(state(900.0, socialRemaining = 0.0)))
         assertEquals(listOf(AlertKind.SOCIAL_EMPTY), f.shown.map { it.kind })
     }
 
     @Test fun switchedOffShowsNothingAndRemembersNothing() = runTest {
         val f = Fixture(enabled = false)
-        f.notifier.onQuota(state(20.0))
+        f.notifier.onQuota(saved(state(20.0)))
         assertTrue(f.shown.isEmpty())
-        assertTrue(f.sent.keys().isEmpty())
+        assertTrue(f.sent.keys("a").isEmpty())
         f.enabled = true
-        f.notifier.onQuota(state(20.0))
+        f.notifier.onQuota(saved(state(20.0)))
         assertEquals(1, f.shown.size)
     }
 
     @Test fun deniedNotificationsAreSkippedAndNotRemembered() = runTest {
         val f = Fixture(canPost = false)
-        f.notifier.onQuota(state(20.0))
-        assertTrue(f.sent.keys().isEmpty())
+        f.notifier.onQuota(saved(state(20.0)))
+        assertTrue(f.sent.keys("a").isEmpty())
         f.canPost = true
-        f.notifier.onQuota(state(20.0))
+        f.notifier.onQuota(saved(state(20.0)))
         assertEquals(1, f.shown.size)
     }
 
     @Test fun newPeriodAlertsAgain() = runTest {
         val f = Fixture()
-        f.notifier.onQuota(state(150.0))
-        f.notifier.onQuota(state(150.0, end = LocalDate.of(2027, 1, 31)))
+        f.notifier.onQuota(saved(state(150.0)))
+        f.notifier.onQuota(saved(state(150.0, end = LocalDate.of(2027, 1, 31))))
         assertEquals(2, f.shown.size)
+    }
+
+    @Test fun eachProfileGetsItsOwnAlertAndSwitchingBackDoesNotRepeat() = runTest {
+        val f = Fixture()
+        val q = state(150.0) // same period end for both profiles
+        f.notifier.onQuota(saved(q, "a"))
+        f.notifier.onQuota(saved(q, "b"))
+        assertEquals(2, f.shown.size)
+        f.notifier.onQuota(saved(q, "a"))
+        f.notifier.onQuota(saved(q, "b"))
+        assertEquals(2, f.shown.size)
+        assertEquals(setOf("GENERAL_80:TOTAL:2026-12-31"), f.sent.keys("a"))
+        assertEquals(setOf("GENERAL_80:TOTAL:2026-12-31"), f.sent.keys("b"))
     }
 
     @Test fun sentKeysKeepOnlyTheNewestTwenty() = runTest {
         val sent = SentAlerts(MemoryDataStore())
-        sent.add((1..15).map { "k$it" })
-        sent.add((16..25).map { "k$it" })
-        val keys = sent.keys()
+        sent.add("a", (1..15).map { "k$it" })
+        sent.add("a", (16..25).map { "k$it" })
+        val keys = sent.keys("a")
         assertEquals(20, keys.size)
         assertEquals((6..25).map { "k$it" }.toSet(), keys)
     }
@@ -98,11 +114,12 @@ class QuotaNotifierTest {
     @Test fun stateCacheEmitsFreshSavesOnly() = runTest(UnconfinedTestDispatcher()) {
         val cache = StateCache(MemoryDataStore())
         cache.save(state(150.0), 1L) // before anyone listens: a cached value is not announced later
-        val seen = mutableListOf<PortalState.LoggedIn>()
+        val seen = mutableListOf<SavedQuota>()
         val job = launch { cache.saved.toList(seen) }
-        cache.save(state(100.0), 2L)
+        cache.save(state(100.0), 2L, "p1")
         job.cancel()
         assertEquals(1, seen.size)
-        assertEquals(100.0, seen.single().quotas.first().remainingMb, 0.0)
+        assertEquals(100.0, seen.single().state.quotas.first().remainingMb, 0.0)
+        assertEquals("p1", seen.single().profileId)
     }
 }

@@ -68,6 +68,12 @@ class QuotaAlertsTest {
         assertEquals(listOf(AlertKind.GENERAL_95), QuotaAlerts.due(listOf(general(5.0)), emptySet()).map { it.kind })
     }
 
+    @Test fun floatingPointNoiseDoesNotHideExactThreshold() {
+        val total = 24280.82
+        val q = pkg(PackageType.TOTAL, total, total - total * 0.8)
+        assertEquals(listOf(AlertKind.GENERAL_80), QuotaAlerts.due(listOf(q), emptySet()).map { it.kind })
+    }
+
     @Test fun zeroTotalNeverAlerts() {
         val quotas = listOf(
             pkg(PackageType.TOTAL, 0.0, 0.0),

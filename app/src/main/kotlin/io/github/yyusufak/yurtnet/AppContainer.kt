@@ -89,9 +89,9 @@ class AppContainer(context: Context) {
         // Every freshly fetched quota (home screen, reconnect service, ...) ends in StateCache.save: this
         // one collector sees them all. The cached value read at start-up is not a save, so it never alerts.
         scope.launch(start = CoroutineStart.UNDISPATCHED) {
-            stateCache.saved.collect { state ->
+            stateCache.saved.collect { saved ->
                 try {
-                    quotaNotifier.onQuota(state)
+                    quotaNotifier.onQuota(saved)
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {

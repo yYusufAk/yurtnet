@@ -196,7 +196,9 @@ class ReconnectService : Service() {
             selectedProfile = { selectedProfile(container) },
             isLocked = { container.credentialLock.isLocked(it) },
             isPaused = { container.reconnectTrigger.userPaused },
-            saveState = { container.stateCache.save(it, System.currentTimeMillis()) },
+            saveState = { state, profileId ->
+                container.stateCache.save(state, System.currentTimeMillis(), profileId)
+            },
             lock = { container.credentialLock.lock(it) },
             markPending = { container.credentialLock.setPendingAutoLogin(it) },
             clearPending = { container.credentialLock.clearPendingAutoLogin() },

@@ -38,6 +38,7 @@ class ReconnectLoginTest {
         var paused: Boolean = false,
     ) {
         val saved = mutableListOf<PortalState.LoggedIn>()
+        val savedFor = mutableListOf<String>()
         val gate = PortalGate()
         val locks = mutableListOf<String>()
         var pending: String? = null
@@ -48,7 +49,7 @@ class ReconnectLoginTest {
             selectedProfile = { selected },
             isLocked = { locked },
             isPaused = { paused },
-            saveState = { saved += it },
+            saveState = { s, id -> saved += s; savedFor += id },
             lock = { if (lockFails) error("disk"); locks += it },
             markPending = { pending = it },
             clearPending = { pending = null },
@@ -61,6 +62,7 @@ class ReconnectLoginTest {
         assertEquals(LoginResult.Success, s.login.login(alice))
         assertEquals(listOf("state", "login:11111111111", "state"), api.calls)
         assertEquals(listOf(loggedIn), s.saved)
+        assertEquals(listOf(alice.id), s.savedFor) // the quota alerts are kept per profile
     }
 
     @Test fun alreadyLoggedInMeansNoSecondLogin() = runTest {
@@ -134,7 +136,7 @@ class ReconnectLoginTest {
         }
         s = Setup(null, alice)
         val login = ReconnectLogin(
-            s.gate, { api }, { alice }, { false }, { false }, {},
+            s.gate, { api }, { alice }, { false }, { false }, { _, _ -> },
             lock = {}, markPending = { s.pending = it }, clearPending = { s.pending = null },
         )
         login.login(alice)
@@ -145,7 +147,7 @@ class ReconnectLoginTest {
     @Test fun markerWriteFailureMeansNoRequest() = runTest {
         val api = Api(ArrayDeque(listOf(PortalState.LoginRequired)))
         val login = ReconnectLogin(
-            PortalGate(), { api }, { alice }, { false }, { false }, {},
+            PortalGate(), { api }, { alice }, { false }, { false }, { _, _ -> },
             markPending = { error("disk") },
         )
         try {
@@ -182,7 +184,7 @@ class ReconnectLoginTest {
         val locks = mutableListOf<String>()
         var pending: String? = null
         val login = ReconnectLogin(
-            s.gate, { api }, { alice }, { false }, { false }, {},
+            s.gate, { api }, { alice }, { false }, { false }, { _, _ -> },
             lock = { locks += it }, markPending = { pending = it }, clearPending = { pending = null },
         )
         val job = launch { login.login(alice) }
@@ -210,7 +212,7 @@ class ReconnectLoginTest {
         val s = ReconnectLogin(
             gate = s0.gate,
             portal = { busyDuring = s0.gate.busy.value; s0.api },
-            selectedProfile = { alice }, isLocked = { false }, isPaused = { false }, saveState = {},
+            selectedProfile = { alice }, isLocked = { false }, isPaused = { false }, saveState = { _, _ -> },
         )
         s.login(alice)
         assertTrue(busyDuring)
