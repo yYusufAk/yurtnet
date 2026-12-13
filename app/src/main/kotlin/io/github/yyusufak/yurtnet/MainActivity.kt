@@ -23,7 +23,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
-import io.github.yyusufak.yurtnet.core.PortalClient
 import io.github.yyusufak.yurtnet.speed.SpeedTest
 import io.github.yyusufak.yurtnet.ui.YurtNetNavHost
 import io.github.yyusufak.yurtnet.ui.activity.ActivityScreen
@@ -126,7 +125,7 @@ class MainActivity : ComponentActivity() {
     }
 
     // Created on first use. Only the container is captured; the speed test (and its HTTP client) is built when
-    // the user starts it, on the phone's default network (no Wi-Fi binding).
+    // the user starts it, bound to the Wi-Fi network.
     private val settings: SettingsViewModel by viewModels {
         viewModelFactory {
             initializer {
@@ -134,7 +133,12 @@ class MainActivity : ComponentActivity() {
                 SettingsViewModel(
                     appSettings = c.appSettings,
                     themeSettings = c.themeSettings,
-                    speedTest = { onPhase -> SpeedTest(PortalClient.defaultHttp()).run(onPhase) },
+                    // Bound to the Wi-Fi network (like the portal): on mobile data it would spend ~25 MB of it and label
+                    // mobile speed as the dorm's. Without a Wi-Fi network the test fails (the screen says so).
+                    speedTest = { onPhase ->
+                        val wifi = c.wifi.current() ?: throw java.io.IOException("not on Wi-Fi")
+                        SpeedTest(c.wifi.httpFor(wifi)).run(onPhase)
+                    },
                     checkUpdate = {
                         UpdateWorker.runNow(applicationContext).also { outcome ->
                             // The button was pressed in the foreground: go straight to the permission screen.

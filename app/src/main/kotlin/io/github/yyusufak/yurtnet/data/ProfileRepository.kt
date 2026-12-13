@@ -55,7 +55,9 @@ class ProfileRepository(private val file: File, private val crypto: Crypto) : Pr
     override suspend fun remove(id: String): Boolean = mutex.withLock {
         val list = _profiles.value.filterNot { it.id == id }
         if (list.size == _profiles.value.size) return@withLock true
-        val sel = if (_selectedId.value == id) list.firstOrNull()?.id else _selectedId.value
+        // Removing the selected profile leaves nothing selected: the service must never go on logging in as another
+        // account the user did not choose. The user picks one.
+        val sel = if (_selectedId.value == id) null else _selectedId.value
         runCatching { write(list, sel) }.onSuccess { publish(list, sel) }.isSuccess
     }
 
@@ -122,8 +124,9 @@ class ProfileRepository(private val file: File, private val crypto: Crypto) : Pr
                 val o = arr.getJSONObject(it)
                 Profile(o.getString("id"), o.getString("alias"), o.getString("tc"), o.getString("password"))
             }
+            // An explicit null means "nothing selected" (the selected profile was removed); an unusable id falls back to the first.
             val sel = json.optString("selected", "").takeIf { s -> list.any { it.id == s } }
-            list to (sel ?: list.firstOrNull()?.id)
+            list to (if (json.isNull("selected")) null else sel ?: list.firstOrNull()?.id)
         }
     } catch (e: Exception) {
         _loadFailed.value = true

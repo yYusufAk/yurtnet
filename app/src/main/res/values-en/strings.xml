@@ -158,7 +158,7 @@
     <string name="update_check_rejected">The new version couldn\'t be verified, so it wasn\'t installed</string>
     <string name="update_check_permission">Permission is needed to install</string>
     <string name="update_check_failed">Couldn\'t check for updates, check your connection and try again</string>
-    <string name="update_note">Only connects to GitHub; sends no identity or personal data</string>
+    <string name="update_note">Only connects to GitHub; sends no identity or personal data. If you cancel an install, that version is not tried again by itself until a newer one comes out; tap the button above to retry</string>
     <string name="notif_channel_update">Updates</string>
     <string name="notif_channel_update_desc">Tells you when a new version is ready to install</string>
     <string name="notif_channel_update_check">Update check</string>

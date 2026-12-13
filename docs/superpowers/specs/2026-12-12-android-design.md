@@ -60,7 +60,7 @@ Bilgiler 2026-12-10 tarihinde, GSBWIFI içinden yapılan gözleme dayanıyor.
 - **Android:** GSBWIFI'a bağlı ama giriş yapılmamışken Android ağı "internet yok" sayar ve varsayılan ağ olarak mobil veriyi kullanabilir. Bu yüzden tüm site istekleri **Wi-Fi ağına bağlanarak** gönderilir (`Network` nesnesinin soket fabrikası). Android'in kendi "Ağda oturum açın" bildirimi yine çıkabilir; ona dokunulmaz.
 - **GSBWIFI'ın tanınması:** SSID okumak konum izni ve konumun açık olmasını gerektirir. Bu izin istenmez. Wi-Fi ağı üzerinden `wifi.gsb.gov.tr` erişilebiliyorsa o ağ GSB ağı sayılır.
 - Arka planda çalışmak için Android 14+ ön plan servis türü kuralları ve Doze kısıtları geçerli. Hedef: minSdk 26, targetSdk 36.
-- Geliştirme ortamı: taşınabilir JDK 17 ve Android SDK `C:\Users\akyus\claude\tools\` altında (PATH'te değil; `JAVA_HOME` derleme başına JDK 17'ye ayarlanmalı). Elde fiziksel test için yalnızca sahibin telefonu var. Site ancak yurt ağındayken test edilebilir.
+- Geliştirme ortamı: taşınabilir JDK 17 ve Android SDK `<araçlar dizini>/` altında (PATH'te değil; `JAVA_HOME` derleme başına JDK 17'ye ayarlanmalı). Elde fiziksel test için yalnızca sahibin telefonu var. Site ancak yurt ağındayken test edilebilir.
 
 ## 6. Yaklaşımlar
 
@@ -108,7 +108,7 @@ Adım 0'da CAPTCHA, SMS ya da cihaz sınırı gibi bir engel çıkarsa sahibe d�
 
 ## 10. Depo ve yayın
 
-- Konum: `C:\Users\akyus\claude\yurtnet`, git deposu. Açık kaynak lisans (MIT önerisi). Kodun açık olması güvenin parçası.
+- Konum: `<depo dizini>`, git deposu. Açık kaynak lisans (MIT önerisi). Kodun açık olması güvenin parçası.
 - GitHub deposu açmak, push etmek ve sürüm (Release) yayımlamak için her seferinde sahibe sorulur.
 - Release APK, sahibe ait bir imza anahtarıyla imzalanır. Anahtar depoya girmez; yedeklenmesi gerekir, kaybolursa güncellemeler kurulamaz.
 

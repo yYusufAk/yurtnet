@@ -207,14 +207,8 @@ private fun Banner(@StringRes message: Int, detail: String?) {
  */
 @Composable
 private fun DeviceLimitCard(sessions: List<ActiveSession>, busy: Boolean, onEnd: (ActiveSession) -> Unit) {
-    val first = sessions.firstOrNull()
     // The session the dialog names: that very one is what "Kapat ve bağlan" ends (never "whatever is first later").
     var confirming by remember { mutableStateOf<ActiveSession?>(null) }
-    val text = if (first == null) {
-        stringResource(R.string.device_limit_message)
-    } else {
-        stringResource(R.string.device_limit_message_session, DeviceLimitFormat.startLabel(first.startedAt), first.mac)
-    }
     Surface(
         shape = RoundedCornerShape(12.dp),
         color = MaterialTheme.colorScheme.surface,
@@ -222,9 +216,23 @@ private fun DeviceLimitCard(sessions: List<ActiveSession>, busy: Boolean, onEnd:
         modifier = Modifier.fillMaxWidth(),
     ) {
         Column(Modifier.padding(start = 12.dp, top = 12.dp, end = 12.dp, bottom = 4.dp)) {
-            Text(text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface)
-            TextButton(onClick = { confirming = first }, enabled = !busy && first != null, modifier = Modifier.align(Alignment.End)) {
-                Text(stringResource(R.string.device_limit_end_action))
+            if (sessions.isEmpty()) {
+                // Nothing the portal listed can be ended; the message alone tells what is going on.
+                Text(stringResource(R.string.device_limit_message), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface)
+                TextButton(onClick = {}, enabled = false, modifier = Modifier.align(Alignment.End)) {
+                    Text(stringResource(R.string.device_limit_end_action))
+                }
+            }
+            // One row per listed session (the portal can list two: another device and this phone's own stale one).
+            sessions.forEach { session ->
+                Text(
+                    stringResource(R.string.device_limit_message_session, DeviceLimitFormat.startLabel(session.startedAt), session.mac),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                TextButton(onClick = { confirming = session }, enabled = !busy, modifier = Modifier.align(Alignment.End)) {
+                    Text(stringResource(R.string.device_limit_end_action))
+                }
             }
         }
     }

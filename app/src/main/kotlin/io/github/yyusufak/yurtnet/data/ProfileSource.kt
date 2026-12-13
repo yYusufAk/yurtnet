@@ -26,7 +26,7 @@ interface ProfileStore : ProfileSource {
     suspend fun add(alias: String, tc: String, password: String): Result<Profile>
 
     /**
-     * Removing the selected profile selects the first remaining one, or none.
+     * Removing the selected profile leaves nothing selected (the user chooses, so nothing logs in as an account they did not pick).
      * True when the profile is gone (also if it never existed); false when the change could not be saved.
      */
     suspend fun remove(id: String): Boolean

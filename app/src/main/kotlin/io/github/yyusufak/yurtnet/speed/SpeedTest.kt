@@ -26,7 +26,7 @@ enum class SpeedPhase { PING, DOWNLOAD, UPLOAD }
 
 /**
  * Measures ping (median of [PING_COUNT] tiny requests), download ([DOWN_BYTES]) and upload ([UP_BYTES]) against
- * Cloudflare's speed endpoints. It uses whatever network [http] uses (the phone's current default), and refuses
+ * Cloudflare's speed endpoints. It uses whatever network [http] uses (the app passes a client bound to the Wi-Fi network), and refuses
  * to talk to any host but [HOST]. Redirects are not followed, so a response can never lead elsewhere.
  * Never runs on its own: the user starts it, and cancelling the coroutine aborts the transfer in flight.
  *

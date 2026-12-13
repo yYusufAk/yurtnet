@@ -14,7 +14,7 @@
 
 - applicationId `io.github.yyusufak.yurtnet`, minSdk 26, targetSdk 36, compileSdk 36.
 - Kaynak paketleri: `io.github.yyusufak.yurtnet.core` (core), `io.github.yyusufak.yurtnet` (app).
-- Derleme ortamı: `JAVA_HOME=C:\Users\akyus\claude\tools\jdk\jdk-17.0.21.1+2`, `ANDROID_HOME=C:\Users\akyus\claude\tools\android-sdk`. Her derleme komutunda bunlar ayarlanır.
+- Derleme ortamı: `JAVA_HOME=<jdk-17 dizini>`, `ANDROID_HOME=<android-sdk dizini>`. Her derleme komutunda bunlar ayarlanır.
 - TC ve şifre yalnızca `https://wifi.gsb.gov.tr/` adresine gönderilir. Analitik, çökme raporu ve reklam SDK'sı yoktur. Diğer ağ hedefleri şunlarla sınırlı: `connectivitycheck.gstatic.com` (yoklama), `speed.cloudflare.com` (hız testi), `api.github.com` ve `github.com` (güncelleme), `raw.githubusercontent.com` (yalnızca yemek menüsü JSON'u, Task 20).
 - Uygulama adında ve görsellerde "GSB" ve KYK logosu yoktur. Hakkında ekranında ve ilk açılışta şu metin yer alır: **"Resmi değildir. GSB/KYK ile bağlantısı yoktur."**
 - Renkler: zemin `#FFF0B3`, buton `#FFDC6E`, başlık degradesi `#FF9F3A`→`#FFD27A`, başlık yazısı `#0B6B0B`.
@@ -363,7 +363,7 @@ class HomeViewModel(portal: suspend () -> PortalApi?, profiles: ProfileRepositor
 
 **Files:**
 - Create: `README.md` (TR: ne yapar, güvenlik notları, kurulum, "resmi değildir"), `LICENSE` (MIT), `app/keystore.properties.example`
-- Modify: `app/build.gradle.kts` → release signing, `keystore.properties`'ten okunur. Anahtar `C:\Users\akyus\claude\yurtnet-keys\release.jks` (depo dışında; sahibe yedeklemesi söylenir). R8 minify açık.
+- Modify: `app/build.gradle.kts` → release signing, `keystore.properties`'ten okunur. Anahtar `<anahtar-dizini>/release.jks` (depo dışında; sahibe yedeklemesi söylenir). R8 minify açık.
 
 - [ ] **Step 1:** `gradlew.bat :core:test :app:testDebugUnitTest :app:lintDebug :app:assembleRelease` → hepsi geçer.
 - [ ] **Step 2 (telefon USB'de, yurt ağında):** `adb install -r app-release.apk`, ardından `gradlew.bat :app:connectedDebugAndroidTest` (Keystore testi).
