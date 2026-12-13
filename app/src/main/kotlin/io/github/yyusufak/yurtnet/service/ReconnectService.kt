@@ -171,22 +171,31 @@ class ReconnectService : Service() {
             finish()
             return
         }
-        val gsb = withContext(Dispatchers.IO) { container.gsbDetector.gsbNetwork() }
+        settingJob = scope.launch {
+            container.appSettings.autoReconnect.first { !it }
+            finish()
+        }
+        // A missed detection is transient while a Wi-Fi network is connected: keep waiting (30 s cadence) instead of
+        // ending for good; only no Wi-Fi at all, Kes or a bounded run of misses ends the service here.
+        val gsb = awaitGsbNetwork(
+            detect = {
+                withContext(Dispatchers.IO) { container.gsbDetector.gsbNetwork() ?: container.gsbDetector.lastKnownConnected() }
+            },
+            wifiConnected = { container.wifi.current() != null },
+            isPaused = { container.reconnectTrigger.userPaused },
+            intervalMs = INTERVAL_MS,
+        )
         if (gsb == null) {
             finish()
             return
         }
         watchForLoss(gsb)
-        settingJob = scope.launch {
-            container.appSettings.autoReconnect.first { !it }
-            finish()
-        }
 
         // Rate limit and back-off continue from the last automatic attempt of any process (the closed-app worker).
         val loop = buildLoop(container, container.autoAttempts.get())
         while (true) {
             when (val result = loop.step()) {
-                StepResult.Continue -> delay(INTERVAL_MS)
+                StepResult.Continue -> delay(loop.nextDelayMs(INTERVAL_MS))
                 is StepResult.Stop -> {
                     when (result.reason) {
                         LoopStop.WRONG_CREDENTIALS -> StatusNotification.showWrongPassword(this)

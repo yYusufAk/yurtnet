@@ -65,8 +65,11 @@ sealed interface StepResult {
  *   credential-side refusal) is treated like a wrong password for automation: the profile is blocked for automatic
  *   logins ([blockAuto]) and the loop stops ([LoopStop.LOGIN_REFUSED]); only the user may try again.
  * - After [deviceLimitBudget] device-limit answers in one episode no more credentials are sent ([ServiceStatus.DeviceLimitHeld]);
- *   probing goes on, and automatic logins resume only when the probe is online again (the user connected, or the
- *   other device let go), the selected profile changes, [reset] is called, or a new loop starts (a new GSB Wi-Fi join).
+ *   probing goes on, but only every [HELD_INTERVAL_MS] ([nextDelayMs]): a captive probe also reads the portal page,
+ *   and doing that every 30 s for days would load the site. Automatic logins resume only when the probe is online
+ *   again (the user connected: the other device letting go does not bring this phone online by itself), the
+ *   selected profile changes, or a new loop starts (a new GSB Wi-Fi join, Kes then Bağlan). [reset] also lifts it,
+ *   but nothing in production calls it yet.
  * - A login that was not even sent (pre-flight check said no, see [LoginSkipped]) is not a failed attempt.
  * - Changing the selected profile starts the back-off from scratch.
  */
@@ -95,6 +98,12 @@ class ReconnectLoop(
 ) {
     private var deviceLimitNotified = false
     private var deviceLimitCount = 0
+
+    /** True while the device-limit hold is on: no credentials are sent and the probing is slowed down. */
+    val isHeld: Boolean get() = deviceLimitCount >= deviceLimitBudget
+
+    /** How long to wait before the next [step]: [normalMs], or [HELD_INTERVAL_MS] while the device-limit hold is on. */
+    fun nextDelayMs(normalMs: Long): Long = if (isHeld) maxOf(normalMs, HELD_INTERVAL_MS) else normalMs
     private var lastResult: LoginResult? = null
     private var lastProfileId: String? = null
     private var seenProfile = false
@@ -173,7 +182,8 @@ class ReconnectLoop(
             if (isLocked(current.id)) return StepResult.Stop(LoopStop.WRONG_CREDENTIALS)
             if (isRefused(current.id)) return StepResult.Stop(LoopStop.LOGIN_REFUSED)
             if (deviceLimitCount >= deviceLimitBudget) {
-                // No credentials, no portal page read: only the (credential-free) probe above ran this round.
+                // No credentials are sent. The probe above does read the portal page when generate_204 fails (every
+                // captive round), so the caller slows the rounds down while held (see [nextDelayMs]).
                 onStatus(ServiceStatus.DeviceLimitHeld)
                 return StepResult.Continue
             }
@@ -238,3 +248,6 @@ class ReconnectLoop(
         }
     }
 }
+
+/** Pace of the rounds while the device-limit hold is on (5 min instead of the normal 30 s). */
+const val HELD_INTERVAL_MS = 5 * 60_000L

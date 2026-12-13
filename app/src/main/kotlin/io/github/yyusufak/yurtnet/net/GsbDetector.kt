@@ -18,6 +18,10 @@ class GsbDetector(private val wifi: WifiNetworks) {
     @Volatile
     private var cached: Network? = null
 
+    /** The last network that was detected as GSB, kept after [invalidate]; see [lastKnownConnected]. */
+    @Volatile
+    private var lastDetected: Network? = null
+
     /**
      * The Wi-Fi network on which https://wifi.gsb.gov.tr/ answers (any HTTP response) within 3 s, else null.
      * The detected network is remembered until it disappears or [invalidate] is called, so the probe and the
@@ -30,11 +34,19 @@ class GsbDetector(private val wifi: WifiNetworks) {
         for (network in present) {
             if (answers(network)) {
                 cached = network
+                lastDetected = network
                 return@withLock network
             }
         }
         null
     }
+
+    /**
+     * The last network detected as GSB, if that very Network object is still a connected Wi-Fi. A single slow portal
+     * answer does not make the phone leave the network, so the service may keep treating it as GSB. Never used to
+     * send credentials: logins still need a fresh [gsbNetwork].
+     */
+    fun lastKnownConnected(): Network? = lastDetected?.takeIf { it in wifi.all() }
 
     /** Forget [network] (a request on it failed) so the next [gsbNetwork] call detects again. */
     fun invalidate(network: Network) {

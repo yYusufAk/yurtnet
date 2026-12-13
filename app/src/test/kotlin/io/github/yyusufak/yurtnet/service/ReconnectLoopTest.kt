@@ -303,6 +303,22 @@ class ReconnectLoopTest {
         assertTrue(h.samples.size > 5_000)
     }
 
+    @Test fun theHoldSlowsTheRoundsDownAndEndsWithItsReasons() = runTest {
+        val h = Harness().apply { selected = alice }
+        assertEquals(30_000L, h.loop.nextDelayMs(30_000))
+        repeat(2) { h.round(Probe.CaptivePortal, limit); h.now += 120_000 }
+        assertEquals(30_000L, h.loop.nextDelayMs(30_000)) // two answers: still trying
+        h.round(Probe.CaptivePortal, limit)
+        assertTrue(h.loop.isHeld)
+        assertEquals(HELD_INTERVAL_MS, h.loop.nextDelayMs(30_000))
+        h.round(Probe.CaptivePortal) // held round: no login
+        assertEquals(3, h.logins.size)
+        assertEquals(HELD_INTERVAL_MS, h.loop.nextDelayMs(30_000))
+        h.round(Probe.Online)
+        assertFalse(h.loop.isHeld)
+        assertEquals(30_000L, h.loop.nextDelayMs(30_000))
+    }
+
     @Test fun theDeviceLimitHoldEndsWhenTheProbeIsOnlineAgain() = runTest {
         val h = Harness().apply { selected = alice }
         repeat(3) { h.round(Probe.CaptivePortal, limit); h.now += 120_000 }
