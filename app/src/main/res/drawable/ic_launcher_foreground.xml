@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Wi-Fi arcs over a small house, drawn inside the 66dp adaptive-icon safe zone. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:pathData="M32.8,40.8 A30,30 0 0 1 75.2,40.8"
+        android:strokeColor="#0B6B0B"
+        android:strokeWidth="5"
+        android:strokeLineCap="round" />
+    <path
+        android:pathData="M39.2,47.2 A21,21 0 0 1 68.8,47.2"
+        android:strokeColor="#0B6B0B"
+        android:strokeWidth="5"
+        android:strokeLineCap="round" />
+    <path
+        android:pathData="M45.5,53.5 A12,12 0 0 1 62.5,53.5"
+        android:strokeColor="#0B6B0B"
+        android:strokeWidth="5"
+        android:strokeLineCap="round" />
+    <path
+        android:fillColor="#0B6B0B"
+        android:pathData="M54,62 L43,72 L46.5,72 L46.5,83 L61.5,83 L61.5,72 L65,72 Z" />
+    <path
+        android:fillColor="#FFDC6E"
+        android:pathData="M51.5,77 L56.5,77 L56.5,83 L51.5,83 Z" />
+</vector>

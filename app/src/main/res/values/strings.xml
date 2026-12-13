@@ -1,4 +1,53 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">YurtNet</string>
+
+    <!-- Durum şeridi -->
+    <string name="status_connected">Bağlısın</string>
+    <string name="status_login_required">Giriş yapılmadı</string>
+    <string name="status_not_on_gsb">GSBWIFI\'a bağlı değilsin</string>
+    <string name="status_site_changed">Site değişmiş olabilir</string>
+    <string name="status_unknown">Durum bilinmiyor</string>
+    <string name="status_checking">Kontrol ediliyor…</string>
+
+    <!-- Düğme -->
+    <string name="action_connect">Bağlan</string>
+    <string name="action_disconnect">Kes</string>
+
+    <!-- ViewModel iletileri -->
+    <string name="msg_not_on_gsb">GSBWIFI\'a bağlı değilsin</string>
+    <string name="msg_add_profile_first">Önce bir profil ekle</string>
+    <string name="msg_site_changed">Site değişmiş olabilir, güncellemeyi kontrol et</string>
+    <string name="msg_wrong_password">Şifre hatalı. Hesabın kilitlenmesin diye profilini düzeltmeden tekrar deneme</string>
+    <string name="msg_login_rejected">Giriş reddedildi</string>
+    <string name="msg_connect_failed">Bağlanılamadı, tekrar dene</string>
+    <string name="msg_disconnect_failed">Bağlantı kesilemedi, tekrar dene</string>
+    <string name="msg_profiles_load_failed">Kayıtlı profiller okunamadı, yeniden eklemen gerekebilir</string>
+    <string name="msg_detail_format">%1$s: %2$s</string>
+
+    <!-- Kota -->
+    <string name="quota_title_total">Toplam kota</string>
+    <string name="quota_title_social">Sosyal medya</string>
+    <string name="quota_remaining_of">%1$s / %2$s kaldı</string>
+    <string name="quota_ends">Bitiş %1$s · %2$s kaldı</string>
+    <string name="quota_progress_description">%1$s, yüzde %2$d kaldı</string>
+    <string name="quota_empty">Kota bilgisi için GSBWIFI\'a bağlanıp Bağlan\'a bas</string>
+    <string name="updated_just_now">Az önce güncellendi · site 5 dk\'da bir günceller</string>
+    <string name="updated_ago">Son güncelleme %1$s önce · site 5 dk\'da bir günceller</string>
+
+    <!-- Profil seçici -->
+    <string name="profile_label">Profil</string>
+    <string name="profile_none">Önce bir profil ekle</string>
+    <string name="profile_add">Profil ekle</string>
+    <string name="profile_unnamed">Adsız profil</string>
+
+    <!-- Gezinme -->
+    <string name="nav_home">Ana ekran</string>
+    <string name="nav_profiles">Profiller</string>
+    <string name="nav_activity">Son hareketler</string>
+    <string name="nav_quality">Bağlantı kalitesi</string>
+    <string name="nav_settings">Ayarlar</string>
+    <string name="nav_menu">Menü</string>
+    <string name="nav_back">Geri</string>
+    <string name="placeholder_soon">Bu ekran yakında</string>
 </resources>

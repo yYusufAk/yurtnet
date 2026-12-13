@@ -1,0 +1,97 @@
+package io.github.yyusufak.yurtnet.ui.theme
+
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.lightColorScheme
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.ReadOnlyComposable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+
+enum class ThemeMode {
+    SYSTEM, LIGHT, DARK;
+
+    fun isDark(systemDark: Boolean): Boolean = when (this) {
+        SYSTEM -> systemDark
+        LIGHT -> false
+        DARK -> true
+    }
+}
+
+/** App colours that Material's scheme has no slot for. */
+@Immutable
+class YurtNetColors(
+    val headerBrush: Brush,
+    val headerText: Color,
+    val ok: Color,
+    val warn: Color,
+    val bad: Color,
+)
+
+val LocalYurtNetColors = staticCompositionLocalOf<YurtNetColors> { error("YurtNetTheme missing") }
+
+private val LightColors = lightColorScheme(
+    primary = LightAccent,
+    onPrimary = LightOnSurface,
+    primaryContainer = LightAccent,
+    onPrimaryContainer = LightOnSurface,
+    secondary = LightHeaderText,
+    background = LightBackground,
+    onBackground = LightOnSurface,
+    surface = LightSurface,
+    onSurface = LightOnSurface,
+    surfaceVariant = LightAccent,
+    onSurfaceVariant = LightOnSurface,
+    secondaryContainer = LightAccent,
+    onSecondaryContainer = LightOnSurface,
+    error = BadLight,
+)
+
+private val DarkColors = darkColorScheme(
+    primary = DarkAccent,
+    onPrimary = DarkBackground,
+    primaryContainer = DarkAccent,
+    onPrimaryContainer = DarkBackground,
+    secondary = DarkHeaderText,
+    background = DarkBackground,
+    onBackground = DarkOnSurface,
+    surface = DarkSurface,
+    onSurface = DarkOnSurface,
+    surfaceVariant = DarkSurface,
+    onSurfaceVariant = DarkOnSurface,
+    secondaryContainer = DarkSurface,
+    onSecondaryContainer = DarkOnSurface,
+    error = BadDark,
+)
+
+private val LightExtras = YurtNetColors(
+    headerBrush = Brush.horizontalGradient(listOf(LightHeaderStart, LightHeaderEnd)),
+    headerText = LightHeaderText,
+    ok = OkLight,
+    warn = WarnLight,
+    bad = BadLight,
+)
+
+private val DarkExtras = YurtNetColors(
+    headerBrush = Brush.horizontalGradient(listOf(DarkHeaderStart, DarkHeaderEnd)),
+    headerText = DarkHeaderText,
+    ok = OkDark,
+    warn = WarnDark,
+    bad = BadDark,
+)
+
+@Composable
+fun YurtNetTheme(darkTheme: Boolean = isSystemInDarkTheme(), content: @Composable () -> Unit) {
+    CompositionLocalProvider(LocalYurtNetColors provides if (darkTheme) DarkExtras else LightExtras) {
+        MaterialTheme(colorScheme = if (darkTheme) DarkColors else LightColors, content = content)
+    }
+}
+
+object YurtNetTheme {
+    val colors: YurtNetColors
+        @Composable @ReadOnlyComposable get() = LocalYurtNetColors.current
+}

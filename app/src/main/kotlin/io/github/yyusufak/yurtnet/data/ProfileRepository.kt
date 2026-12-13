@@ -17,18 +17,18 @@ import org.json.JSONObject
  * A corrupt file or an unusable key (e.g. after reinstall) yields an empty store instead of a crash.
  * The (small) file is read once at construction; construct off the main thread if cold-start matters.
  */
-class ProfileRepository(private val file: File, private val crypto: Crypto) {
+class ProfileRepository(private val file: File, private val crypto: Crypto) : ProfileSource {
     private val mutex = Mutex()
     private val _profiles = MutableStateFlow<List<Profile>>(emptyList())
     private val _selectedId = MutableStateFlow<String?>(null)
     private val _loadFailed = MutableStateFlow(false)
     private var asidePending = false
 
-    val profiles: StateFlow<List<Profile>> = _profiles.asStateFlow()
-    val selectedId: StateFlow<String?> = _selectedId.asStateFlow()
+    override val profiles: StateFlow<List<Profile>> = _profiles.asStateFlow()
+    override val selectedId: StateFlow<String?> = _selectedId.asStateFlow()
 
     /** True when an existing profile file could not be read (it is kept aside as `<name>.unreadable`). */
-    val loadFailed: StateFlow<Boolean> = _loadFailed.asStateFlow()
+    override val loadFailed: StateFlow<Boolean> = _loadFailed.asStateFlow()
 
     init {
         val (list, sel) = readFile()
@@ -60,7 +60,7 @@ class ProfileRepository(private val file: File, private val crypto: Crypto) {
         Unit
     }
 
-    suspend fun select(id: String) = mutex.withLock {
+    override suspend fun select(id: String) = mutex.withLock {
         if (_profiles.value.none { it.id == id } || _selectedId.value == id) return@withLock
         runCatching { write(_profiles.value, id) }.onSuccess { publish(_profiles.value, id) }
         Unit

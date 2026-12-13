@@ -14,6 +14,7 @@ import io.github.yyusufak.yurtnet.data.KeystoreCrypto
 import io.github.yyusufak.yurtnet.data.PrefsCookieStore
 import io.github.yyusufak.yurtnet.data.ProfileRepository
 import io.github.yyusufak.yurtnet.data.StateCache
+import io.github.yyusufak.yurtnet.data.ThemeSettings
 import io.github.yyusufak.yurtnet.net.ConnectivityProbe
 import io.github.yyusufak.yurtnet.net.GsbDetector
 import io.github.yyusufak.yurtnet.net.WifiNetworks
@@ -40,6 +41,7 @@ class AppContainer(context: Context) {
         )
     }
     val stateCache: StateCache by lazy { StateCache(dataStore) }
+    val themeSettings: ThemeSettings by lazy { ThemeSettings(dataStore) }
 
     val wifi: WifiNetworks by lazy {
         WifiNetworks(appContext.getSystemService(ConnectivityManager::class.java))
