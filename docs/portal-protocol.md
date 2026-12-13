@@ -128,3 +128,7 @@ Bu cihazın oturumu yoksa (`state()` = `DeviceLimit` ya da `LoginRequired`) çı
 
 - Diğer oturumu sonlandırma isteğinin gövdesi canlıda doğrulanmadı (yukarıya bakın); ayrıca kaç saniyede etkili olduğu bilinmiyor.
 - Kota bitince giriş davranışı.
+
+## Bayat çerez (stale JSESSIONID)
+
+Telefonda görüldü (2026-12-13): giriş `maksimumCihazHakkiDolu` sayfasına düşünce saklanan `JSESSIONID` "zehirli" kalıyor; çerezli her `GET /` bu sayfaya yönleniyor, oysa aynı telefondan çerezsiz `GET /` giriş yapılmış ana sayfayı (200, `kotaDisplay`) döndürüyor (oturum IP'ye bağlı). İstemci bu yüzden bir istek cihaz sınırı sayfasında bittiğinde çerezleri siler ve `GET /`'i bir kez çerezsiz yeniler; sonuç ana sayfaysa durum `LoggedIn`dir (yeni çerez saklanır, `login()` için `Success`). Değilse çerezler geri konur ve sayfa olduğu gibi döner (gerçek cihaz sınırı). `state()`, `login()`, `logout()`, `activities()` ve `endOtherSession()` bunu uygular. Ayrıca bağlanmadan önce `state()` okunur: zaten girişliyse `j_spring_security_check` gönderilmez (ikinci giriş cihaz sınırı yaratır). Listelenen oturum bu telefonun kendi eski oturumu da olabilir (MAC eşleşti).

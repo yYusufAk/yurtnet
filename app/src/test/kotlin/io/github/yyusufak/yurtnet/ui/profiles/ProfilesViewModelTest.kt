@@ -488,8 +488,8 @@ class ProfilesViewModelTest {
         vm.switchTo("b")
         settle()
         assertEquals(1, maxActive)
-        // Home connect (login a + state) ran to the end before the switch (state, login b) started.
-        assertEquals(listOf("login:11111111111", "state", "state", "login:22222222222"), log)
+        // Home connect (state, login a, state) ran to the end before the switch (state, login b) started.
+        assertEquals(listOf("state", "login:11111111111", "state", "state", "login:22222222222"), log)
     }
 
     private class MemoryDataStore : androidx.datastore.core.DataStore<androidx.datastore.preferences.core.Preferences> {

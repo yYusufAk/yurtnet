@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import io.github.yyusufak.yurtnet.R
 import io.github.yyusufak.yurtnet.core.ActiveSession
+import io.github.yyusufak.yurtnet.core.EndSessionFailedException
 import io.github.yyusufak.yurtnet.core.LoginResult
 import io.github.yyusufak.yurtnet.core.PortalApi
 import io.github.yyusufak.yurtnet.core.PortalState
@@ -230,6 +231,21 @@ class HomeViewModel(
             _ui.update { it.copy(message = R.string.msg_add_profile_first) }
             return
         }
+        // Never log in blindly: a second login while this device is already online creates a device-limit situation.
+        when (val state = api.state()) {
+            is PortalState.LoggedIn -> {
+                _ui.update { it.copy(wrongCredentialsProfileId = null, deviceLimit = null) }
+                ignoringFailure { onLoginSucceeded(profile.id) }
+                apply(state, announce = true, profileId = profile.id)
+                return
+            }
+            // The portal's own answer is already known: sending the credentials again would land on the same page.
+            is PortalState.DeviceLimit -> {
+                handleLogin(api, profile, LoginResult.DeviceLimit(state.sessions), afterEnding = false)
+                return
+            }
+            else -> Unit
+        }
         handleLogin(api, profile, api.login(profile.tc, profile.password), afterEnding = false)
     }
 
@@ -270,7 +286,9 @@ class HomeViewModel(
                 it.copy(message = R.string.msg_login_rejected, messageDetail = result.message.ifBlank { null }, deviceLimit = null)
             }
             is LoginResult.Error -> _ui.update {
-                it.copy(message = if (afterEnding) R.string.msg_end_other_failed else R.string.msg_connect_failed)
+                // Only a failed end request is "could not close"; later failures are plain connect failures.
+                val endFailed = afterEnding && result.cause is EndSessionFailedException
+                it.copy(message = if (endFailed) R.string.msg_end_other_failed else R.string.msg_connect_failed)
             }
         }
     }

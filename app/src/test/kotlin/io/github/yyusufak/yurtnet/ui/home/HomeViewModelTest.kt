@@ -77,18 +77,22 @@ class HomeViewModelTest {
         var login: LoginResult = LoginResult.Success,
         var logoutOk: Boolean = true,
         private val delayMs: Long = 0,
+        /** What state() says until a login worked (the portal is not yet logged in before Connect). */
+        var preLogin: PortalState? = null,
     ) : PortalApi {
         val calls = mutableListOf<String>()
         var stateFails = false
+        private var loggedInNow = false
         override suspend fun state(): PortalState {
             calls += "state"
             if (delayMs > 0) delay(delayMs)
             if (stateFails) error("boom")
-            return state
+            return if (!loggedInNow && preLogin != null) preLogin!! else state
         }
 
         override suspend fun login(tc: String, password: String): LoginResult {
             calls += "login:$tc:$password"
+            if (login == LoginResult.Success) loggedInNow = true
             return login
         }
 
@@ -243,7 +247,7 @@ class HomeViewModelTest {
     }
 
     @Test fun notOnGsbMakesNoPortalCall() = runTest {
-        val api = FakePortal(state = loggedIn)
+        val api = FakePortal(state = loggedIn, preLogin = PortalState.LoginRequired)
         var onWifi = false
         var gsb = 0
         val vm = HomeViewModel(
@@ -263,17 +267,17 @@ class HomeViewModelTest {
         // Control: the same view model does use the portal once we are on the network.
         onWifi = true
         vm.connect(); settle()
-        assertEquals(listOf("login:11111111111:pwA", "state"), api.calls)
+        assertEquals(listOf("state", "login:11111111111:pwA", "state"), api.calls)
         assertEquals(0, gsb) // Connect reports through onLoginSucceeded, not the passive sighting
     }
 
     @Test fun connectUsesSelectedProfile() = runTest {
-        val api = FakePortal(state = loggedIn)
+        val api = FakePortal(state = loggedIn, preLogin = PortalState.LoginRequired)
         var gsb = 0
         val vm = vm(api, FakeProfiles(listOf(alice, bob), selected = "b"), onGsb = { gsb++ })
         vm.connect()
         settle()
-        assertEquals(listOf("login:22222222222:pwB", "state"), api.calls)
+        assertEquals(listOf("state", "login:22222222222:pwB", "state"), api.calls)
         assertEquals(Status.CONNECTED, vm.ui.value.status)
         assertEquals("Bob", vm.ui.value.profileAlias)
         assertNull(vm.ui.value.message)
@@ -376,12 +380,12 @@ class HomeViewModelTest {
     @Test fun userActionTakesOverSlowStartProbe() = runTest {
         val cache = StateCache(MemoryDataStore())
         cache.save(loggedIn, now - 60_000)
-        val api = FakePortal(state = loggedIn)
+        val api = FakePortal(state = loggedIn, preLogin = PortalState.LoginRequired)
         val vm = vm(api, cache = cache, checkOnStart = true, probe = { delay(10_000); Probe.Online })
         runCurrent()
         vm.connect()
         settle()
-        assertEquals(listOf("login:11111111111:pwA", "state"), api.calls)
+        assertEquals(listOf("state", "login:11111111111:pwA", "state"), api.calls)
         assertEquals(Status.CONNECTED, vm.ui.value.status)
         assertFalse(vm.ui.value.busy)
     }
@@ -451,11 +455,11 @@ class HomeViewModelTest {
         settle()
         assertEquals(R.string.msg_wrong_password, vm.ui.value.message)
         assertEquals("a", vm.ui.value.wrongCredentialsProfileId)
-        assertEquals(listOf("login:11111111111:pwA"), api.calls) // no state() after a failed login
+        assertEquals(listOf("state", "login:11111111111:pwA"), api.calls) // no state() after a failed login
     }
 
     @Test fun wrongPasswordSetsTheLockAndSuccessLiftsIt() = runTest {
-        val api = FakePortal(login = LoginResult.WrongCredentials("x"), state = loggedIn)
+        val api = FakePortal(login = LoginResult.WrongCredentials("x"), state = loggedIn, preLogin = PortalState.LoginRequired)
         val locked = mutableListOf<String>()
         val lifted = mutableListOf<String>()
         val vm = vm(api, onWrongCredentials = { locked += it }, onLoginSucceeded = { lifted += it })
@@ -492,13 +496,13 @@ class HomeViewModelTest {
     }
 
     @Test fun connectTellsTheServiceOnlyAfterTheLoginSucceeded() = runTest {
-        val api = FakePortal(state = loggedIn)
+        val api = FakePortal(state = loggedIn, preLogin = PortalState.LoginRequired)
         var gsb = 0
         val seenCalls = mutableListOf<List<String>>()
         val vm = vm(api, onGsb = { gsb++ }, onLoginSucceeded = { seenCalls += api.calls.toList() })
         vm.connect(); settle()
         assertEquals(0, gsb)
-        assertEquals(listOf(listOf("login:11111111111:pwA")), seenCalls) // after the login, before nothing else
+        assertEquals(listOf(listOf("state", "login:11111111111:pwA")), seenCalls) // after the login, before nothing else
     }
 
     @Test fun wrongPasswordConnectNeverTellsTheService() = runTest {
@@ -582,7 +586,7 @@ class HomeViewModelTest {
     }
 
     @Test fun secondTapWhileBusyIsIgnored() = runTest {
-        val api = FakePortal(state = loggedIn, delayMs = 1_000)
+        val api = FakePortal(state = loggedIn, delayMs = 1_000, preLogin = PortalState.LoginRequired)
         val vm = vm(api)
         vm.connect()
         vm.connect()
@@ -653,7 +657,7 @@ class HomeViewModelTest {
 
     @Test fun userActionWaitsForGateInsteadOfDropping() = runTest {
         val gate = PortalGate()
-        val api = FakePortal(state = loggedIn)
+        val api = FakePortal(state = loggedIn, preLogin = PortalState.LoginRequired)
         val vm = vm(api, gate = gate)
         val holder = launch { gate.withPortal { delay(10_000) } }
         runCurrent()
@@ -663,7 +667,7 @@ class HomeViewModelTest {
         assertTrue(api.calls.isEmpty())
         holder.join()
         settle()
-        assertEquals(listOf("login:11111111111:pwA", "state"), api.calls)
+        assertEquals(listOf("state", "login:11111111111:pwA", "state"), api.calls)
         assertFalse(vm.ui.value.busy)
     }
 
@@ -704,17 +708,18 @@ class HomeViewModelTest {
         assertNull(vm.ui.value.wrongCredentialsProfileId)
         assertEquals(0, wrong) // not a password problem: nothing is locked
         assertEquals(0, succeeded)
-        assertEquals(listOf("login:11111111111:pwA"), api.calls) // no endOther
+        assertEquals(listOf("state", "login:11111111111:pwA"), api.calls) // no endOther
     }
 
     @Test fun endOtherSessionEndsThenLogsInAndClearsTheOffer() = runTest {
-        val api = FakePortal(state = loggedIn)
+        val api = FakePortal(state = loggedIn, preLogin = limitState)
         val waits = mutableListOf<Long>()
         var succeeded = 0
         val vm = vm(api, onLoginSucceeded = { succeeded++ }, pollWait = { waits += it })
         vm.endOtherSession()
         settle()
-        assertEquals(listOf("endOther", "login:11111111111:pwA", "state"), api.calls)
+        // state (takeOver start), endOther, state (before the login), login, state (Home's re-read)
+        assertEquals(listOf("state", "endOther", "state", "login:11111111111:pwA", "state"), api.calls)
         assertEquals(listOf(2_000L), waits)
         assertEquals(Status.CONNECTED, vm.ui.value.status)
         assertNull(vm.ui.value.deviceLimit)
@@ -724,7 +729,7 @@ class HomeViewModelTest {
     }
 
     @Test fun endOtherSessionRetriesWhileTheOldSessionLingersThenSaysSo() = runTest {
-        val api = FakePortal(login = LoginResult.DeviceLimit(listOf(session)))
+        val api = FakePortal(state = limitState, login = LoginResult.DeviceLimit(listOf(session)))
         val waits = mutableListOf<Long>()
         val vm = vm(api, pollWait = { waits += it })
         vm.endOtherSession()
@@ -738,11 +743,11 @@ class HomeViewModelTest {
     }
 
     @Test fun endOtherSessionThatCouldNotBeSentReportsItWithoutLoggingIn() = runTest {
-        val api = FakePortal().apply { endOk = false }
+        val api = FakePortal(state = limitState).apply { endOk = false }
         val vm = vm(api)
         vm.endOtherSession()
         settle()
-        assertEquals(listOf("endOther"), api.calls)
+        assertEquals(listOf("state", "endOther", "state"), api.calls)
         assertEquals(R.string.msg_end_other_failed, vm.ui.value.message)
         assertFalse(vm.ui.value.busy)
     }
@@ -769,5 +774,47 @@ class HomeViewModelTest {
         vm.connect(); settle()
         vm.disconnect(); settle()
         assertFalse(api.calls.toString(), "endOther" in api.calls)
+    }
+
+    @Test fun connectWhenAlreadyLoggedInSendsNoLoginAtAll() = runTest {
+        val api = FakePortal(state = loggedIn)
+        var succeeded = 0
+        val vm = vm(api, onLoginSucceeded = { succeeded++ })
+        vm.connect()
+        settle()
+        assertEquals(listOf("state"), api.calls)
+        assertEquals(Status.CONNECTED, vm.ui.value.status)
+        assertEquals(listOf(quota), vm.ui.value.quotas)
+        assertEquals(1, succeeded) // the user acted: lock lifted, auto-reconnect on
+        assertNull(vm.ui.value.message)
+    }
+
+    @Test fun connectOnTheDeviceLimitPageSendsNoCredentialsEither() = runTest {
+        val api = FakePortal(state = limitState)
+        val vm = vm(api)
+        vm.connect()
+        settle()
+        assertEquals(listOf("state"), api.calls)
+        assertEquals(Status.DEVICE_LIMIT, vm.ui.value.status)
+        assertEquals(listOf(session), vm.ui.value.deviceLimit)
+    }
+
+    @Test fun endOtherSessionThatEndedButWhoseLoginFailedIsAConnectFailureNotACloseFailure() = runTest {
+        val api = FakePortal(state = limitState, login = LoginResult.Error(RuntimeException("hop")))
+        val vm = vm(api)
+        vm.endOtherSession()
+        settle()
+        assertEquals(R.string.msg_connect_failed, vm.ui.value.message)
+        assertEquals(5, api.calls.count { it.startsWith("login") }) // an error is retried like the device limit
+    }
+
+    @Test fun endOtherSessionWhenThisDeviceIsAlreadyOnlineJustConnects() = runTest {
+        val api = FakePortal(state = loggedIn)
+        val vm = vm(api)
+        vm.endOtherSession()
+        settle()
+        assertFalse("endOther" in api.calls)
+        assertEquals(Status.CONNECTED, vm.ui.value.status)
+        assertNull(vm.ui.value.message)
     }
 }

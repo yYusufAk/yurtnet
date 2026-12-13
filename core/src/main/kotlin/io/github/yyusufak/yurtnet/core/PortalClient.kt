@@ -22,7 +22,7 @@ import kotlin.coroutines.resumeWithException
 /** HTTP client for wifi.gsb.gov.tr (Spring Security login + JSF/PrimeFaces pages). See docs/portal-protocol.md. */
 class PortalClient(
     client: OkHttpClient,
-    cookies: CookieStore,
+    private val cookies: CookieStore,
     private val baseUrl: HttpUrl = "https://wifi.gsb.gov.tr/".toHttpUrl(),
 ) : PortalApi {
 
@@ -44,7 +44,7 @@ class PortalClient(
     private class Page(val url: HttpUrl, val body: String)
 
     override suspend fun state(): PortalState = try {
-        withContext(Dispatchers.IO) { parsePage(get(baseUrl)) }
+        withContext(Dispatchers.IO) { parsePage(getHome()) }
     } catch (e: CancellationException) {
         throw e
     } catch (e: IOException) {
@@ -67,7 +67,9 @@ class PortalClient(
             .add("j_password", password)
             .add("submit", "Giriş")
             .build()
-        val page = send(Request.Builder().url(baseUrl.resolve("j_spring_security_check")!!).post(form).build())
+        val page = recoverFromStaleCookie(
+            send(Request.Builder().url(baseUrl.resolve("j_spring_security_check")!!).post(form).build()),
+        )
         if (page.url.queryParameter("error") != null) {
             val message = errorMessage(page.body)
             return if (message.contains("yanlış", ignoreCase = true)) {
@@ -86,7 +88,7 @@ class PortalClient(
     }
 
     override suspend fun logout(): Boolean = io(false) {
-        val home = get(baseUrl)
+        val home = getHome()
         val body = JsfForm.ajaxBody(home.body, JsfForm.END_SESSION)
             ?: return@io isLoggedOut(parsePage(home))
         post(baseUrl.resolve("index.html")!!, body)
@@ -100,7 +102,7 @@ class PortalClient(
     private fun isLoggedOut(state: PortalState) = state == PortalState.LoginRequired || state is PortalState.DeviceLimit
 
     override suspend fun endOtherSession(): Boolean = io(false) {
-        val page = get(baseUrl)
+        val page = getHome()
         if (parsePage(page) !is PortalState.DeviceLimit) return@io false
         val ajax = JsfForm.endSessionPost(page.body) ?: return@io false
         // The action comes from the page: it must stay on the portal (the network interceptor enforces it too).
@@ -111,9 +113,39 @@ class PortalClient(
     }
 
     override suspend fun activities(): ActivityPage? = io(null) {
-        val home = get(baseUrl).body
+        val home = getHome().body
         val body = JsfForm.ajaxBody(home, JsfForm.LAST_ACTIONS) ?: return@io null
         ActivityParser.parse(post(baseUrl.resolve("index.html")!!, body).body)
+    }
+
+    /**
+     * GET of the home page that survives a poisoned session cookie: a login that ended on the device-limit page
+     * can leave a JSESSIONID that keeps redirecting there, although the portal session is IP-bound and a request
+     * without that cookie sees the logged-in home page (see docs/portal-protocol.md).
+     */
+    private suspend fun getHome(): Page = recoverFromStaleCookie(get(baseUrl))
+
+    /**
+     * [page] ended on the device-limit page: forget the cookies and ask for the home page once more. If that is
+     * the logged-in home page the old cookie was stale: the cleared store stays (the new session cookie is kept)
+     * and the fresh page is returned. Otherwise the cookies are restored and [page] is returned unchanged, so
+     * the real device-limit page (and its ViewState, bound to that session) stays usable.
+     */
+    private suspend fun recoverFromStaleCookie(page: Page): Page {
+        if (parsePage(page) !is PortalState.DeviceLimit) return page
+        val saved = cookies.load()
+        cookies.save(emptyList())
+        var recovered = false
+        try {
+            val fresh = get(baseUrl)
+            if (parsePage(fresh) is PortalState.LoggedIn) {
+                recovered = true
+                return fresh
+            }
+        } finally {
+            if (!recovered) cookies.save(saved)
+        }
+        return page
     }
 
     private fun parsePage(page: Page): PortalState = HomePageParser.parse(page.body, page.url.encodedPath)
