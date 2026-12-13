@@ -1,3 +1,4 @@
+import java.security.MessageDigest
 import java.util.Properties
 
 plugins {
@@ -59,6 +60,64 @@ android {
     buildFeatures {
         compose = true
         buildConfig = true
+    }
+}
+
+/**
+ * `./gradlew :app:packageGithubRelease` builds the signed release and lays out what the in-app updater expects from
+ * a GitHub Release, in `app/build/dist/`:
+ *  - `yurtnet-<versionName>.apk` (the signed release APK, renamed), and
+ *  - `SHA256SUMS` with the line `<sha256 hex>  yurtnet-<versionName>.apk` (the `sha256sum` format that
+ *    `ReleaseParser` reads; `ReleaseAssetsTest` pins the two together).
+ * It fails when the release is unsigned (no `keystore.properties`, or `apksigner verify` rejects the APK).
+ * Attach both files to the release of tag `v<versionName>` (not a draft, not a pre-release).
+ */
+val packageGithubRelease by tasks.registering {
+    group = "distribution"
+    description = "Signed release APK as yurtnet-<version>.apk plus SHA256SUMS in app/build/dist, as the updater expects."
+    dependsOn("assembleRelease")
+    val versionName = android.defaultConfig.versionName ?: error("versionName is not set")
+    val signed = android.signingConfigs.findByName("release") != null
+    val apkDir = layout.buildDirectory.dir("outputs/apk/release")
+    val distDir = layout.buildDirectory.dir("dist")
+    val sdkDir = androidComponents.sdkComponents.sdkDirectory
+    doLast {
+        if (!signed) {
+            throw GradleException("The release build is unsigned (app/keystore.properties is missing): refusing to package it.")
+        }
+        val apk = apkDir.get().asFile.resolve("app-release.apk")
+        if (!apk.isFile) {
+            throw GradleException("No signed release APK at ${apk.path} (an unsigned build is named app-release-unsigned.apk).")
+        }
+        // The signature must really be in the file, not just configured.
+        val windows = System.getProperty("os.name").lowercase().contains("win")
+        val apksigner = sdkDir.get().asFile.resolve("build-tools").listFiles { f -> f.isDirectory }.orEmpty()
+            .sortedByDescending { it.name }
+            .map { it.resolve(if (windows) "apksigner.bat" else "apksigner") }
+            .firstOrNull { it.isFile }
+            ?: throw GradleException("apksigner not found in the Android SDK build-tools: cannot verify the signature.")
+        val verify = ProcessBuilder(apksigner.path, "verify", "--min-sdk-version", "26", apk.path)
+            .redirectErrorStream(true)
+            .start()
+        val verifyOutput = verify.inputStream.bufferedReader().readText()
+        if (verify.waitFor() != 0) throw GradleException("apksigner verify failed for ${apk.name}: $verifyOutput")
+
+        val dist = distDir.get().asFile.apply { deleteRecursively(); mkdirs() }
+        val name = "yurtnet-$versionName.apk"
+        val target = dist.resolve(name)
+        apk.copyTo(target, overwrite = true)
+        val digest = MessageDigest.getInstance("SHA-256")
+        target.inputStream().use { input ->
+            val buffer = ByteArray(64 * 1024)
+            while (true) {
+                val n = input.read(buffer)
+                if (n < 0) break
+                digest.update(buffer, 0, n)
+            }
+        }
+        val hex = digest.digest().joinToString("") { "%02x".format(it) }
+        dist.resolve("SHA256SUMS").writeText("$hex  $name\n")
+        logger.lifecycle("Release assets for tag v$versionName in ${dist.path}: $name, SHA256SUMS")
     }
 }
 

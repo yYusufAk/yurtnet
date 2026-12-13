@@ -80,10 +80,12 @@ Fork'layıp kendi anahtarınla derlersen, güncelleyici hâlâ `yYusufAk/yurtnet
 
 1. `app/build.gradle.kts` içinde `versionCode` değerini her yayında artır (uygulamanın güncelleyicisi `versionCode` karşılaştırır), `versionName`'i güncelle.
 2. Her sürümde aynı imza anahtarını kullan: güncelleme eski APK'nın üzerine kurulur, farklı anahtar "güncelleme kurulamadı" demektir. `release.jks` ve `keystore.properties` dosyalarını (parola dahil) depo dışında yedekle.
-3. Testleri çalıştır, sonra imzalı release derle: `./gradlew :app:assembleRelease`.
-4. `app/build/outputs/mapping/release/mapping.txt` dosyasını sürümle birlikte sakla (yoksa release hata izleri okunmaz).
-5. `vX.Y.Z` etiketini at.
-6. APK'yı o etikete bağlı GitHub Release'e ekle. Güncelleyici `yYusufAk/yurtnet` deposunun son sürümüne bakar.
+3. Testleri çalıştır: `./gradlew :core:test :app:testDebugUnitTest :app:lintDebug`.
+4. İmzalı release paketini hazırla: `./gradlew :app:packageGithubRelease`. Bu görev release'i derler, imzayı `apksigner` ile doğrular (imzasızsa hata verir) ve `app/build/dist/` içine güncelleyicinin beklediği iki dosyayı yazar: `yurtnet-<versionName>.apk` ve `SHA256SUMS` (`<sha256>  yurtnet-<versionName>.apk` satırı). Dosyaları elle yeniden adlandırma ve özet üretme.
+5. `app/build/outputs/mapping/release/mapping.txt` dosyasını sürümle birlikte sakla (yoksa release hata izleri okunmaz).
+6. `vX.Y.Z` etiketini at (`X.Y.Z`, `versionName` ile aynı olmalı).
+7. GitHub'da bu etiketle bir Release oluştur: taslak (draft) ya da ön sürüm (pre-release) **olmasın**, güncelleyici onları yok sayar. `app/build/dist/` içindeki **iki dosyayı da** (`yurtnet-X.Y.Z.apk` ve `SHA256SUMS`) ekle. Güncelleyici `yYusufAk/yurtnet` deposunun son sürümüne bakar; biri eksikse ya da adı farklıysa kimse güncelleme almaz.
+8. Android 12+ cihazlarda sessiz güncelleme, uygulamanın daha önce kendi kurduğu bir sürümün üzerine gelen güncellemede çalışır (`UPDATE_PACKAGES_WITHOUT_USER_ACTION`); ilk kurulumdan sonraki ilk güncellemede bir onay istenebilir.
 
 ## Lisans
 
