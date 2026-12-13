@@ -48,6 +48,8 @@ object StatusNotification {
         manager(context).notify(STATUS_ID, status(context, status))
     }
 
+    fun cancelStatus(context: Context) = manager(context).cancel(STATUS_ID)
+
     /**
      * "Şifre hatalı, oto-bağlanma durdu". Separate id and channel so it outlives the service's own
      * notification. Without the notification permission the system drops it silently.
@@ -68,7 +70,11 @@ object StatusNotification {
 
     fun cancelWrongPassword(context: Context) = manager(context).cancel(ALERT_ID)
 
+    @Volatile
+    private var channelsCreated = false
+
     private fun ensureChannels(context: Context) {
+        if (channelsCreated) return
         val m = manager(context)
         m.createNotificationChannel(
             NotificationChannel(
@@ -84,6 +90,7 @@ object StatusNotification {
                 NotificationManager.IMPORTANCE_DEFAULT,
             ).apply { description = context.getString(R.string.notif_channel_alert_desc) },
         )
+        channelsCreated = true
     }
 
     private fun manager(context: Context) = context.getSystemService(NotificationManager::class.java)

@@ -83,12 +83,12 @@ class AppContainer(context: Context) {
 
     /**
      * A manual login worked: lift the profile's lock and its notification, and (re)start auto-reconnect, which
-     * the user's own Connect also un-pauses.
+     * the user's own Connect also un-pauses (passive sightings never do).
      */
     suspend fun onLoginSucceeded(profileId: String) {
         credentialLock.clear(profileId)
         StatusNotification.cancelWrongPassword(appContext)
-        reconnectTrigger.onGsbConfirmed()
+        reconnectTrigger.onUserConnect()
     }
 
     /** The profile was deleted, or (Task 12) its credentials were edited: its lock no longer applies. */

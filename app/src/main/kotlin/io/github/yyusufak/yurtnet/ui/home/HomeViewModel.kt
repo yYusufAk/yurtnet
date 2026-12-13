@@ -29,8 +29,9 @@ import kotlinx.coroutines.launch
  *
  * [portal] yields a client bound to the GSB Wi-Fi network, or null when we are not on it; a null result ends
  * the action without any request. [profiles] is a suspend getter because the profile store is built off the
- * main thread. [onGsbConfirmed] fires whenever a portal client was obtained for something other than a
- * disconnect, i.e. we are on GSB Wi-Fi and the app is in use (it starts the auto-reconnect service).
+ * main thread. [onGsbConfirmed] fires on passive work (start, refresh) once a portal client was obtained, i.e. we
+ * are on GSB Wi-Fi (it may start the auto-reconnect service, unless the user paused it). It does not fire for
+ * Connect (see [onLoginSucceeded]) nor for Kes.
  * [probe] is the cheap connectivity check (null result = unknown); it is used on start when the cached quota
  * is fresh, so that opening the app does not cost a portal request. With a stale or empty cache one
  * `state()` call is made, which is also the quota fetch. Later [refresh] calls are throttled the same way.
@@ -58,7 +59,7 @@ class HomeViewModel(
     private val onUserDisconnect: () -> Unit = {},
     /** The portal refused this profile's password (any login: lets the service never retry it). */
     private val onWrongCredentials: suspend (profileId: String) -> Unit = {},
-    /** A login with this profile worked: whatever lock it had is lifted. */
+    /** A user login with this profile worked: its lock is lifted and auto-reconnect is (re)enabled. */
     private val onLoginSucceeded: suspend (profileId: String) -> Unit = {},
 ) : ViewModel() {
 
@@ -161,7 +162,9 @@ class HomeViewModel(
     }
 
     private suspend fun doConnect() {
-        val api = gsbApi(announce = true) ?: return
+        // No GSB confirmation here: a login that fails (wrong password) must not start the service first.
+        // [onLoginSucceeded] tells the service after the result is known.
+        val api = gsbApi(announce = true, confirmGsb = false) ?: return
         val profile = selectedProfile()
         if (profile == null) {
             _ui.update { it.copy(message = R.string.msg_add_profile_first) }

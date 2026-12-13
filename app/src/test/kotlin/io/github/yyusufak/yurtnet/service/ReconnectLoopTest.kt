@@ -146,6 +146,60 @@ class ReconnectLoopTest {
         assertEquals(setOf("a"), h.locked)
     }
 
+    @Test fun failingProfileStoreStopsWithoutLogin() = runTest {
+        val h = Harness()
+        val logins = mutableListOf<Profile>()
+        val loop = ReconnectLoop(
+            policy = ReconnectPolicy(), probe = { Probe.CaptivePortal }, profile = { error("keystore") },
+            isLocked = { false }, lock = {}, login = { logins += it; LoginResult.Success },
+            onLoggedIn = {}, isPaused = { false }, clock = { h.now }, wallClock = { h.now },
+            onSample = {}, onStatus = {},
+        )
+        assertEquals(StepResult.Stop(LoopStop.ERROR), loop.step())
+        assertTrue(logins.isEmpty())
+    }
+
+    @Test fun failingLockStoreStopsWithoutLogin() = runTest {
+        val h = Harness()
+        val logins = mutableListOf<Profile>()
+        val loop = ReconnectLoop(
+            policy = ReconnectPolicy(), probe = { Probe.CaptivePortal }, profile = { alice },
+            isLocked = { throw java.io.IOException("datastore") }, lock = {},
+            login = { logins += it; LoginResult.Success },
+            onLoggedIn = {}, isPaused = { false }, clock = { h.now }, wallClock = { h.now },
+            onSample = {}, onStatus = {},
+        )
+        assertEquals(StepResult.Stop(LoopStop.ERROR), loop.step())
+        assertTrue(logins.isEmpty())
+    }
+
+    @Test fun throwingLoginStops() = runTest {
+        val h = Harness()
+        val loop = ReconnectLoop(
+            policy = ReconnectPolicy(), probe = { Probe.CaptivePortal }, profile = { alice },
+            isLocked = { false }, lock = {}, login = { error("marker write failed") },
+            onLoggedIn = {}, isPaused = { false }, clock = { h.now }, wallClock = { h.now },
+            onSample = {}, onStatus = {},
+        )
+        assertEquals(StepResult.Stop(LoopStop.ERROR), loop.step())
+    }
+
+    @Test fun cancellationIsNotSwallowed() = runTest {
+        val h = Harness()
+        val loop = ReconnectLoop(
+            policy = ReconnectPolicy(), probe = { Probe.CaptivePortal }, profile = { alice },
+            isLocked = { false }, lock = {}, login = { throw kotlinx.coroutines.CancellationException("x") },
+            onLoggedIn = {}, isPaused = { false }, clock = { h.now }, wallClock = { h.now },
+            onSample = {}, onStatus = {},
+        )
+        try {
+            loop.step()
+            org.junit.Assert.fail("expected cancellation")
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            // expected
+        }
+    }
+
     @Test fun noWifiStops() = runTest {
         val h = Harness().apply { selected = alice }
         assertEquals(StepResult.Stop(LoopStop.LEFT_GSB), h.round(Probe.NoWifi))

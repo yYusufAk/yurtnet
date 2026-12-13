@@ -16,29 +16,37 @@ class ReconnectTriggerTest {
     private class Rig(scope: TestScope, var enabled: Boolean = true) {
         var starts = 0
         var stops = 0
-        val trigger = ReconnectTrigger({ enabled }, { starts++ }, { stops++ }, CoroutineScope(StandardTestDispatcher(scope.testScheduler)))
+        val trigger = ReconnectTrigger(
+            { enabled }, { starts++ }, { stops++ }, CoroutineScope(StandardTestDispatcher(scope.testScheduler)),
+        )
     }
 
-    @Test fun gsbConfirmedStartsWhenEnabled() = runTest {
+    @Test fun gsbSeenStartsWhenEnabled() = runTest {
         val r = Rig(this)
-        r.trigger.onGsbConfirmed()
+        r.trigger.onGsbSeen()
         advanceUntilIdle()
         assertEquals(1, r.starts)
     }
 
     @Test fun settingOffNeverStarts() = runTest {
         val r = Rig(this, enabled = false)
-        r.trigger.onGsbConfirmed()
+        r.trigger.onGsbSeen()
+        r.trigger.onUserConnect()
         advanceUntilIdle()
         assertEquals(0, r.starts)
     }
 
-    @Test fun userDisconnectStopsAndPausesUntilNextGsbConfirmed() = runTest {
+    @Test fun afterKesPassiveSightingsDoNotRestartButConnectDoes() = runTest {
         val r = Rig(this)
         r.trigger.onUserDisconnect()
         assertEquals(1, r.stops)
         assertTrue(r.trigger.userPaused)
-        r.trigger.onGsbConfirmed()
+        // Stale-cache refresh, forced refresh after a profile removal, start probe: all passive.
+        r.trigger.onGsbSeen(); r.trigger.onGsbSeen()
+        advanceUntilIdle()
+        assertEquals(0, r.starts)
+        assertTrue(r.trigger.userPaused)
+        r.trigger.onUserConnect()
         advanceUntilIdle()
         assertFalse(r.trigger.userPaused)
         assertEquals(1, r.starts)
@@ -46,7 +54,7 @@ class ReconnectTriggerTest {
 
     @Test fun disconnectBeforeAPendingStartCancelsIt() = runTest {
         val r = Rig(this)
-        r.trigger.onGsbConfirmed() // start is queued but has not run yet
+        r.trigger.onGsbSeen() // start is queued but has not run yet
         r.trigger.onUserDisconnect()
         advanceUntilIdle()
         assertEquals(0, r.starts)
@@ -55,7 +63,7 @@ class ReconnectTriggerTest {
     @Test fun startsAreRepeatedOnEveryConfirmation() = runTest {
         // The service itself ignores a second start while running; the trigger does not track it.
         val r = Rig(this)
-        r.trigger.onGsbConfirmed(); r.trigger.onGsbConfirmed()
+        r.trigger.onGsbSeen(); r.trigger.onUserConnect()
         advanceUntilIdle()
         assertEquals(2, r.starts)
     }

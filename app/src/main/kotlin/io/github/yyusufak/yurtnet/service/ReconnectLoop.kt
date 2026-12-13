@@ -34,6 +34,9 @@ enum class LoopStop {
 
     /** The user disconnected on purpose. */
     USER_PAUSED,
+
+    /** Something unexpected failed (profile store, lock store, ...): nothing is logged in with a doubt. */
+    ERROR,
 }
 
 sealed interface StepResult {
@@ -82,7 +85,19 @@ class ReconnectLoop(
         resetRequested = true
     }
 
-    suspend fun step(): StepResult {
+    /**
+     * One round. Any unexpected failure ends the loop ([LoopStop.ERROR]) instead of risking a login whose
+     * safety checks could not be read. A failing probe is not such a case: it only skips the round.
+     */
+    suspend fun step(): StepResult = try {
+        run()
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        StepResult.Stop(LoopStop.ERROR)
+    }
+
+    private suspend fun run(): StepResult {
         if (isPaused()) return StepResult.Stop(LoopStop.USER_PAUSED)
         if (resetRequested) {
             resetRequested = false
@@ -135,13 +150,7 @@ class ReconnectLoop(
             Action.Login -> {
                 val p = checkNotNull(current) // Login is only returned for CaptivePortal, handled above
                 onStatus(ServiceStatus.LoggingIn)
-                val outcome = try {
-                    login(p)
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (e: Exception) {
-                    LoginResult.Error(e)
-                }
+                val outcome = login(p)
                 // A refused password is recorded even if the user paused meanwhile: it must never be retried.
                 if (outcome is LoginResult.WrongCredentials) lock(p.id)
                 if (isPaused()) return StepResult.Stop(LoopStop.USER_PAUSED)

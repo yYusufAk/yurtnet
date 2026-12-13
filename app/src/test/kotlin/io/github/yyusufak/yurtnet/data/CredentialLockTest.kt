@@ -25,6 +25,15 @@ class CredentialLockTest {
         assertEquals(setOf("b"), lock.lockedIds.first())
     }
 
+    @Test fun pendingAutoLoginMarker() = runTest {
+        val lock = CredentialLock(MemoryDataStore())
+        assertEquals(null, lock.pendingAutoLogin())
+        lock.setPendingAutoLogin("a")
+        assertEquals("a", lock.pendingAutoLogin())
+        lock.clearPendingAutoLogin()
+        assertEquals(null, lock.pendingAutoLogin())
+    }
+
     @Test fun survivesANewInstanceOverTheSameStore() = runTest {
         // Same store = same file: what a process restart looks like.
         val store = MemoryDataStore()

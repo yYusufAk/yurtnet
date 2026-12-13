@@ -187,7 +187,7 @@ class HomeViewModelTest {
         onWifi = true
         vm.connect(); settle()
         assertEquals(listOf("login:11111111111:pwA", "state"), api.calls)
-        assertEquals(1, gsb)
+        assertEquals(0, gsb) // Connect reports through onLoginSucceeded, not the passive sighting
     }
 
     @Test fun connectUsesSelectedProfile() = runTest {
@@ -200,7 +200,7 @@ class HomeViewModelTest {
         assertEquals(Status.CONNECTED, vm.ui.value.status)
         assertEquals("Bob", vm.ui.value.profileAlias)
         assertNull(vm.ui.value.message)
-        assertEquals(1, gsb)
+        assertEquals(0, gsb)
     }
 
     @Test fun noProfilePromptsAdd() = runTest {
@@ -414,11 +414,53 @@ class HomeViewModelTest {
         assertEquals(listOf("logout", "state"), api.calls)
     }
 
-    @Test fun connectConfirmsGsbForTheService() = runTest {
+    @Test fun connectTellsTheServiceOnlyAfterTheLoginSucceeded() = runTest {
+        val api = FakePortal(state = loggedIn)
         var gsb = 0
-        val vm = vm(FakePortal(state = loggedIn), onGsb = { gsb++ })
+        val seenCalls = mutableListOf<List<String>>()
+        val vm = vm(api, onGsb = { gsb++ }, onLoginSucceeded = { seenCalls += api.calls.toList() })
         vm.connect(); settle()
+        assertEquals(0, gsb)
+        assertEquals(listOf(listOf("login:11111111111:pwA")), seenCalls) // after the login, before nothing else
+    }
+
+    @Test fun wrongPasswordConnectNeverTellsTheService() = runTest {
+        var gsb = 0
+        var ok = 0
+        val vm = vm(FakePortal(login = LoginResult.WrongCredentials("x")), onGsb = { gsb++ }, onLoginSucceeded = { ok++ })
+        vm.connect(); settle()
+        assertEquals(0, gsb)
+        assertEquals(0, ok)
+    }
+
+    @Test fun passiveRefreshesReportGsbSeenButKesDoesNot() = runTest {
+        val api = FakePortal(state = loggedIn)
+        var gsb = 0
+        val vm = vm(api, onGsb = { gsb++ })
+        vm.refresh(force = true); settle()
         assertEquals(1, gsb)
+        vm.disconnect(); settle()
+        assertEquals(1, gsb)
+    }
+
+    @Test fun afterKesPassiveRefreshesDoNotStartTheServiceButConnectDoes() = runTest {
+        // Real trigger wired the way MainActivity does it.
+        var starts = 0
+        val trigger = io.github.yyusufak.yurtnet.service.ReconnectTrigger(
+            { true }, { starts++ }, {}, kotlinx.coroutines.CoroutineScope(StandardTestDispatcher(testScheduler)),
+        )
+        val changed = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+        val vm = vm(
+            FakePortal(state = loggedIn), onGsb = { trigger.onGsbSeen() },
+            onUserDisconnect = { trigger.onUserDisconnect() }, onLoginSucceeded = { trigger.onUserConnect() },
+            portalChanged = changed,
+        )
+        vm.disconnect(); settle()
+        vm.refresh(force = true); settle()
+        changed.tryEmit(Unit); settle() // e.g. a profile was removed elsewhere
+        assertEquals(0, starts)
+        vm.connect(); settle()
+        assertEquals(1, starts)
     }
 
     @Test fun rejectedAndErrorAreReported() = runTest {

@@ -6,6 +6,8 @@ import io.github.yyusufak.yurtnet.core.PortalState
 import io.github.yyusufak.yurtnet.data.Profile
 import io.github.yyusufak.yurtnet.net.PortalGate
 import java.io.IOException
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.withContext
 
 /**
  * The login the service performs, wrapped in every re-check that matters because it may wait on the portal gate
@@ -14,7 +16,7 @@ import java.io.IOException
  * - switched profile -> no login with the stale one;
  * - the profile got locked (a manual try with a wrong password) -> no second try with the same password;
  * - already logged in (a manual connect won the race) -> no second login.
- * After a successful login the quota is read once and handed to [saveState] (inside the same gate hold).
+ * The login request and the recording of its outcome run non-cancellable. After a successful login the quota is read once and handed to [saveState] (inside the same gate hold).
  */
 class ReconnectLogin(
     private val gate: PortalGate,
@@ -23,6 +25,11 @@ class ReconnectLogin(
     private val isLocked: suspend (String) -> Boolean,
     private val isPaused: () -> Boolean,
     private val saveState: suspend (PortalState.LoggedIn) -> Unit,
+    /** Persists the lock of a profile whose password was refused. */
+    private val lock: suspend (String) -> Unit = {},
+    /** Persisted right before the login request; see [CredentialLock.pendingAutoLogin]. */
+    private val markPending: suspend (String) -> Unit = {},
+    private val clearPending: suspend () -> Unit = {},
 ) {
     suspend fun login(expected: Profile): LoginResult = gate.withPortal {
         if (isPaused()) return@withPortal LoginResult.Error(IOException("paused by user"))
@@ -38,12 +45,36 @@ class ReconnectLogin(
                 LoginResult.Success
             }
             PortalState.LoginRequired -> {
-                val result = api.login(profile.tc, profile.password)
-                if (result == LoginResult.Success) (api.state() as? PortalState.LoggedIn)?.let { saveState(it) }
-                result
+                // Failing to write the marker aborts before any request is sent (fail closed).
+                markPending(profile.id)
+                // The outcome of a sent login must be recorded even if the service is cancelled meanwhile
+                // (Kes, Wi-Fi lost, setting off): otherwise a refused password would be forgotten and retried.
+                withContext(NonCancellable) {
+                    val result = api.login(profile.tc, profile.password)
+                    if (result is LoginResult.WrongCredentials) lock(profile.id)
+                    clearPending() // only after the outcome is safely recorded
+                    if (result == LoginResult.Success) (api.state() as? PortalState.LoggedIn)?.let { saveState(it) }
+                    result
+                }
             }
             is PortalState.Unknown, is PortalState.Unreachable ->
                 LoginResult.Error(IOException("portal state unknown"))
         }
     }
+}
+
+/**
+ * At service start: a leftover "pending auto login" marker means a login request was sent and the process died
+ * before its outcome was recorded. The outcome (possibly "wrong password") is unknown, so the profile is locked
+ * and the marker dropped. Returns true when that happened (the caller shows the alert and does not start).
+ */
+suspend fun failClosedOnPendingLogin(
+    pending: suspend () -> String?,
+    lock: suspend (String) -> Unit,
+    clearPending: suspend () -> Unit,
+): Boolean {
+    val id = pending() ?: return false
+    lock(id)
+    clearPending()
+    return true
 }

@@ -6,8 +6,12 @@ import io.github.yyusufak.yurtnet.core.PortalApi
 import io.github.yyusufak.yurtnet.core.PortalState
 import io.github.yyusufak.yurtnet.data.Profile
 import io.github.yyusufak.yurtnet.net.PortalGate
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -35,6 +39,9 @@ class ReconnectLoginTest {
     ) {
         val saved = mutableListOf<PortalState.LoggedIn>()
         val gate = PortalGate()
+        val locks = mutableListOf<String>()
+        var pending: String? = null
+        var lockFails = false
         val login = ReconnectLogin(
             gate = gate,
             portal = { api },
@@ -42,6 +49,9 @@ class ReconnectLoginTest {
             isLocked = { locked },
             isPaused = { paused },
             saveState = { saved += it },
+            lock = { if (lockFails) error("disk"); locks += it },
+            markPending = { pending = it },
+            clearPending = { pending = null },
         )
     }
 
@@ -100,6 +110,98 @@ class ReconnectLoginTest {
         assertTrue(s.login.login(alice) is LoginResult.WrongCredentials)
         assertEquals(listOf("state", "login:11111111111"), api.calls)
         assertTrue(s.saved.isEmpty())
+    }
+
+    @Test fun wrongPasswordIsLockedByTheLoginItselfAndMarkerCleared() = runTest {
+        val api = Api(ArrayDeque(listOf(PortalState.LoginRequired)), LoginResult.WrongCredentials("x"))
+        val s = Setup(api, alice)
+        s.login.login(alice)
+        assertEquals(listOf("a"), s.locks)
+        assertEquals(null, s.pending)
+    }
+
+    @Test fun markerIsSetBeforeTheRequestAndClearedAfter() = runTest {
+        var markerDuringLogin: String? = "unset"
+        lateinit var s: Setup
+        val api = object : PortalApi {
+            override suspend fun state(): PortalState = PortalState.LoginRequired
+            override suspend fun login(tc: String, password: String): LoginResult {
+                markerDuringLogin = s.pending
+                return LoginResult.Success
+            }
+            override suspend fun logout(): Boolean = true
+            override suspend fun activities(): ActivityPage? = null
+        }
+        s = Setup(null, alice)
+        val login = ReconnectLogin(
+            s.gate, { api }, { alice }, { false }, { false }, {},
+            lock = {}, markPending = { s.pending = it }, clearPending = { s.pending = null },
+        )
+        login.login(alice)
+        assertEquals("a", markerDuringLogin)
+        assertEquals(null, s.pending)
+    }
+
+    @Test fun markerWriteFailureMeansNoRequest() = runTest {
+        val api = Api(ArrayDeque(listOf(PortalState.LoginRequired)))
+        val login = ReconnectLogin(
+            PortalGate(), { api }, { alice }, { false }, { false }, {},
+            markPending = { error("disk") },
+        )
+        try {
+            login.login(alice)
+            org.junit.Assert.fail("expected failure")
+        } catch (e: IllegalStateException) {
+            // fail closed: propagates so the loop stops
+        }
+        assertEquals(listOf("state"), api.calls) // no login request
+    }
+
+    @Test fun lockWriteFailureLeavesTheMarkerSoNextStartFailsClosed() = runTest {
+        val api = Api(ArrayDeque(listOf(PortalState.LoginRequired)), LoginResult.WrongCredentials("x"))
+        val s = Setup(api, alice).also { it.lockFails = true }
+        try {
+            s.login.login(alice)
+            org.junit.Assert.fail("expected failure")
+        } catch (e: IllegalStateException) {
+        }
+        assertEquals("a", s.pending)
+    }
+
+    @Test fun cancellationDuringLoginStillRecordsTheWrongPassword() = runTest {
+        val api = object : PortalApi {
+            override suspend fun state(): PortalState = PortalState.LoginRequired
+            override suspend fun login(tc: String, password: String): LoginResult {
+                kotlinx.coroutines.delay(1_000)
+                return LoginResult.WrongCredentials("x")
+            }
+            override suspend fun logout(): Boolean = true
+            override suspend fun activities(): ActivityPage? = null
+        }
+        val s = Setup(null, alice)
+        val locks = mutableListOf<String>()
+        var pending: String? = null
+        val login = ReconnectLogin(
+            s.gate, { api }, { alice }, { false }, { false }, {},
+            lock = { locks += it }, markPending = { pending = it }, clearPending = { pending = null },
+        )
+        val job = launch { login.login(alice) }
+        runCurrent()
+        assertEquals("a", pending) // request in flight
+        job.cancel() // Kes / Wi-Fi lost / setting off
+        advanceUntilIdle()
+        assertEquals(listOf("a"), locks)
+        assertEquals(null, pending)
+    }
+
+    @Test fun stalePendingMarkerFailsClosed() = runTest {
+        val locked = mutableListOf<String>()
+        var pending: String? = "a"
+        assertTrue(failClosedOnPendingLogin({ pending }, { locked += it }, { pending = null }))
+        assertEquals(listOf("a"), locked)
+        assertEquals(null, pending)
+        assertFalse(failClosedOnPendingLogin({ pending }, { locked += it }, { pending = null }))
+        assertEquals(listOf("a"), locked)
     }
 
     @Test fun runsInsideTheGate() = runTest {

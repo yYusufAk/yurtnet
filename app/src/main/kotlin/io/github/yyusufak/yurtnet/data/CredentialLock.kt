@@ -3,6 +3,7 @@ package io.github.yyusufak.yurtnet.data
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
@@ -31,7 +32,23 @@ class CredentialLock(private val dataStore: DataStore<Preferences>) {
         }
     }
 
+    /**
+     * Marker written right before an automatic login request and removed once its outcome is recorded. A marker
+     * still there at service start means the process died mid-login: the outcome is unknown, so that profile is
+     * treated as locked (fail closed).
+     */
+    suspend fun pendingAutoLogin(): String? = dataStore.data.first()[PENDING]
+
+    suspend fun setPendingAutoLogin(id: String) {
+        dataStore.edit { it[PENDING] = id }
+    }
+
+    suspend fun clearPendingAutoLogin() {
+        dataStore.edit { it.remove(PENDING) }
+    }
+
     private companion object {
+        val PENDING = stringPreferencesKey("pending_auto_login")
         val KEY = stringSetPreferencesKey("credential_locks")
     }
 }

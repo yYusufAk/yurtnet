@@ -16,6 +16,8 @@ import io.github.yyusufak.yurtnet.AppContainer
 import io.github.yyusufak.yurtnet.YurtNetApp
 import io.github.yyusufak.yurtnet.core.ReconnectPolicy
 import io.github.yyusufak.yurtnet.data.Profile
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -37,8 +39,23 @@ import kotlinx.coroutines.withContext
  */
 class ReconnectService : Service() {
 
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    // Backstop: whatever escapes the loop's own handling ends the service instead of crashing the app.
+    private val scope = CoroutineScope(
+        SupervisorJob() + Dispatchers.Default + CoroutineExceptionHandler { _, _ -> finish() },
+    )
+
+    @Volatile
     private var job: Job? = null
+
+    @Volatile
+    private var lastStartId = 0
+
+    private var settingJob: Job? = null
+
+    /** Set once the service is on its way out: no notification may be (re)posted after that. */
+    @Volatile
+    private var stopping = false
+
     private var lostCallback: ConnectivityManager.NetworkCallback? = null
     private var destroyed = false
 
@@ -48,18 +65,26 @@ class ReconnectService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        // Must come first: the system gave us a few seconds after startForegroundService.
+        lastStartId = startId
+        // Must come first, also for a stop request: every startForegroundService owes the system a startForeground.
         if (!enterForeground()) {
-            stopSelf()
+            stopSelfResult(startId)
+            return START_NOT_STICKY
+        }
+        if (intent?.action == ACTION_STOP) {
+            // False when a newer start is already queued behind this one: that one wins.
+            if (stopSelfResult(startId)) stopping = true
             return START_NOT_STICKY
         }
         if (job?.isActive != true) job = scope.launch { run() }
         return START_NOT_STICKY
     }
 
-    override fun onDestroy() {
+    /** Drops the Wi-Fi-loss callback and the setting watcher of the previous run. */
+    private fun clearWatchers() {
+        settingJob?.cancel()
+        settingJob = null
         synchronized(this) {
-            destroyed = true
             lostCallback?.let { cb ->
                 try {
                     getSystemService(ConnectivityManager::class.java).unregisterNetworkCallback(cb)
@@ -69,7 +94,24 @@ class ReconnectService : Service() {
             }
             lostCallback = null
         }
+    }
+
+    /** Ends the service from inside; a start that arrived meanwhile keeps it alive with a fresh run. */
+    private fun finish() {
+        stopping = true
+        if (!stopSelfResult(lastStartId)) {
+            stopping = false
+            clearWatchers()
+            job = scope.launch { run() }
+        }
+    }
+
+    override fun onDestroy() {
+        stopping = true
+        synchronized(this) { destroyed = true }
+        clearWatchers()
         scope.cancel()
+        StatusNotification.cancelStatus(this)
         super.onDestroy()
     }
 
@@ -90,20 +132,37 @@ class ReconnectService : Service() {
     }
 
     private suspend fun run() {
+        try {
+            runLoop()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            finish() // fail closed: an unreadable store or Keystore never leads to a login
+        }
+    }
+
+    private suspend fun runLoop() {
         val container = (application as YurtNetApp).container
         if (container.reconnectTrigger.userPaused || !container.appSettings.autoReconnect.first()) {
-            stopSelf()
+            finish()
+            return
+        }
+        val lock = container.credentialLock
+        // A login request whose outcome was never recorded (process died): treat that profile as locked.
+        if (failClosedOnPendingLogin(lock::pendingAutoLogin, lock::lock, lock::clearPendingAutoLogin)) {
+            StatusNotification.showWrongPassword(this)
+            finish()
             return
         }
         val gsb = withContext(Dispatchers.IO) { container.gsbDetector.gsbNetwork() }
         if (gsb == null) {
-            stopSelf()
+            finish()
             return
         }
         watchForLoss(gsb)
-        scope.launch {
+        settingJob = scope.launch {
             container.appSettings.autoReconnect.first { !it }
-            stopSelf()
+            finish()
         }
 
         val loop = buildLoop(container)
@@ -112,7 +171,7 @@ class ReconnectService : Service() {
                 StepResult.Continue -> delay(INTERVAL_MS)
                 is StepResult.Stop -> {
                     if (result.reason == LoopStop.WRONG_CREDENTIALS) StatusNotification.showWrongPassword(this)
-                    stopSelf()
+                    finish()
                     return
                 }
             }
@@ -127,6 +186,9 @@ class ReconnectService : Service() {
             isLocked = { container.credentialLock.isLocked(it) },
             isPaused = { container.reconnectTrigger.userPaused },
             saveState = { container.stateCache.save(it, System.currentTimeMillis()) },
+            lock = { container.credentialLock.lock(it) },
+            markPending = { container.credentialLock.setPendingAutoLogin(it) },
+            clearPending = { container.credentialLock.clearPendingAutoLogin() },
         )
         return ReconnectLoop(
             policy = ReconnectPolicy(),
@@ -155,7 +217,7 @@ class ReconnectService : Service() {
     }
 
     private fun show(status: ServiceStatus) {
-        if (status == shownStatus) return
+        if (stopping || status == shownStatus) return
         shownStatus = status
         StatusNotification.updateStatus(this, status)
     }
@@ -165,7 +227,7 @@ class ReconnectService : Service() {
         val cm = getSystemService(ConnectivityManager::class.java)
         val callback = object : ConnectivityManager.NetworkCallback() {
             override fun onLost(network: Network) {
-                if (network == gsb) stopSelf()
+                if (network == gsb) finish()
             }
         }
         val request = NetworkRequest.Builder().addTransportType(NetworkCapabilities.TRANSPORT_WIFI).build()
@@ -178,6 +240,7 @@ class ReconnectService : Service() {
 
     companion object {
         private const val INTERVAL_MS = 30_000L
+        private const val ACTION_STOP = "io.github.yyusufak.yurtnet.action.STOP_RECONNECT"
 
         /**
          * Starts the service. Returns false instead of throwing when the system refuses, e.g. a start from the
@@ -192,9 +255,18 @@ class ReconnectService : Service() {
             false
         }
 
+        /**
+         * Asks the service to end. Delivered as a start command (not stopService) so that a stop right after a
+         * start cannot leave a startForegroundService unanswered; the service enters the foreground first.
+         */
         fun stop(context: Context) {
-            val intent = Intent(context, ReconnectService::class.java)
-            context.stopService(intent)
+            val intent = Intent(context, ReconnectService::class.java).setAction(ACTION_STOP)
+            try {
+                ContextCompat.startForegroundService(context, intent)
+            } catch (e: IllegalStateException) {
+                // Not allowed to start from here: then no foreground-started instance can be waiting either.
+            } catch (e: SecurityException) {
+            }
         }
     }
 }

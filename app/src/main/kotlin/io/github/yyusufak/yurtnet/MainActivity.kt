@@ -57,7 +57,7 @@ class MainActivity : ComponentActivity() {
                     gate = c.portalGate,
                     portalChanged = c.portalChanged,
                     onSessionChanged = { c.sessionChanged.tryEmit(Unit) },
-                    onGsbConfirmed = { c.reconnectTrigger.onGsbConfirmed() },
+                    onGsbConfirmed = { c.reconnectTrigger.onGsbSeen() },
                     onUserDisconnect = { c.reconnectTrigger.onUserDisconnect() },
                     onWrongCredentials = c::onWrongCredentials,
                     onLoginSucceeded = c::onLoginSucceeded,
@@ -124,9 +124,10 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         if (savedInstanceState == null) {
             // Cold start: the start probe path (fresh cache) never calls onGsbConfirmed, so check once here, off the
-            // main thread, whether we are on GSB Wi-Fi and let the trigger start the reconnect service.
+            // main thread, whether we are on GSB Wi-Fi. A new process means the user opened the app, which counts
+            // as a user action (it lifts an old pause); the trigger starts the reconnect service.
             lifecycleScope.launch(Dispatchers.IO) {
-                if (container.gsbDetector.gsbNetwork() != null) container.reconnectTrigger.onGsbConfirmed()
+                if (container.gsbDetector.gsbNetwork() != null) container.reconnectTrigger.onUserConnect()
             }
         }
         val vm = home
