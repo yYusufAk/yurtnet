@@ -158,4 +158,38 @@ class ProfileRepositoryTest {
         val loaded = PrefsCookieStore(prefs).load()
         assertEquals(listOf(c, host), loaded)
     }
+
+    @Test fun addFailuresAreTyped() = runTest {
+        val r = repo()
+        assertTrue(r.add("x", "123", "pw").exceptionOrNull() is ProfileException.InvalidTc)
+        assertTrue(r.add("x", "12345678901", " ").exceptionOrNull() is ProfileException.BlankPassword)
+    }
+
+    @Test fun selectAndRemoveReportResult() = runTest {
+        val r = repo()
+        val a = r.add("a", "12345678901", "p").getOrThrow()
+        val b = r.add("b", "12345678902", "p").getOrThrow()
+        assertTrue(r.select(b.id))
+        assertTrue(r.select(b.id)) // already selected
+        assertFalse(r.select("nonexistent"))
+        assertTrue(r.remove("nonexistent"))
+        assertTrue(r.remove(a.id))
+    }
+
+    @Test fun writeFailureIsReportedNotSwallowed() = runTest {
+        var failWrites = false
+        val crypto = object : Crypto {
+            override fun encrypt(plain: ByteArray) = if (failWrites) error("keystore") else FakeCrypto().encrypt(plain)
+            override fun decrypt(blob: ByteArray) = FakeCrypto().decrypt(blob)
+        }
+        val r = ProfileRepository(File(tmp.root, "p.bin"), crypto)
+        val a = r.add("a", "12345678901", "p").getOrThrow()
+        val b = r.add("b", "12345678902", "p").getOrThrow()
+        failWrites = true
+        assertFalse(r.select(b.id))
+        assertEquals(a.id, r.selectedId.value)
+        assertFalse(r.remove(a.id))
+        assertEquals(2, r.profiles.value.size)
+        assertTrue(r.add("c", "12345678903", "p").exceptionOrNull() is ProfileException.SaveFailed)
+    }
 }

@@ -28,6 +28,9 @@
     <string name="msg_logout_failed">Mevcut oturum kapatılamadı</string>
     <string name="msg_switched_not_on_gsb">Profil seçildi. GSBWIFI\'a bağlanınca Bağlan\'a bas</string>
     <string name="msg_profile_action_failed">İşlem yapılamadı, tekrar dene</string>
+    <string name="msg_profile_save_failed">Profil kaydedilemedi, tekrar dene</string>
+    <string name="err_tc_length">TC kimlik no 11 haneli olmalı</string>
+    <string name="err_password_blank">Şifre boş olamaz</string>
     <string name="msg_detail_format">%1$s: %2$s</string>
 
     <!-- Kota -->

@@ -14,11 +14,15 @@ import io.github.yyusufak.yurtnet.core.QuotaPackage
 import io.github.yyusufak.yurtnet.data.Profile
 import io.github.yyusufak.yurtnet.data.ProfileSource
 import io.github.yyusufak.yurtnet.data.StateCache
+import io.github.yyusufak.yurtnet.net.PortalGate
 import java.time.LocalDate
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
@@ -60,9 +64,10 @@ class HomeViewModelTest {
         override val selectedId = MutableStateFlow(selected)
         override val loadFailed = MutableStateFlow(failed)
         var selectFails = false
-        override suspend fun select(id: String) {
+        override suspend fun select(id: String): Boolean {
             if (selectFails) error("disk")
             selectedId.value = id
+            return true
         }
     }
 
@@ -110,6 +115,8 @@ class HomeViewModelTest {
         onGsb: () -> Unit = {},
         providerCalls: MutableList<Unit>? = null,
         probe: suspend () -> Probe? = { null },
+        gate: PortalGate = PortalGate(),
+        portalChanged: Flow<Unit> = emptyFlow(),
     ) = HomeViewModel(
         portal = { providerCalls?.add(Unit); portal },
         probe = probe,
@@ -118,6 +125,8 @@ class HomeViewModelTest {
         clock = { now },
         onGsbConfirmed = onGsb,
         checkOnStart = checkOnStart,
+        gate = gate,
+        portalChanged = portalChanged,
     )
 
     private fun TestScope.settle() = advanceUntilIdle()
@@ -434,5 +443,58 @@ class HomeViewModelTest {
         settle()
         assertEquals(listOf(quota), vm.ui.value.quotas)
         assertEquals(loggedIn, cache.last().first()?.first)
+    }
+
+    @Test fun failedProfileSelectionResultBecomesMessage() = runTest {
+        val src = object : ProfileSource by FakeProfiles(listOf(alice, bob)) {
+            override suspend fun select(id: String) = false
+        }
+        val vm = vm(FakePortal(), src)
+        vm.selectProfile("b")
+        settle()
+        assertEquals(R.string.msg_connect_failed, vm.ui.value.message)
+    }
+
+    @Test fun passiveRefreshSkipsWhileGateIsTaken() = runTest {
+        val gate = PortalGate()
+        val api = FakePortal(state = loggedIn)
+        val vm = vm(api, gate = gate)
+        val holder = launch { gate.withPortal { delay(10_000) } }
+        runCurrent()
+        vm.refresh() // empty cache: would fetch
+        runCurrent()
+        assertTrue(api.calls.isEmpty())
+        assertFalse(vm.ui.value.busy)
+        holder.join()
+        vm.refresh()
+        settle()
+        assertEquals(listOf("state"), api.calls)
+    }
+
+    @Test fun userActionWaitsForGateInsteadOfDropping() = runTest {
+        val gate = PortalGate()
+        val api = FakePortal(state = loggedIn)
+        val vm = vm(api, gate = gate)
+        val holder = launch { gate.withPortal { delay(10_000) } }
+        runCurrent()
+        vm.connect()
+        runCurrent()
+        assertTrue(vm.ui.value.busy) // shown as busy while it waits
+        assertTrue(api.calls.isEmpty())
+        holder.join()
+        settle()
+        assertEquals(listOf("login:11111111111:pwA", "state"), api.calls)
+        assertFalse(vm.ui.value.busy)
+    }
+
+    @Test fun portalChangedSignalRereadsState() = runTest {
+        val signal = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+        val api = FakePortal(state = loggedIn)
+        val vm = vm(api, portalChanged = signal)
+        runCurrent()
+        signal.tryEmit(Unit)
+        settle()
+        assertEquals(listOf("state"), api.calls)
+        assertEquals(Status.CONNECTED, vm.ui.value.status)
     }
 }

@@ -42,21 +42,26 @@ class MainActivity : ComponentActivity() {
                     cache = c.stateCache,
                     probe = { withContext(Dispatchers.IO) { c.connectivityProbe.probe() } },
                     clock = System::currentTimeMillis,
+                    gate = c.portalGate,
+                    portalChanged = c.portalChanged,
                 )
             }
         }
     }
 
+    // Created on first use, i.e. when the profiles screen is first opened. The factory must not capture the
+    // activity (the view model outlives it): only the application and the container.
     private val profiles: ProfilesViewModel by viewModels {
         viewModelFactory {
             initializer {
-                val c = container
+                val app = application as YurtNetApp
+                val c = app.container
                 ProfilesViewModel(
                     portal = { withContext(Dispatchers.IO) { c.portal() } },
                     store = { c.profiles() },
-                    // The session changed: have the home screen re-read the portal (its stale quota is already dropped).
-                    onPortalChanged = { home.refresh(force = true) },
-                    defaultAlias = { getString(R.string.profile_default_alias, it) },
+                    gate = c.portalGate,
+                    onPortalChanged = { c.portalChanged.tryEmit(Unit) },
+                    defaultAlias = { app.getString(R.string.profile_default_alias, it) },
                 )
             }
         }
@@ -66,7 +71,6 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         val vm = home
-        val profilesVm = profiles
         val themeSettings = container.themeSettings
         setContent {
             val mode by themeSettings.mode.collectAsStateWithLifecycle(ThemeMode.SYSTEM)
@@ -94,6 +98,7 @@ class MainActivity : ComponentActivity() {
                         )
                     },
                     profiles = { onBack ->
+                        val profilesVm = profiles
                         val profilesState by profilesVm.ui.collectAsStateWithLifecycle()
                         ProfilesScreen(
                             state = profilesState,

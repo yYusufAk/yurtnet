@@ -39,31 +39,30 @@ class ProfileRepository(private val file: File, private val crypto: Crypto) : Pr
 
     override suspend fun add(alias: String, tc: String, password: String): Result<Profile> {
         if (tc.length != 11 || !tc.all { it in '0'..'9' }) {
-            return Result.failure(IllegalArgumentException("TC kimlik no 11 haneli olmalı"))
+            return Result.failure(ProfileException.InvalidTc())
         }
-        if (password.isBlank()) return Result.failure(IllegalArgumentException("Şifre boş olamaz"))
+        if (password.isBlank()) return Result.failure(ProfileException.BlankPassword())
         return mutex.withLock {
             val profile = Profile(UUID.randomUUID().toString(), alias.trim(), tc, password)
             val list = _profiles.value + profile
             val sel = _selectedId.value ?: profile.id
             runCatching { write(list, sel) }
                 .map { publish(list, sel); profile }
-                .recoverCatching { throw IllegalStateException("Profil kaydedilemedi") }
+                .recoverCatching { throw ProfileException.SaveFailed() }
         }
     }
 
-    override suspend fun remove(id: String) = mutex.withLock {
+    override suspend fun remove(id: String): Boolean = mutex.withLock {
         val list = _profiles.value.filterNot { it.id == id }
-        if (list.size == _profiles.value.size) return@withLock
+        if (list.size == _profiles.value.size) return@withLock true
         val sel = if (_selectedId.value == id) list.firstOrNull()?.id else _selectedId.value
-        runCatching { write(list, sel) }.onSuccess { publish(list, sel) }
-        Unit
+        runCatching { write(list, sel) }.onSuccess { publish(list, sel) }.isSuccess
     }
 
-    override suspend fun select(id: String) = mutex.withLock {
-        if (_profiles.value.none { it.id == id } || _selectedId.value == id) return@withLock
-        runCatching { write(_profiles.value, id) }.onSuccess { publish(_profiles.value, id) }
-        Unit
+    override suspend fun select(id: String): Boolean = mutex.withLock {
+        if (_profiles.value.none { it.id == id }) return@withLock false
+        if (_selectedId.value == id) return@withLock true
+        runCatching { write(_profiles.value, id) }.onSuccess { publish(_profiles.value, id) }.isSuccess
     }
 
     private fun publish(list: List<Profile>, sel: String?) {

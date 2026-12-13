@@ -10,13 +10,16 @@ import io.github.yyusufak.yurtnet.core.Probe
 import io.github.yyusufak.yurtnet.data.Profile
 import io.github.yyusufak.yurtnet.data.ProfileSource
 import io.github.yyusufak.yurtnet.data.StateCache
+import io.github.yyusufak.yurtnet.net.PortalGate
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -31,6 +34,11 @@ import kotlinx.coroutines.launch
  * is fresh, so that opening the app does not cost a portal request. With a stale or empty cache one
  * `state()` call is made, which is also the quota fetch. Later [refresh] calls are throttled the same way.
  *
+ * Every sequence of portal requests runs inside [gate], shared app-wide, so it never overlaps with another one
+ * (e.g. a profile switch). User actions wait for the gate; passive work skips when it is taken, except a forced
+ * [refresh], which waits. [portalChanged] emits when someone else changed the portal session (a profile switch);
+ * the state is then re-read.
+ *
  * Passive work (start, refresh) never clears or raises error banners; only user actions do.
  */
 class HomeViewModel(
@@ -41,6 +49,8 @@ class HomeViewModel(
     private val onGsbConfirmed: () -> Unit = {},
     checkOnStart: Boolean = true,
     private val probe: suspend () -> Probe? = { null },
+    private val gate: PortalGate = PortalGate(),
+    portalChanged: Flow<Unit> = emptyFlow(),
 ) : ViewModel() {
 
     private val _ui = MutableStateFlow(HomeUiState())
@@ -51,6 +61,7 @@ class HomeViewModel(
 
     init {
         viewModelScope.launch { observeProfiles() }
+        viewModelScope.launch { portalChanged.collect { refresh(force = true) } }
         if (checkOnStart) {
             launchExclusive(userAction = false) {
                 loadCache()
@@ -61,47 +72,20 @@ class HomeViewModel(
         }
     }
 
-    fun connect() = launchExclusive(userAction = true) {
-        val api = gsbApi(announce = true) ?: return@launchExclusive
-        val profile = selectedProfile()
-        if (profile == null) {
-            _ui.update { it.copy(message = R.string.msg_add_profile_first) }
-            return@launchExclusive
-        }
-        when (val result = api.login(profile.tc, profile.password)) {
-            LoginResult.Success -> {
-                _ui.update { it.copy(wrongCredentialsProfileId = null) }
-                apply(api.state(), announce = true)
-            }
-            is LoginResult.WrongCredentials -> _ui.update {
-                it.copy(message = R.string.msg_wrong_password, wrongCredentialsProfileId = profile.id)
-            }
-            is LoginResult.Rejected -> _ui.update {
-                it.copy(message = R.string.msg_login_rejected, messageDetail = result.message.ifBlank { null })
-            }
-            is LoginResult.Error -> _ui.update { it.copy(message = R.string.msg_connect_failed) }
-        }
-    }
+    fun connect() = launchExclusive(userAction = true) { gate.withPortal { doConnect() } }
 
-    fun disconnect() = launchExclusive(userAction = true) {
-        val api = gsbApi(announce = true) ?: return@launchExclusive
-        if (api.logout()) {
-            apply(api.state(), announce = true)
-        } else {
-            _ui.update { it.copy(message = R.string.msg_disconnect_failed) }
-        }
-    }
+    fun disconnect() = launchExclusive(userAction = true) { gate.withPortal { doDisconnect() } }
 
     /** Re-reads the portal unless the cached state is younger than 5 minutes; [force] skips that check. */
     fun refresh(force: Boolean = false) = launchExclusive(userAction = false) {
         if (!force && cacheIsFresh()) return@launchExclusive
-        fetch()
+        if (force) gate.withPortal { fetch() } else gate.tryWithPortal { fetch() }
     }
 
     fun selectProfile(id: String) {
         viewModelScope.launch {
             try {
-                profiles().select(id)
+                if (!profiles().select(id)) _ui.update { it.copy(message = R.string.msg_connect_failed) }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -155,7 +139,38 @@ class HomeViewModel(
                 null -> Unit
             }
         } else {
-            fetch()
+            gate.tryWithPortal { fetch() }
+        }
+    }
+
+    private suspend fun doConnect() {
+        val api = gsbApi(announce = true) ?: return
+        val profile = selectedProfile()
+        if (profile == null) {
+            _ui.update { it.copy(message = R.string.msg_add_profile_first) }
+            return
+        }
+        when (val result = api.login(profile.tc, profile.password)) {
+            LoginResult.Success -> {
+                _ui.update { it.copy(wrongCredentialsProfileId = null) }
+                apply(api.state(), announce = true)
+            }
+            is LoginResult.WrongCredentials -> _ui.update {
+                it.copy(message = R.string.msg_wrong_password, wrongCredentialsProfileId = profile.id)
+            }
+            is LoginResult.Rejected -> _ui.update {
+                it.copy(message = R.string.msg_login_rejected, messageDetail = result.message.ifBlank { null })
+            }
+            is LoginResult.Error -> _ui.update { it.copy(message = R.string.msg_connect_failed) }
+        }
+    }
+
+    private suspend fun doDisconnect() {
+        val api = gsbApi(announce = true) ?: return
+        if (api.logout()) {
+            apply(api.state(), announce = true)
+        } else {
+            _ui.update { it.copy(message = R.string.msg_disconnect_failed) }
         }
     }
 

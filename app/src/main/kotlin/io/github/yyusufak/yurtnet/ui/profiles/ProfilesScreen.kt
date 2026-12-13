@@ -185,10 +185,10 @@ private fun ProfileRow(
 }
 
 @Composable
-private fun AddForm(formError: String?, formVersion: Int, onAdd: (String, String, String) -> Unit) {
+private fun AddForm(@StringRes formError: Int?, formVersion: Int, onAdd: (String, String, String) -> Unit) {
     var alias by rememberSaveable { mutableStateOf("") }
-    var tc by rememberSaveable { mutableStateOf("") }
-    // Not saveable on purpose: the password never goes into saved instance state.
+    // TC and password are not saveable on purpose: credentials never go into saved instance state.
+    var tc by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var showPassword by remember { mutableStateOf(false) }
     var lastVersion by rememberSaveable { mutableStateOf(formVersion) }
@@ -238,7 +238,7 @@ private fun AddForm(formError: String?, formVersion: Int, onAdd: (String, String
                 modifier = Modifier.fillMaxWidth(),
             )
             if (formError != null) {
-                Text(formError, style = MaterialTheme.typography.bodySmall, color = YurtNetTheme.colors.bad)
+                Text(stringResource(formError), style = MaterialTheme.typography.bodySmall, color = YurtNetTheme.colors.bad)
             }
             Button(
                 onClick = { onAdd(alias, tc, password) },

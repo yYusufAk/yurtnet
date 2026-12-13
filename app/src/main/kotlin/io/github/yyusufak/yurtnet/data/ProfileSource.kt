@@ -10,13 +10,24 @@ interface ProfileSource {
     /** True when an existing profile file could not be read. */
     val loadFailed: StateFlow<Boolean>
 
-    suspend fun select(id: String)
+    /** True when [id] is (now) the selected profile; false when it is unknown or the change could not be saved. */
+    suspend fun select(id: String): Boolean
+}
+
+/** Why [ProfileStore.add] failed; the UI maps each case to its own text. */
+sealed class ProfileException(message: String) : Exception(message) {
+    class InvalidTc : ProfileException("TC kimlik no 11 haneli olmalı")
+    class BlankPassword : ProfileException("Şifre boş olamaz")
+    class SaveFailed : ProfileException("Profil kaydedilemedi")
 }
 
 /** [ProfileSource] plus the edits the profiles screen makes. */
 interface ProfileStore : ProfileSource {
     suspend fun add(alias: String, tc: String, password: String): Result<Profile>
 
-    /** Removing the selected profile selects the first remaining one, or none. */
-    suspend fun remove(id: String)
+    /**
+     * Removing the selected profile selects the first remaining one, or none.
+     * True when the profile is gone (also if it never existed); false when the change could not be saved.
+     */
+    suspend fun remove(id: String): Boolean
 }

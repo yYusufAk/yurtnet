@@ -17,6 +17,7 @@ import io.github.yyusufak.yurtnet.data.StateCache
 import io.github.yyusufak.yurtnet.data.ThemeSettings
 import io.github.yyusufak.yurtnet.net.ConnectivityProbe
 import io.github.yyusufak.yurtnet.net.GsbDetector
+import io.github.yyusufak.yurtnet.net.PortalGate
 import io.github.yyusufak.yurtnet.net.WifiNetworks
 import java.io.File
 import java.io.IOException
@@ -24,12 +25,19 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.async
 
 /** Hand-wired dependencies, one per process. Every member is lazy so nothing heavy happens at app start. */
 class AppContainer(context: Context) {
     private val appContext = context.applicationContext
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
+    /** Every sequence of portal requests runs inside this, app-wide (home, profile switch, later the service). */
+    val portalGate = PortalGate()
+
+    /** Emitted when the portal session or the selected profile was changed behind the home screen's back. */
+    val portalChanged = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
 
     val cookies: PrefsCookieStore by lazy { PrefsCookieStore(appContext) }
 

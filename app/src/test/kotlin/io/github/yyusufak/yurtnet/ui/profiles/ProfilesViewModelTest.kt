@@ -6,6 +6,11 @@ import io.github.yyusufak.yurtnet.core.LoginResult
 import io.github.yyusufak.yurtnet.core.PortalApi
 import io.github.yyusufak.yurtnet.core.PortalState
 import io.github.yyusufak.yurtnet.data.Profile
+import io.github.yyusufak.yurtnet.data.ProfileException
+import io.github.yyusufak.yurtnet.net.PortalGate
+import io.github.yyusufak.yurtnet.ui.home.HomeViewModel
+import io.github.yyusufak.yurtnet.data.StateCache
+import kotlinx.coroutines.launch
 import io.github.yyusufak.yurtnet.data.ProfileStore
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -40,28 +45,36 @@ class ProfilesViewModelTest {
         override val loadFailed = MutableStateFlow(false)
         val calls = mutableListOf<String>()
         var removeFails = false
+        var selectFails = false
+        var removeReturnsFalse = false
+        var addDelayMs = 0L
 
-        override suspend fun select(id: String) {
+        override suspend fun select(id: String): Boolean {
             calls += "select:$id"
+            if (selectFails) return false
             selectedId.value = id
+            return true
         }
 
         override suspend fun add(alias: String, tc: String, password: String): Result<Profile> {
             if (tc.length != 11 || !tc.all { it in '0'..'9' }) {
-                return Result.failure(IllegalArgumentException("TC kimlik no 11 haneli olmalı"))
+                return Result.failure(ProfileException.InvalidTc())
             }
-            if (password.isBlank()) return Result.failure(IllegalArgumentException("Şifre boş olamaz"))
+            if (password.isBlank()) return Result.failure(ProfileException.BlankPassword())
+            delay(addDelayMs)
             val p = Profile("id${profiles.value.size}", alias.trim(), tc, password)
             profiles.value = profiles.value + p
             if (selectedId.value == null) selectedId.value = p.id
             return Result.success(p)
         }
 
-        override suspend fun remove(id: String) {
+        override suspend fun remove(id: String): Boolean {
             if (removeFails) error("disk")
+            if (removeReturnsFalse) return false
             val list = profiles.value.filterNot { it.id == id }
             if (selectedId.value == id) selectedId.value = list.firstOrNull()?.id
             profiles.value = list
+            return true
         }
     }
 
@@ -86,7 +99,8 @@ class ProfilesViewModelTest {
         portal: PortalApi?,
         store: FakeStore = FakeStore(listOf(alice, bob)),
         changed: MutableList<Unit> = mutableListOf(),
-    ) = ProfilesViewModel(portal = { portal }, store = { store }, onPortalChanged = { changed += Unit })
+        gate: PortalGate = PortalGate(),
+    ) = ProfilesViewModel(portal = { portal }, store = { store }, gate = gate, onPortalChanged = { changed += Unit })
 
     private fun TestScope.settle() = advanceUntilIdle()
 
@@ -209,10 +223,10 @@ class ProfilesViewModelTest {
     @Test fun addValidatesAndFillsDefaultAlias() = runTest {
         val vm = vm(FakePortal(), FakeStore())
         vm.add("", "123", "pw"); settle()
-        assertEquals("TC kimlik no 11 haneli olmalı", vm.ui.value.formError)
+        assertEquals(R.string.err_tc_length, vm.ui.value.formError)
         assertEquals(0, vm.ui.value.formVersion)
         vm.add("", "12345678901", ""); settle()
-        assertEquals("Şifre boş olamaz", vm.ui.value.formError)
+        assertEquals(R.string.err_password_blank, vm.ui.value.formError)
         vm.add("  ", "12345678901", "pw"); settle()
         assertNull(vm.ui.value.formError)
         assertEquals(1, vm.ui.value.formVersion)
@@ -235,5 +249,117 @@ class ProfilesViewModelTest {
         runCurrent()
         assertTrue(vm.ui.value.loaded)
         delay(1)
+    }
+
+    @Test fun switchToSelectedProfileWhileLoggedInDoesNothing() = runTest {
+        val api = FakePortal(state = loggedIn)
+        val store = FakeStore(listOf(alice, bob))
+        val changed = mutableListOf<Unit>()
+        val vm = vm(api, store, changed)
+        vm.switchTo("a"); settle()
+        assertEquals(listOf("state"), api.calls)
+        assertTrue(store.calls.isEmpty())
+        assertTrue(changed.isEmpty())
+        assertNull(vm.ui.value.message)
+    }
+
+    @Test fun switchToSelectedProfileWhileLoggedOutOnlyLogsIn() = runTest {
+        val api = FakePortal(state = PortalState.LoginRequired)
+        val changed = mutableListOf<Unit>()
+        val vm = vm(api, changed = changed)
+        vm.switchTo("a"); settle()
+        assertEquals(listOf("state", "login:11111111111:pwA"), api.calls)
+        assertEquals(1, changed.size)
+    }
+
+    @Test fun switchToSelectedProfileOffGsbDoesNothing() = runTest {
+        val store = FakeStore(listOf(alice, bob))
+        val vm = ProfilesViewModel(portal = { null }, store = { store })
+        vm.switchTo("a"); settle()
+        assertTrue(store.calls.isEmpty())
+        assertNull(vm.ui.value.message)
+    }
+
+    @Test fun failedSelectAbortsBeforeLogin() = runTest {
+        val api = FakePortal(state = PortalState.LoginRequired)
+        val store = FakeStore(listOf(alice, bob)).also { it.selectFails = true }
+        val vm = vm(api, store)
+        vm.switchTo("b"); settle()
+        assertEquals(listOf("state"), api.calls)
+        assertEquals(R.string.msg_profile_action_failed, vm.ui.value.message)
+        assertEquals("a", vm.ui.value.selectedId)
+    }
+
+    @Test fun failedRemoveShowsMessageSuccessfulRemoveSignals() = runTest {
+        val store = FakeStore(listOf(alice, bob))
+        val changed = mutableListOf<Unit>()
+        val vm = vm(FakePortal(), store, changed)
+        store.removeReturnsFalse = true
+        vm.remove("a"); settle()
+        assertEquals(R.string.msg_profile_action_failed, vm.ui.value.message)
+        assertTrue(changed.isEmpty())
+        store.removeReturnsFalse = false
+        vm.remove("a"); settle()
+        assertEquals(1, changed.size)
+    }
+
+    @Test fun doubleTapAddAddsOnce() = runTest {
+        val store = FakeStore().also { it.addDelayMs = 100 }
+        val vm = vm(FakePortal(), store)
+        vm.add("", "12345678901", "pw"); vm.add("", "12345678901", "pw"); settle()
+        assertEquals(1, store.profiles.value.size)
+    }
+
+    @Test fun defaultAliasTakesFirstUnusedNumber() = runTest {
+        val store = FakeStore(listOf(Profile("x", "Profil 1", "11111111111", "p"), Profile("y", "Profil 3", "22222222222", "p")))
+        val vm = vm(FakePortal(), store)
+        vm.add("", "12345678901", "pw"); settle()
+        assertEquals("Profil 2", store.profiles.value.last().alias)
+    }
+
+    @Test fun switchWhileHomeConnectIsInFlightNeverOverlaps() = runTest {
+        var active = 0
+        var maxActive = 0
+        val log = mutableListOf<String>()
+        val api = object : PortalApi {
+            private suspend fun <T> op(name: String, v: T): T {
+                log += name
+                active++
+                maxActive = maxOf(maxActive, active)
+                delay(1_000)
+                active--
+                return v
+            }
+            override suspend fun state(): PortalState = op("state", PortalState.LoginRequired)
+            override suspend fun login(tc: String, password: String): LoginResult = op("login:$tc", LoginResult.Success)
+            override suspend fun logout(): Boolean = op("logout", true)
+            override suspend fun activities(): ActivityPage? = null
+        }
+        val gate = PortalGate()
+        val store = FakeStore(listOf(alice, bob))
+        val home = HomeViewModel(
+            portal = { api },
+            profiles = { store },
+            cache = StateCache(MemoryDataStore()),
+            clock = { 0L },
+            checkOnStart = false,
+            gate = gate,
+        )
+        val vm = vm(api, store, gate = gate)
+        home.connect()
+        runCurrent()
+        vm.switchTo("b")
+        settle()
+        assertEquals(1, maxActive)
+        // Home connect (login a + state) ran to the end before the switch (state, login b) started.
+        assertEquals(listOf("login:11111111111", "state", "state", "login:22222222222"), log)
+    }
+
+    private class MemoryDataStore : androidx.datastore.core.DataStore<androidx.datastore.preferences.core.Preferences> {
+        private val state = MutableStateFlow(androidx.datastore.preferences.core.emptyPreferences())
+        override val data: kotlinx.coroutines.flow.Flow<androidx.datastore.preferences.core.Preferences> = state
+        override suspend fun updateData(
+            transform: suspend (androidx.datastore.preferences.core.Preferences) -> androidx.datastore.preferences.core.Preferences,
+        ) = transform(state.value).also { state.value = it }
     }
 }
