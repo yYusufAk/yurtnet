@@ -288,6 +288,7 @@ class HomeViewModel(portal: suspend () -> PortalApi?, profiles: ProfileRepositor
   - `refreshRespectsFiveMinutes`: Önbellek 2 dk yaşında → `refresh()` portal çağırmaz. `refresh(force=true)` çağırır.
 - [ ] **Step 2:** FAIL. **Step 3:** Uygula. Ekran: üstte durum şeridi, büyük yuvarlak Bağlan/Kes düğmesi, iki kota kartı (kalan/toplam, ilerleme çubuğu, bitiş tarihi, "son güncelleme 3 dk önce · site 5 dk'da bir günceller"), profil seçici. `MainActivity` ilk karede yalnızca önbelleği okur, ağ işi `viewModelScope` içinde.
 - [ ] **Step 4:** PASS. Ayrıca `compose-performance` skill'i ile ana ekranın gereksiz yeniden çizimlerine bakılır.
+- [ ] **Ek (2026-12-13, spec §11.3 ve §11.6):** Tema hem açık hem koyu paletle yazılır (`YurtNetTheme(darkTheme: Boolean)`); `ThemeMode { SYSTEM, LIGHT, DARK }` DataStore'da tutulur (ayar ekranı Task 12'de). Koyu palet: zemin `#1E1A12`, yüzey `#2A2418`, vurgu `#FFDC6E`, başlık degradesi `#B8641A`→`#C9962E`, başlık yazısı `#9BE29B`. Bu görevden itibaren **tüm kullanıcıya görünen metinler** `res/values/strings.xml`'e yazılır (Kotlin içinde sabit Türkçe metin yok; ViewModel mesajları `@StringRes Int` ya da string kimliği taşır, testler kimliği doğrular). Uygulama adı yalnızca `app_name` dizgisinden okunur.
 - [ ] **Step 5:** Commit `app: theme and home screen`.
 
 ### Task 9: Profiller ekranı ve profil değiştirme
@@ -340,6 +341,7 @@ class HomeViewModel(portal: suspend () -> PortalApi?, profiles: ProfileRepositor
 
 - [ ] **Step 1: Failing test** `mbps(12_500_000, 1_000_000_000) == 100.0`.
 - [ ] **Step 2-4:** FAIL → uygula → PASS. Hız testi: `https://speed.cloudflare.com/__down?bytes=20000000` indirme, `__up` ile 5 MB yükleme, 5 küçük istekle ping ölçümü (medyan). Düğme metni "Hız testi (~25 MB kotadan düşer)". Ayarlar: "Düşünce otomatik bağlan" (varsayılan açık), "Otomatik güncelle" (varsayılan açık), DNS kartı (`dns.adguard-dns.com` kopyala ve `Settings.ACTION_WIRELESS_SETTINGS` aç; adım metni "Ağ ve internet › Özel DNS › Özel DNS sağlayıcı ana makine adı"), Hakkında (sürüm, GitHub linki, "Resmi değildir. GSB/KYK ile bağlantısı yoktur.", MIT).
+- [ ] **Ek (2026-12-13, spec §11):** Ayarlara şunlar da eklenir: "Tema" (Sistem / Açık / Koyu, Task 8'deki `ThemeMode`), "Kota uyarıları" (varsayılan açık; Task 16 okur), "Uygulama kapalıyken de bağlan" (varsayılan açık; Task 17 okur), "Dil" (Android 13+ için `LocaleManager` ile Türkçe/English/Sistem; altında sistem dilini izler). Hakkında'nın üstünde "Site kısayolları" kartı: "Şifremi unuttum" ve "Şifre değiştir" linkleri (tarayıcıda açılır; hedef URL'ler `docs/portal-protocol.md`'deki giriş sayfası bağlantılarından alınır, yoksa `https://wifi.gsb.gov.tr/` açılır — uygulayıcı fixture'lardaki `login_page.html` içindeki linkleri kontrol eder).
 - [ ] **Step 5:** Commit `app: settings, speed test, dns guide`.
 
 ### Task 13: Otomatik güncelleme
@@ -369,3 +371,86 @@ class HomeViewModel(portal: suspend () -> PortalApi?, profiles: ProfileRepositor
 - [ ] **Step 4:** El ile kontrol listesi (yurt ağında): profil ekle → Bağlan → kota görünür; Oturumu kapat → portal giriş sayfası gelir; oto-bağlanma: tarayıcıdan çıkış yap → ≤ 60 sn içinde yeniden bağlanır, bildirim güncellenir; yanlış şifreli profil → oto-bağlanma durur; Son Hareketler temiz; hız testi sonuç verir; mobil veri açıkken portal istekleri Wi-Fi'dan gider; GSB dışı Wi-Fi'da "GSBWIFI'a bağlı değilsin".
 - [ ] **Step 5:** `ux-heuristics` skill'iyle ekran görüntüleri üzerinden kullanılabilirlik denetimi; ciddi (3+) bulgular düzeltilir. Ardından `/code-review` ve `security-review`.
 - [ ] **Step 6:** Commit `release: signing, readme, license`. GitHub deposu ve Release için sahibe sorulur.
+
+---
+
+## Ek görevler (spec §11, 2026-12-13)
+
+**Yürütme sırası:** 8, 9, 10, 11, 12, 13, 15, 16, 17, 18, 19, 20, en son 14 (uçtan uca doğrulama ek görevleri de kapsar: Task 14 Step 4 listesine her ek görevin el ile kontrolü eklenir).
+
+### Task 15: Bağlantı kalitesi geçmişi
+
+**Files:**
+- Create: `core/src/main/kotlin/.../core/QualityLog.kt`, Test: `core/src/test/.../QualityLogTest.kt`
+- Create: `app/src/main/kotlin/.../data/QualityStore.kt`, `ui/quality/{QualityScreen.kt, QualityViewModel.kt}`
+- Modify: `ConnectivityProbe` ya da `ReconnectService` → her yoklamada örnek kaydeder
+
+**Interfaces:**
+- Produces (core, saf):
+```kotlin
+data class Sample(val atMs: Long, val latencyMs: Int?)          // null = başarısız
+data class Bucket(val startMs: Long, val count: Int, val failures: Int, val medianMs: Int?, val p90Ms: Int?)
+object QualityLog {
+  const val BUCKET_MS = 300_000L; const val KEEP_MS = 7 * 24 * 3_600_000L
+  fun bucketize(samples: List<Sample>): List<Bucket>             // 5 dk dilimler, startMs = floor(atMs / BUCKET_MS) * BUCKET_MS
+  fun prune(buckets: List<Bucket>, nowMs: Long): List<Bucket>    // KEEP_MS'den eskileri atar
+  fun merge(old: List<Bucket>, new: List<Bucket>): List<Bucket>  // aynı startMs birleşir (count/failures toplanır, medyan ağırlıklı yaklaşık)
+  fun worstHours(buckets: List<Bucket>, zone: java.time.ZoneId): List<Int> // günün saatleri (0-23), başarısızlık oranı + medyan gecikmeye göre en kötü 3
+}
+```
+- [ ] **Step 1: Failing tests:** `bucketizeGroupsByFiveMinutes` (3 örnek 00:01, 00:04, 00:06 → 2 dilim), `failuresCounted` (null gecikme → failures), `pruneDropsOlderThanSevenDays`, `mergeSameBucket`, `worstHoursRanksFailuresFirst`.
+- [ ] **Step 2-4:** FAIL → uygula → PASS. `QualityStore`: `filesDir/quality.json` (dilimler; kotlinx değil Android `org.json`), yazmalar `Dispatchers.IO` + Mutex, örnekler bellekte biriktirilip en geç 5 dk'da bir diske yazılır. Ekran (ana ekrandan "Bağlantı kalitesi" kartı ile açılır): son 24 saatin gecikme çizgisi ve başarısızlık çubukları (Compose `Canvas`, ek kütüphane yok), altında "En kötü saatler: 21:00, 22:00, 23:00" ve "Son 7 gün: %X başarısız yoklama". Kayıtlar telefondan çıkmaz; "Geçmişi sil" düğmesi.
+- [ ] **Step 5:** Commit `app: connection quality history`.
+
+### Task 16: Kota uyarıları
+
+**Files:**
+- Create: `core/src/main/kotlin/.../core/QuotaAlerts.kt`, Test: `core/src/test/.../QuotaAlertsTest.kt`
+- Create: `app/src/main/kotlin/.../notify/QuotaNotifier.kt`
+
+**Interfaces:**
+```kotlin
+enum class AlertKind { GENERAL_80, GENERAL_95, SOCIAL_EMPTY }
+data class QuotaAlert(val kind: AlertKind, val key: String)      // key = "${kind}:${type}:${end}"
+object QuotaAlerts { fun due(quotas: List<QuotaPackage>, sent: Set<String>): List<QuotaAlert> }
+```
+- [ ] **Step 1: Failing tests:** `general80` (TOTAL kalan %19 → GENERAL_80), `general95BothDue` (kalan %4, hiçbiri gönderilmemiş → yalnızca GENERAL_95; 80 ayrıca gönderilmez), `socialEmpty` (SOCIAL kalan 0 → SOCIAL_EMPTY), `notRepeated` (key `sent` içinde → boş), `newPeriodResets` (bitiş tarihi farklı → yeniden).
+- [ ] **Step 2-4:** FAIL → uygula → PASS. `QuotaNotifier`: kota her çekildiğinde (ana ekran, servis, widget işi) çağrılır; ayar açıksa bildirim kanalı "Kota" ile bildirir, gönderilen anahtarları DataStore'da saklar (en fazla 20). Metinler: "Genel kotanın %80'ini kullandın", "Genel kotanın %95'ini kullandın", "Sosyal medya kotan bitti".
+- [ ] **Step 5:** Commit `app: quota alerts`.
+
+### Task 17: Uygulama kapalıyken otomatik bağlanma
+
+**Files:**
+- Create: `app/src/main/kotlin/.../service/{WifiWatch.kt, BootReceiver.kt, NetworkEventReceiver.kt, AutoLoginWorker.kt}`
+- Modify: manifest → `RECEIVE_BOOT_COMPLETED`, alıcılar `exported` gerektiği kadar (BootReceiver `exported=true` yalnızca BOOT_COMPLETED/LOCKED_BOOT_COMPLETED için; NetworkEventReceiver `exported=false`)
+
+- [ ] **Step 1:** Davranış (spec §11.5): Ayar açıksa `WifiWatch.register(context)` → `ConnectivityManager.registerNetworkCallback(NetworkRequest(TRANSPORT_WIFI, NOT_VPN), pendingIntent)` (FLAG_MUTABLE gerekmez; `FLAG_IMMUTABLE` + açık bileşen). Uygulama açılışında ve BOOT_COMPLETED'de kaydedilir; ayar kapanınca `unregisterNetworkCallback(pendingIntent)`. Alıcı bir **expedited** `AutoLoginWorker` sıraya koyar (benzersiz iş, KEEP). İş: GSB ağı mı → `probe()` → giriş gerekiyorsa ve kilit yoksa `ReconnectPolicy` ile giriş → sonra `ReconnectService.start` dener; `ForegroundServiceStartNotAllowedException` olursa 15 dk'lık periyodik `AutoLoginWorker` (ağ kısıtlı) planlar ve bunu ayarlarda "Arka plan kısıtlı: 15 dk'da bir kontrol" olarak gösterir. Yanlış şifre kilidi kalıcıdır (Task 11 taşıması): kilitliyse hiçbir şey yapmaz.
+- [ ] **Step 2:** Saf karar kısmı (kilit / ayar / GSB / probe → yapılacak iş) `AutoLoginDecision` olarak ayrılır ve JVM testi yazılır: `lockedDoesNothing`, `settingOffDoesNothing`, `notGsbDoesNothing`, `captiveLogsIn`, `onlineStartsWatchOnly`.
+- [ ] **Step 3:** Ayarlar ekranında Xiaomi/HyperOS ve benzeri için "Otomatik başlatma iznini aç" rehber kartı (üretici `Build.MANUFACTURER` xiaomi/redmi/poco ise gösterilir; `ACTION_APPLICATION_DETAILS_SETTINGS` açar) ve "Pil optimizasyonundan çıkar" bağlantısı (`ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS`; izin istemez).
+- [ ] **Step 4:** `:app:testDebugUnitTest`, `:app:assembleDebug`, `:app:lintDebug` geçer; `android-permissions-security` ve `android-intent-security` skill'leriyle alıcılar gözden geçirilir.
+- [ ] **Step 5:** Commit `app: auto-login while app is closed`.
+
+### Task 18: Ana ekran widget'ı
+
+**Files:**
+- Create: `app/src/main/kotlin/.../widget/{QuotaWidget.kt, QuotaWidgetReceiver.kt, ConnectAction.kt}`, `res/xml/quota_widget_info.xml`
+- Modify: `gradle/libs.versions.toml` → `androidx.glance:glance-appwidget:1.1.1`
+
+- [ ] **Step 1:** Widget (2x1 ve 4x1 boyutları) `StateCache.last()`'tan okur: iki paket için kalan GB ve küçük ilerleme çubuğu, "3 dk önce" etiketi, Bağlan düğmesi. Kendisi ağ isteği yapmaz. Bağlan → `AutoLoginWorker` (Task 17) tek seferlik expedited iş; sonuç gelince widget güncellenir. StateCache her kaydedildiğinde `QuotaWidget().updateAll(context)` çağrılır. Tema: sistem açık/koyu.
+- [ ] **Step 2:** Saf biçimlendirme (`widgetLine(pkg): String`, ör. "Genel 12,4 / 32 GB") JVM testi.
+- [ ] **Step 3:** `:app:assembleDebug` geçer. Telefonda (Task 14) widget eklenip görüntüsü alınır.
+- [ ] **Step 5:** Commit `app: home screen quota widget`.
+
+### Task 19: İngilizce arayüz
+
+**Files:**
+- Create: `app/src/main/res/values-en/strings.xml`, `res/xml/locales_config.xml`
+- Modify: manifest `android:localeConfig`
+
+- [ ] **Step 1:** `values/strings.xml`'deki her dizginin İngilizcesi yazılır (doğal, kısa; "GSBWIFI" ve site terimleri aynen). Çoğul gerektirenler `plurals`. "Resmi değildir. GSB/KYK ile bağlantısı yoktur." → "Unofficial. Not affiliated with GSB/KYK."
+- [ ] **Step 2:** Test: `StringParityTest` (JVM; iki XML dosyasını okuyup ad kümelerinin aynı olduğunu ve biçim yer tutucularının (`%1$s`, `%d`) eşleştiğini doğrular). `:app:lintDebug` MissingTranslation hatası vermez.
+- [ ] **Step 5:** Commit `app: english translation`.
+
+### Task 20: Yurt yemek menüsü
+
+(Ayrıntılar kaynak araştırmasından sonra yazılır.)
