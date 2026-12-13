@@ -100,6 +100,60 @@
     <string name="notif_wrong_password">Şifre hatalı, oto-bağlanma durdu</string>
     <string name="notif_wrong_password_text">Profilini düzeltip Bağlan\'a bas. Hesabın kilitlenmesin diye tekrar denenmeyecek</string>
 
+    <!-- Ayarlar -->
+    <string name="settings_auto_reconnect">Düşünce otomatik bağlan</string>
+    <string name="settings_auto_reconnect_desc">Oturum düşünce kendiliğinden yeniden giriş yapar</string>
+    <string name="settings_auto_connect_closed">Uygulama kapalıyken de bağlan</string>
+    <string name="settings_auto_connect_closed_desc">Uygulamayı açmasan da GSBWIFI\'a girince giriş yapar</string>
+    <string name="settings_quota_alerts">Kota uyarıları</string>
+    <string name="settings_quota_alerts_desc">Kota azalınca bildirim gösterir</string>
+    <string name="settings_auto_update">Otomatik güncelle</string>
+    <string name="settings_auto_update_desc">Yeni sürümü kendiliğinden arar</string>
+    <string name="settings_theme">Tema</string>
+    <string name="theme_system">Sistem</string>
+    <string name="theme_light">Açık</string>
+    <string name="theme_dark">Koyu</string>
+    <string name="settings_language">Dil</string>
+    <string name="language_system">Sistem</string>
+    <string name="language_tr">Türkçe</string>
+    <string name="language_en">English</string>
+    <string name="settings_language_hint">Sistem seçiliyken telefonun dilini izler</string>
+
+    <!-- Hız testi -->
+    <string name="speed_title">Hız testi</string>
+    <string name="speed_button">Hız testi (~25 MB kotadan düşer)</string>
+    <string name="speed_cancel">İptal</string>
+    <string name="speed_phase_ping">Gecikme ölçülüyor…</string>
+    <string name="speed_phase_download">İndirme ölçülüyor…</string>
+    <string name="speed_phase_upload">Yükleme ölçülüyor…</string>
+    <string name="speed_ping">Gecikme: %1$d ms</string>
+    <string name="speed_down">İndirme: %1$.1f Mbps</string>
+    <string name="speed_up">Yükleme: %1$.1f Mbps</string>
+    <string name="speed_used">Kullanılan veri: %1$.1f MB</string>
+    <string name="speed_note">Ölçüm telefonun o anki bağlantısı üzerinden yapılır</string>
+    <string name="speed_failed">Hız testi tamamlanamadı, bağlantını kontrol edip tekrar dene</string>
+
+    <!-- DNS rehberi -->
+    <string name="dns_title">Reklam engelleme (AdGuard DNS)</string>
+    <string name="dns_text">Telefonun Özel DNS ayarına aşağıdaki adresi gir; reklamlar ve izleyiciler DNS düzeyinde engellenir.</string>
+    <string name="dns_steps">Ağ ve internet › Özel DNS › Özel DNS sağlayıcı ana makine adı</string>
+    <string name="dns_copy">Kopyala</string>
+    <string name="dns_copied">Kopyalandı</string>
+    <string name="dns_open_settings">Ağ ayarlarını aç</string>
+
+    <!-- Site kısayolları -->
+    <string name="links_title">Site kısayolları</string>
+    <string name="link_forgot_password">Şifremi unuttum</string>
+    <string name="link_change_password">Şifre değiştir</string>
+    <string name="links_hint">Bu sayfalar yalnızca GSBWIFI\'a bağlıyken açılır.</string>
+    <string name="msg_no_browser">Bağlantıyı açacak bir uygulama bulunamadı</string>
+
+    <!-- Hakkında -->
+    <string name="about_title">Hakkında</string>
+    <string name="about_version">Sürüm %1$s</string>
+    <string name="about_github">github.com/yYusufAk/yurtnet</string>
+    <string name="about_license">MIT lisansı</string>
+
     <!-- Gezinme -->
     <string name="nav_home">Ana ekran</string>
     <string name="nav_profiles">Profiller</string>

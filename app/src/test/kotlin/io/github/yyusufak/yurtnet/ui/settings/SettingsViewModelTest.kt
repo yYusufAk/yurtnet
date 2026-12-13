@@ -1,0 +1,142 @@
+package io.github.yyusufak.yurtnet.ui.settings
+
+import io.github.yyusufak.yurtnet.R
+import io.github.yyusufak.yurtnet.data.AppSettings
+import io.github.yyusufak.yurtnet.data.MemoryDataStore
+import io.github.yyusufak.yurtnet.data.ThemeSettings
+import io.github.yyusufak.yurtnet.speed.SpeedPhase
+import io.github.yyusufak.yurtnet.speed.SpeedResult
+import io.github.yyusufak.yurtnet.ui.theme.ThemeMode
+import java.io.IOException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.setMain
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class SettingsViewModelTest {
+    @Before fun setUp() = Dispatchers.setMain(StandardTestDispatcher())
+
+    @After fun tearDown() = Dispatchers.resetMain()
+
+    private val result = SpeedResult(18, 92.4, 31.0, 25.0)
+    private val store = MemoryDataStore()
+
+    private fun vm(speed: suspend ((SpeedPhase) -> Unit) -> SpeedResult = { result }) =
+        SettingsViewModel(AppSettings(store), ThemeSettings(store), speed)
+
+    private fun TestScope.settle() = advanceUntilIdle()
+
+    @Test fun defaultsAreOnAndSystemTheme() = runTest {
+        val v = vm(); settle()
+        val s = v.ui.value
+        assertTrue(s.autoReconnect && s.autoConnectWhenClosed && s.quotaAlerts && s.autoUpdate)
+        assertEquals(ThemeMode.SYSTEM, s.theme)
+        assertEquals(SpeedUiState.Idle, s.speed)
+    }
+
+    @Test fun switchesPersistAndShowInState() = runTest {
+        val v = vm(); settle()
+        v.setAutoReconnect(false); v.setAutoConnectWhenClosed(false); v.setQuotaAlerts(false); v.setAutoUpdate(false)
+        v.setTheme(ThemeMode.DARK)
+        settle()
+        val s = v.ui.value
+        assertFalse(s.autoReconnect || s.autoConnectWhenClosed || s.quotaAlerts || s.autoUpdate)
+        assertEquals(ThemeMode.DARK, s.theme)
+        // What the reconnect service and later tasks read.
+        assertFalse(AppSettings(store).autoReconnect.first())
+        assertFalse(AppSettings(store).quotaAlerts.first())
+        assertFalse(AppSettings(store).autoConnectWhenClosed.first())
+        assertEquals(ThemeMode.DARK, ThemeSettings(store).mode.first())
+    }
+
+    @Test fun savedValuesAreLoadedIntoANewViewModel() = runTest {
+        AppSettings(store).setQuotaAlerts(false)
+        ThemeSettings(store).set(ThemeMode.LIGHT)
+        val v = vm(); settle()
+        assertFalse(v.ui.value.quotaAlerts)
+        assertEquals(ThemeMode.LIGHT, v.ui.value.theme)
+    }
+
+    @Test fun speedTestStartsOnlyOnRequest() = runTest {
+        var runs = 0
+        val v = vm { runs++; result }
+        settle()
+        assertEquals(0, runs)
+        assertEquals(SpeedUiState.Idle, v.ui.value.speed)
+    }
+
+    @Test fun speedTestWalksThroughPhasesToResult() = runTest {
+        val seen = mutableListOf<SpeedUiState>()
+        lateinit var v: SettingsViewModel
+        v = vm { onPhase ->
+            onPhase(SpeedPhase.PING); seen += v.ui.value.speed
+            onPhase(SpeedPhase.DOWNLOAD); seen += v.ui.value.speed
+            onPhase(SpeedPhase.UPLOAD); seen += v.ui.value.speed
+            result
+        }
+        settle()
+        v.startSpeedTest()
+        assertEquals(SpeedUiState.Running(SpeedPhase.PING), v.ui.value.speed)
+        settle()
+        assertEquals(
+            listOf(SpeedUiState.Running(SpeedPhase.PING), SpeedUiState.Running(SpeedPhase.DOWNLOAD), SpeedUiState.Running(SpeedPhase.UPLOAD)),
+            seen,
+        )
+        assertEquals(SpeedUiState.Done(result), v.ui.value.speed)
+    }
+
+    @Test fun doubleTapRunsTheTestOnce() = runTest {
+        var runs = 0
+        val v = vm { runs++; delay(1_000); result }
+        settle()
+        v.startSpeedTest(); v.startSpeedTest()
+        settle()
+        assertEquals(1, runs)
+    }
+
+    @Test fun failureShowsMessageAndAllowsRetry() = runTest {
+        var fail = true
+        val v = vm { if (fail) throw IOException("down") else result }
+        settle()
+        v.startSpeedTest(); settle()
+        assertEquals(SpeedUiState.Failed(R.string.speed_failed), v.ui.value.speed)
+        fail = false
+        v.startSpeedTest(); settle()
+        assertEquals(SpeedUiState.Done(result), v.ui.value.speed)
+    }
+
+    @Test fun cancelStopsTheTestAndGoesIdle() = runTest {
+        var cancelled = false
+        val v = vm {
+            try {
+                awaitCancellation()
+            } finally {
+                cancelled = true
+            }
+        }
+        settle()
+        v.startSpeedTest(); settle()
+        assertTrue(v.ui.value.speed is SpeedUiState.Running)
+        v.cancelSpeedTest(); settle()
+        assertTrue(cancelled)
+        assertEquals(SpeedUiState.Idle, v.ui.value.speed)
+        // A cancelled test does not block the next one.
+        v.startSpeedTest()
+        assertTrue(v.ui.value.speed is SpeedUiState.Running)
+        v.cancelSpeedTest(); settle()
+    }
+}

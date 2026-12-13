@@ -42,6 +42,7 @@ fun YurtNetNavHost(
     home: @Composable (onNavigate: (Route) -> Unit) -> Unit,
     profiles: @Composable (onBack: () -> Unit) -> Unit,
     activity: @Composable (onBack: () -> Unit) -> Unit,
+    settings: @Composable (onBack: () -> Unit) -> Unit,
 ) {
     var route by rememberSaveable { mutableStateOf(Route.HOME) }
     BackHandler(enabled = route != Route.HOME) { route = Route.HOME }
@@ -49,6 +50,7 @@ fun YurtNetNavHost(
         Route.HOME -> home { route = it }
         Route.PROFILES -> profiles { route = Route.HOME }
         Route.ACTIVITY -> activity { route = Route.HOME }
+        Route.SETTINGS -> settings { route = Route.HOME }
         else -> PlaceholderScreen(route.title) { route = Route.HOME }
     }
 }

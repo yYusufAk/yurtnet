@@ -22,6 +22,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import io.github.yyusufak.yurtnet.core.PortalClient
+import io.github.yyusufak.yurtnet.speed.SpeedTest
 import io.github.yyusufak.yurtnet.ui.YurtNetNavHost
 import io.github.yyusufak.yurtnet.ui.activity.ActivityScreen
 import io.github.yyusufak.yurtnet.ui.activity.ActivityViewModel
@@ -29,6 +31,8 @@ import io.github.yyusufak.yurtnet.ui.home.HomeScreen
 import io.github.yyusufak.yurtnet.ui.home.HomeViewModel
 import io.github.yyusufak.yurtnet.ui.profiles.ProfilesScreen
 import io.github.yyusufak.yurtnet.ui.profiles.ProfilesViewModel
+import io.github.yyusufak.yurtnet.ui.settings.SettingsScreen
+import io.github.yyusufak.yurtnet.ui.settings.SettingsViewModel
 import io.github.yyusufak.yurtnet.ui.theme.ThemeMode
 import io.github.yyusufak.yurtnet.ui.theme.YurtNetTheme
 import kotlinx.coroutines.Dispatchers
@@ -101,6 +105,21 @@ class MainActivity : ComponentActivity() {
                     portal = { withContext(Dispatchers.IO) { c.portal() } },
                     gate = c.portalGate,
                     portalChanged = merge(c.portalChanged, c.sessionChanged),
+                )
+            }
+        }
+    }
+
+    // Created on first use. Only the container is captured; the speed test (and its HTTP client) is built when
+    // the user starts it, on the phone's default network (no Wi-Fi binding).
+    private val settings: SettingsViewModel by viewModels {
+        viewModelFactory {
+            initializer {
+                val c = (application as YurtNetApp).container
+                SettingsViewModel(
+                    appSettings = c.appSettings,
+                    themeSettings = c.themeSettings,
+                    speedTest = { onPhase -> SpeedTest(PortalClient.defaultHttp()).run(onPhase) },
                 )
             }
         }
@@ -191,6 +210,21 @@ class MainActivity : ComponentActivity() {
                             state = activityState,
                             onRefresh = activityVm::refresh,
                             onShowEmptyChange = activityVm::setShowEmpty,
+                            onBack = onBack,
+                        )
+                    },
+                    settings = { onBack ->
+                        val settingsVm = settings
+                        val settingsState by settingsVm.ui.collectAsStateWithLifecycle()
+                        SettingsScreen(
+                            state = settingsState,
+                            onAutoReconnect = settingsVm::setAutoReconnect,
+                            onAutoConnectWhenClosed = settingsVm::setAutoConnectWhenClosed,
+                            onQuotaAlerts = settingsVm::setQuotaAlerts,
+                            onAutoUpdate = settingsVm::setAutoUpdate,
+                            onTheme = settingsVm::setTheme,
+                            onStartSpeedTest = settingsVm::startSpeedTest,
+                            onCancelSpeedTest = settingsVm::cancelSpeedTest,
                             onBack = onBack,
                         )
                     },
