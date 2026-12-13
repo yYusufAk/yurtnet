@@ -283,4 +283,13 @@
     <string name="widget_update_password">Şifreyi güncelle</string>
     <string name="widget_preview_line">Genel 12,4 / 32 GB</string>
     <string name="widget_progress_description">%1$s, yüzde %2$d kaldı</string>
+
+    <!-- Tek dokunuşla bağlan: Wi-Fi'ı aç, GSBWIFI'a katıl -->
+    <string name="join_waiting">GSBWIFI bekleniyor…</string>
+    <string name="join_hint_turn_on_wifi">Wi-Fi\'ı aç, GSBWIFI\'a bağlanınca giriş otomatik yapılacak</string>
+    <string name="join_hint_pick_gsb">GSBWIFI\'ı seç, bağlanınca giriş otomatik yapılacak</string>
+    <string name="join_hint_enabling">Wi-Fi açılıyor, GSBWIFI\'a bağlanınca giriş otomatik yapılacak</string>
+    <string name="msg_gsb_join_timeout">GSBWIFI\'a bağlanılamadı</string>
+    <string name="action_open_wifi_settings">Wi-Fi ayarlarını aç</string>
+
 </resources>

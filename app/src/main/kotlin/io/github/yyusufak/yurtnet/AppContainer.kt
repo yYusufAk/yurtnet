@@ -38,6 +38,8 @@ import io.github.yyusufak.yurtnet.net.toConnState
 import io.github.yyusufak.yurtnet.net.GsbDetector
 import io.github.yyusufak.yurtnet.net.PortalGate
 import io.github.yyusufak.yurtnet.net.WifiNetworks
+import io.github.yyusufak.yurtnet.net.AndroidWifiAssist
+import io.github.yyusufak.yurtnet.net.WifiAssist
 import io.github.yyusufak.yurtnet.notify.QuotaNotifier
 import io.github.yyusufak.yurtnet.service.AutoLoginWorker
 import io.github.yyusufak.yurtnet.service.ProbeSample
@@ -396,6 +398,9 @@ class AppContainer(context: Context) {
         WifiNetworks(appContext.getSystemService(ConnectivityManager::class.java))
     }
     val gsbDetector: GsbDetector by lazy { GsbDetector(wifi) }
+
+    /** Wi-Fi switching/joining help for the home screen's Bağlan tap only; service, worker and widget never get it. */
+    val wifiAssist: WifiAssist by lazy { AndroidWifiAssist(appContext) }
     val connectivityProbe: ConnectivityProbe by lazy { ConnectivityProbe(wifi, gsbDetector, cookies) { probe ->
         probe.toConnState()?.let(::setConnState)
         if (probe == Probe.Online) StatusNotification.cancelDeviceLimit(appContext) // online by other means: the notice is stale

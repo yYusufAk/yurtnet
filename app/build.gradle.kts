@@ -1,3 +1,4 @@
+import com.android.build.api.artifact.SingleArtifact
 import java.security.MessageDigest
 import java.util.Properties
 
@@ -60,6 +61,38 @@ android {
     buildFeatures {
         compose = true
         buildConfig = true
+    }
+}
+
+/**
+ * Fails when the MERGED manifest (ours plus every library's) asks for a location permission. The Wi-Fi one-tap connect
+ * deliberately needs none (a suggestion for a fixed SSID is not a scan), so a library that starts pulling one in
+ * must be noticed. Wired into assemble<Variant>, test<Variant>UnitTest and check.
+ */
+abstract class CheckNoLocationPermission : DefaultTask() {
+    @get:InputFile
+    @get:PathSensitive(PathSensitivity.NONE)
+    abstract val manifest: RegularFileProperty
+
+    @TaskAction
+    fun verify() {
+        val text = manifest.get().asFile.readText()
+        val names = Regex("<uses-permission[^>]*android:name=\"([^\"]+)\"").findAll(text).map { it.groupValues[1] }.toList()
+        if (names.isEmpty()) throw GradleException("No <uses-permission> found in ${manifest.get().asFile}: the check would pass vacuously.")
+        val location = names.filter { it.contains("LOCATION", ignoreCase = true) }
+        if (location.isNotEmpty()) throw GradleException("The merged manifest requests location permission(s): $location")
+    }
+}
+
+androidComponents {
+    onVariants { variant ->
+        val suffix = variant.name.replaceFirstChar { it.uppercase() }
+        val guard = tasks.register<CheckNoLocationPermission>("checkNoLocationPermission$suffix") {
+            manifest.set(variant.artifacts.get(SingleArtifact.MERGED_MANIFEST))
+        }
+        tasks.configureEach {
+            if (name == "assemble$suffix" || name == "test${suffix}UnitTest" || name == "check") dependsOn(guard)
+        }
     }
 }
 

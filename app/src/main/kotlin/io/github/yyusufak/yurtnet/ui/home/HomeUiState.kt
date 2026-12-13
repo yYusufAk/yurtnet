@@ -6,6 +6,18 @@ import io.github.yyusufak.yurtnet.core.QuotaPackage
 
 enum class Status { CONNECTED, LOGIN_REQUIRED, DEVICE_LIMIT, NOT_ON_GSB, SITE_CHANGED, UNREACHABLE, UNKNOWN }
 
+/** Where the one-tap connect stands before it can log in: waiting for the user to join GSBWIFI, or gave up. */
+enum class ConnectStage { IDLE, WAITING_FOR_GSB, TIMED_OUT }
+
+/** One-shot UI events the view model cannot perform itself: system screens must be opened from the Activity. */
+sealed interface HomeEffect {
+    /** `Settings.Panel.ACTION_WIFI` (API 29+). */
+    data object OpenWifiPanel : HomeEffect
+
+    /** `Settings.ACTION_WIFI_SETTINGS`. */
+    data object OpenWifiSettings : HomeEffect
+}
+
 data class ProfileChoice(val id: String, val alias: String)
 
 data class HomeUiState(
@@ -35,4 +47,7 @@ data class HomeUiState(
     val showDisclaimer: Boolean = false,
     /** Today's first two dinner items (home card); null until the menu was looked up, empty when there is none. */
     val menuLines: List<String>? = null,
+    val connectStage: ConnectStage = ConnectStage.IDLE,
+    /** Instruction shown while [connectStage] is WAITING_FOR_GSB (what the user has to do in the Wi-Fi screen). */
+    @StringRes val joinHint: Int? = null,
 )

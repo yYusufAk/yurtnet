@@ -283,4 +283,13 @@
     <string name="widget_update_password">Update password</string>
     <string name="widget_preview_line">Total 12.4 / 32 GB</string>
     <string name="widget_progress_description">%1$s, %2$d percent left</string>
+
+    <!-- One-tap connect: turn Wi-Fi on, join GSBWIFI -->
+    <string name="join_waiting">Waiting for GSBWIFI…</string>
+    <string name="join_hint_turn_on_wifi">Turn Wi-Fi on; once you\'re on GSBWIFI the login happens automatically</string>
+    <string name="join_hint_pick_gsb">Pick GSBWIFI; once connected the login happens automatically</string>
+    <string name="join_hint_enabling">Turning Wi-Fi on; once you\'re on GSBWIFI the login happens automatically</string>
+    <string name="msg_gsb_join_timeout">Couldn\'t connect to GSBWIFI</string>
+    <string name="action_open_wifi_settings">Open Wi-Fi settings</string>
+
 </resources>

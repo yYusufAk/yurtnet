@@ -82,6 +82,7 @@ fun HomeScreen(
     onDismissDisclaimer: () -> Unit = {},
     /** Only called after the user confirmed in the dialog. */
     onEndOtherSession: (ActiveSession) -> Unit = {},
+    onOpenWifiSettings: () -> Unit = {},
 ) {
     Column(modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
         Header(state.status, state.busy, onMenu = { onNavigate(Route.MENU) })
@@ -97,7 +98,11 @@ fun HomeScreen(
         ) {
             if (state.showDisclaimer) DisclaimerCard(onDismissDisclaimer)
             state.lockedProfiles.forEach { LockedBanner(it.alias, onFix = { onNavigate(Route.PROFILES) }) }
+            if (state.connectStage == ConnectStage.WAITING_FOR_GSB) JoinWaiting(state.joinHint)
             if (state.message != null) Banner(state.message, state.messageDetail)
+            if (state.connectStage == ConnectStage.TIMED_OUT) {
+                TextButton(onClick = onOpenWifiSettings) { Text(stringResource(R.string.action_open_wifi_settings)) }
+            }
             state.deviceLimit?.let { DeviceLimitCard(it, busy = state.busy, onEnd = onEndOtherSession) }
             if (state.profilesLoadFailed) {
                 Text(
@@ -108,8 +113,9 @@ fun HomeScreen(
             }
             ConnectButton(
                 connected = state.status == Status.CONNECTED,
+                waiting = state.connectStage == ConnectStage.WAITING_FOR_GSB,
                 busy = state.busy,
-                onClick = if (state.status == Status.CONNECTED) onDisconnect else onConnect,
+                onClick = if (state.status == Status.CONNECTED && state.connectStage == ConnectStage.IDLE) onDisconnect else onConnect,
             )
             if (state.profilesLoaded) {
                 ProfilePicker(state.profiles, state.selectedProfileId, onSelectProfile, onAdd = { onNavigate(Route.PROFILES) })
@@ -292,9 +298,16 @@ private fun DisclaimerCard(onDismiss: () -> Unit) {
 }
 
 @Composable
-private fun ConnectButton(connected: Boolean, busy: Boolean, onClick: () -> Unit) {
+private fun ConnectButton(connected: Boolean, waiting: Boolean, busy: Boolean, onClick: () -> Unit) {
     val colors = YurtNetTheme.colors
-    val label = stringResource(if (connected) R.string.action_disconnect else R.string.action_connect)
+    // While waiting for GSBWIFI the same button cancels the wait.
+    val label = stringResource(
+        when {
+            waiting -> R.string.action_cancel
+            connected -> R.string.action_disconnect
+            else -> R.string.action_connect
+        },
+    )
     Box(Modifier.size(168.dp), contentAlignment = Alignment.Center) {
         Surface(
             onClick = onClick,
@@ -310,7 +323,27 @@ private fun ConnectButton(connected: Boolean, busy: Boolean, onClick: () -> Unit
                 Text(label, fontSize = 26.sp, fontWeight = FontWeight.Bold)
             }
         }
-        if (busy) CircularProgressIndicator(Modifier.size(168.dp), color = colors.ok, strokeWidth = 4.dp)
+        if (busy || waiting) CircularProgressIndicator(Modifier.size(168.dp), color = colors.ok, strokeWidth = 4.dp)
+    }
+}
+
+/** Minimal status line + hint while the one-tap connect waits for the user to join GSBWIFI (visual design comes later). */
+@Composable
+private fun JoinWaiting(@StringRes hint: Int?) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(
+            stringResource(R.string.join_waiting),
+            style = MaterialTheme.typography.titleMedium,
+            color = MaterialTheme.colorScheme.onBackground,
+        )
+        if (hint != null) {
+            Text(
+                stringResource(hint),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onBackground,
+                textAlign = TextAlign.Center,
+            )
+        }
     }
 }
 

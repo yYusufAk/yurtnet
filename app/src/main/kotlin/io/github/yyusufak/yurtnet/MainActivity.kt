@@ -2,10 +2,12 @@ package io.github.yyusufak.yurtnet
 
 import android.Manifest
 import android.content.ActivityNotFoundException
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Color
 import android.os.Build
 import android.os.Bundle
+import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
@@ -21,12 +23,14 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import io.github.yyusufak.yurtnet.speed.SpeedTest
 import io.github.yyusufak.yurtnet.ui.YurtNetNavHost
 import io.github.yyusufak.yurtnet.ui.activity.ActivityScreen
 import io.github.yyusufak.yurtnet.ui.activity.ActivityViewModel
+import io.github.yyusufak.yurtnet.ui.home.HomeEffect
 import io.github.yyusufak.yurtnet.ui.home.HomeScreen
 import io.github.yyusufak.yurtnet.ui.home.HomeViewModel
 import io.github.yyusufak.yurtnet.ui.menu.MenuScreen
@@ -76,6 +80,7 @@ class MainActivity : ComponentActivity() {
                     onLoginSucceeded = c::onLoginSucceeded,
                     onConnState = c::setConnState,
                     onLoginRefused = c::onLoginRefused,
+                    wifiAssist = c.wifiAssist,
                     lockedIds = c.credentialLock.lockedIds,
                     disclaimerDismissed = c.appSettings.disclaimerDismissed,
                     onDisclaimerDismissed = c.appSettings::dismissDisclaimer,
@@ -202,6 +207,27 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    /** The system Wi-Fi screens are opened here (an Activity), never from the view model. */
+    private fun handleHomeEffect(effect: HomeEffect) {
+        when (effect) {
+            HomeEffect.OpenWifiPanel -> openWifiScreen(Settings.Panel.ACTION_WIFI)
+            HomeEffect.OpenWifiSettings -> openWifiScreen(Settings.ACTION_WIFI_SETTINGS)
+        }
+    }
+
+    private fun openWifiScreen(action: String) {
+        try {
+            startActivity(Intent(action))
+        } catch (e: ActivityNotFoundException) {
+            // No panel on this ROM: the full settings page does the same job.
+            try {
+                if (action != Settings.ACTION_WIFI_SETTINGS) startActivity(Intent(Settings.ACTION_WIFI_SETTINGS))
+            } catch (e2: ActivityNotFoundException) {
+                // The hint on the home screen still tells what to do.
+            }
+        }
+    }
+
     override fun onStop() {
         // Probes taken by the home screen alone (no service) must reach the disk; nothing pending is a no-op.
         container.flushQuality()
@@ -233,6 +259,9 @@ class MainActivity : ComponentActivity() {
             container.appSettings.autoUpdate.distinctUntilChanged().collect { UpdateWorker.sync(applicationContext, it) }
         }
         val vm = home
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) { vm.effects.collect(::handleHomeEffect) }
+        }
         val themeSettings = container.themeSettings
         setContent {
             val mode by themeSettings.mode.collectAsStateWithLifecycle(ThemeMode.SYSTEM)
@@ -259,9 +288,14 @@ class MainActivity : ComponentActivity() {
                                 askNotificationPermissionOnce()
                                 vm.connect()
                             },
+                            onOpenWifiSettings = { openWifiScreen(Settings.ACTION_WIFI_SETTINGS) },
                             onDisconnect = vm::disconnect,
                             onSelectProfile = vm::selectProfile,
-                            onNavigate = navigate,
+                            // Leaving Home ends a running "waiting for GSBWIFI" (rotation keeps it: no navigation).
+                            onNavigate = { route ->
+                                vm.cancelWait()
+                                navigate(route)
+                            },
                             onDismissDisclaimer = vm::dismissDisclaimer,
                             onEndOtherSession = vm::takeOver,
                         )
