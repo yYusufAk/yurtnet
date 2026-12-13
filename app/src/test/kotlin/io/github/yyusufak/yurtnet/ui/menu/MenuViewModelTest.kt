@@ -111,6 +111,34 @@ class MenuViewModelTest {
         assertNull(v.ui.value.message)
     }
 
+    @Test fun aSuccessfulSaveClearsTheOldError() = runTest {
+        saveFails = true
+        val v = vm()
+        advanceUntilIdle()
+        v.chooseCity("ankara")
+        advanceUntilIdle()
+        assertEquals(R.string.msg_menu_city_failed, v.ui.value.message)
+        saveFails = false
+        v.chooseCity("ankara")
+        advanceUntilIdle()
+        assertNull(v.ui.value.message)
+    }
+
+    @Test fun aFailedRefreshIsRetriedWhenTheScreenIsOpenedAgain() = runTest {
+        city.value = "ankara"
+        data["ankara" to dec] = month("ankara", dec, 13)
+        refreshFails = true // e.g. on GSBWIFI before the login
+        val v = vm()
+        advanceUntilIdle()
+        assertEquals(1, refreshes.size)
+        refreshFails = false
+        fresh["ankara" to dec] = month("ankara", dec, 13, dinner = "New")
+        v.onOpen()
+        advanceUntilIdle()
+        assertEquals(2, refreshes.size)
+        assertEquals("New", v.ui.value.day!!.dinner!!.items[0][0])
+    }
+
     @Test fun unknownCityKeyIsIgnored() = runTest {
         val v = vm()
         advanceUntilIdle()

@@ -104,13 +104,20 @@ class MenuRepositoryTest {
         assertEquals(4, server.requestCount)
     }
 
-    @Test fun otherMonthsAndCitiesHaveTheirOwnDay() = runTest {
-        enqueueFull()
+    @Test fun otherMonthsHaveTheirOwnDayAndShareTheDaysIndex() = runTest {
+        server.enqueue(MockResponse().setBody(index(""""ankara":["2026-12","2027-01"]""")))
+        server.enqueue(MockResponse().setBody(menuJson()))
+        server.enqueue(MockResponse().setBody(menuJson(month = "2027-01")))
         val r = repo()
         assertTrue(r.refresh("ankara", dec))
-        server.enqueue(MockResponse().setBody(index(""""ankara":["2026-12","2027-01"]""")))
-        server.enqueue(MockResponse().setBody(menuJson(month = "2027-01")))
         assertTrue(r.refresh("ankara", YearMonth.of(2027, 1)))
+        // index.json once for both months, then one file each
+        assertEquals(3, server.requestCount)
+        assertEquals(listOf("/menus/index.json", "/menus/2026-12/ankara.json", "/menus/2027-01/ankara.json"), List(3) { server.takeRequest().path })
+        // The next day the index is asked for again.
+        day = day.plusDays(1)
+        server.enqueue(MockResponse().setResponseCode(404))
+        assertFalse(r.refresh("ankara", dec))
         assertEquals(4, server.requestCount)
     }
 
@@ -205,6 +212,7 @@ class MenuRepositoryTest {
 
     @Test fun unsafeCityKeysTouchNothing() = runTest {
         val r = repo()
+        assertFalse(r.refresh("atlantis", dec)) // well-formed but not a province
         assertFalse(r.refresh("../x", dec))
         assertFalse(r.refresh("Ankara", dec))
         assertNull(r.local("../x", dec))
@@ -224,7 +232,7 @@ class MenuRepositoryTest {
         bundledFiles["menus/2026-12/ankara.json"] = menuJson(updated = "2026-12-05", dinner = "Old bundled")
         assertEquals("Cached", r.local("ankara", dec)!!.days.values.first().dinner!!.items[0][0])
         bundledFiles["menus/2026-12/ankara.json"] = menuJson(updated = "2026-12-12", dinner = "New bundled")
-        assertEquals("New bundled", r.local("ankara", dec)!!.days.values.first().dinner!!.items[0][0])
+        assertEquals("New bundled", repo().local("ankara", dec)!!.days.values.first().dinner!!.items[0][0])
     }
 
     @Test fun corruptCacheFallsBackToBundled() = runTest {
@@ -232,5 +240,45 @@ class MenuRepositoryTest {
         File(cacheDir, "2026-12/ankara.json").writeText("{broken")
         bundledFiles["menus/2026-12/ankara.json"] = menuJson(dinner = "Bundled")
         assertEquals("Bundled", repo().local("ankara", dec)!!.days.values.first().dinner!!.items[0][0])
+    }
+
+    @Test fun localIsReadOnceUntilANewDownloadLands() = runTest {
+        var reads = 0
+        bundledFiles["menus/2026-12/ankara.json"] = menuJson(dinner = "Bundled", updated = "2026-12-01")
+        val r = MenuRepository(
+            dir = cacheDir,
+            bundled = { reads++; bundledFiles[it] },
+            http = OkHttpClient(),
+            memory = settings,
+            today = { day },
+            baseUrl = server.url("/menus/"),
+            allowedHost = server.hostName,
+            httpsOnly = false,
+        )
+        assertEquals("Bundled", r.local("ankara", dec)!!.days.values.first().dinner!!.items[0][0])
+        assertEquals("Bundled", r.local("ankara", dec)!!.days.values.first().dinner!!.items[0][0])
+        assertNull(r.local("ankara", YearMonth.of(2027, 1)))
+        assertNull(r.local("ankara", YearMonth.of(2027, 1))) // "nothing there" is remembered too
+        assertEquals(2, reads)
+        enqueueFull(body = menuJson(dinner = "Downloaded", updated = "2026-12-11"))
+        assertTrue(r.refresh("ankara", dec))
+        assertEquals("Downloaded", r.local("ankara", dec)!!.days.values.first().dinner!!.items[0][0])
+    }
+
+    @Test fun staleTempFilesAreSweptOnFirstUse() = runTest {
+        File(cacheDir, "2026-12").mkdirs()
+        val stale = File(cacheDir, "2026-12/menu-123.tmp").apply { writeText("half") }
+        val other = File(cacheDir, "2026-12/notes.txt").apply { writeText("keep") }
+        repo().local("ankara", dec)
+        assertFalse(stale.exists())
+        assertTrue(other.exists())
+    }
+
+    @Test fun failedAttemptsAreRetriedByTheNextCall() = runTest {
+        server.enqueue(MockResponse().setResponseCode(503))
+        val r = repo()
+        assertFalse(r.refresh("ankara", dec))
+        enqueueFull()
+        assertTrue(r.refresh("ankara", dec))
     }
 }

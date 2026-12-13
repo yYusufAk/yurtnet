@@ -29,16 +29,16 @@ menus/
 {
   "city": "ankara",
   "month": "2026-12",
-  "source": "yurt panosu / il duyurusu",
+  "source": "örnek: yurt panosu / il duyurusu",
   "updated": "2026-12-11",
   "days": {
     "2026-12-13": {
-      "breakfast": ["Sucuklu Omlet", "Patates Kroket", "Mozaik Kek", "Beyaz Peynir", "Siyah / Yeşil Zeytin", "500 ml Su", "Çeyrek Ekmek"],
+      "breakfast": ["Örnek Omlet", "Örnek Kroket", "Örnek Kek", "Örnek Peynir", "Örnek Ekmek"],
       "dinner": [
-        ["Domates Çorbası", "Toyga Çorbası"],
-        ["Orman Kebabı", "Kuşbaşı Tavuk Tava", "Bezelye Yemeği"],
-        ["Tereyağlı Şehriyeli Pirinç Pilavı"],
-        ["Pembe Sultan"]
+        ["Örnek Çorba A", "Örnek Çorba B"],
+        ["Örnek Ana Yemek A", "Örnek Ana Yemek B"],
+        ["Örnek Pilav"],
+        ["Örnek Tatlı"]
       ],
       "kcal": { "breakfast": null, "dinner": null }
     }
@@ -49,10 +49,11 @@ menus/
 - `city` ve `month` zorunlu ve dosyanın yerine uymalıdır (`ankara` / `2026-12`); uymayan dosya kullanılmaz.
 - `source` ve `updated` (`yyyy-MM-dd`) isteğe bağlıdır. Telefonda hem indirilmiş hem APK içinde kopya varsa `updated` daha yeni olan kullanılır.
 - `days` anahtarları `yyyy-MM-dd` tarihleridir ve dosyanın ayında olmalıdır; başka aydaki günler yok sayılır. Her gün `breakfast` (kahvaltı) ve/veya `dinner` (akşam) içerir.
-- Bir öğün, sıralı kalemlerin listesidir. Düz bir dizgi tek seçenekli kalemdir; iç liste seçmeli kalemdir ve ekranda `Domates Çorbası / Toyga Çorbası` biçiminde gösterilir. İkisi aynı listede karışık olabilir.
+- Bir öğün, sıralı kalemlerin listesidir. Düz bir dizgi tek seçenekli kalemdir; iç liste seçmeli kalemdir ve ekranda `Örnek Çorba A / Örnek Çorba B` biçiminde gösterilir. İkisi aynı listede karışık olabilir.
 - `kcal` isteğe bağlıdır (`breakfast` / `dinner` için sayı ya da `null`). Kaynaklar kaloride birbirini tutmuyor, bilmiyorsan yazma.
 - Bozuk bir gün atlanır, diğer günler çalışır. Dosya hiç okunamazsa o ay "eklenmedi" görünür.
-- Dosya en çok 1 MB olabilir.
+- Sınırlar: dosya en çok 256 KB; öğün başına en çok 40 kalem, kalem başına en çok 10 seçenek, her metin en çok 120 karakter. Fazlası atılır / kesilir.
+- Yukarıdaki örnek yalnızca biçimi göstermek içindir, gerçek menü değildir.
 
 ## `index.json`
 

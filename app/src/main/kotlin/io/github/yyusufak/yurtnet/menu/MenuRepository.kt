@@ -1,5 +1,6 @@
 package io.github.yyusufak.yurtnet.menu
 
+import io.github.yyusufak.yurtnet.core.Cities
 import io.github.yyusufak.yurtnet.core.MenuIndex
 import io.github.yyusufak.yurtnet.core.MenuParser
 import io.github.yyusufak.yurtnet.core.MonthMenu
@@ -32,7 +33,7 @@ import okhttp3.Request
  * simply keeps what [local] gave.
  *
  * Network policy: HTTPS only, [allowedHost] only (`raw.githubusercontent.com`), redirects off (a redirect is just
- * a failed answer), bodies capped at [MAX_BYTES], a fixed User-Agent and nothing else: no cookies, no account,
+ * a failed answer), bodies capped at [MAX_BYTES] (256 KB), a fixed User-Agent and nothing else: no cookies, no account,
  * no device or personal data. The client is a plain one, not bound to the Wi-Fi network: the data is public.
  *
  * Cache: `<dir>/<yyyy-MM>/<city>.json`, written through a temp file and an atomic rename. [bundled] reads an
@@ -56,16 +57,37 @@ class MenuRepository(
     /** One refresh at a time, so two screens (or a quick re-open) never write the same file together. */
     private val lock = Mutex()
 
-    /** What is on the phone for [city] and [month]; null when there is nothing (yet). Reads files only. */
+    /** Results of [local] until a download of that file lands (the screens ask again and again); guarded by itself. */
+    private val localMemo = HashMap<Pair<String, YearMonth>, MonthMenu?>()
+    private var memoVersion = 0
+
+    /** Today's answer about `index.json`, so several months of one day cost one request. Used under [lock] only. */
+    private var indexMemo: Pair<LocalDate, IndexAnswer>? = null
+
+    private var swept = false
+
+    /** What is on the phone for [city] and [month]; null when there is nothing (yet). Reads files only (once per file, then remembered). */
     suspend fun local(city: String, month: YearMonth): MonthMenu? = withContext(Dispatchers.IO) {
         if (!validKey(city)) return@withContext null
+        sweepOnce()
+        val key = city to month
+        val version = synchronized(localMemo) {
+            if (localMemo.containsKey(key)) return@withContext localMemo[key]
+            memoVersion
+        }
+        val result = readLocal(city, month)
+        synchronized(localMemo) { if (version == memoVersion) localMemo[key] = result }
+        result
+    }
+
+    private fun readLocal(city: String, month: YearMonth): MonthMenu? {
         val cached = readCache(city, month)
         val shipped = try {
             bundled("menus/$month/$city.json")
         } catch (e: IOException) {
             null
         }?.let { parseFor(it, city, month) }
-        when {
+        return when {
             cached == null -> shipped
             shipped == null -> cached
             // A freshly installed APK may carry a newer month file than the one downloaded last week.
@@ -81,7 +103,10 @@ class MenuRepository(
             val now = today()
             if (memory.lastFetch(city, month) == now) return@withLock false
             try {
-                withContext(Dispatchers.IO) { download(city, month, now) }
+                withContext(Dispatchers.IO) {
+                    sweepOnce()
+                    download(city, month, now)
+                }
             } catch (e: IOException) {
                 false // offline, timeout, blocked: try again at the next opening
             }
@@ -89,13 +114,13 @@ class MenuRepository(
     }
 
     private suspend fun download(city: String, month: YearMonth, now: LocalDate): Boolean {
-        val index = when (val r = get(baseUrl.resolve("index.json")!!, etag = null)) {
-            is Got.Text -> MenuIndex.parse(r.text) ?: return false // e.g. a login page: ask again later
-            Got.NotFound, Got.TooLarge -> {
+        val index = when (val answer = indexAnswer(now)) {
+            is IndexAnswer.Listed -> answer.index
+            IndexAnswer.Missing -> {
                 memory.recordFetch(city, month, now, etag = null)
                 return false
             }
-            Got.NotModified, Got.Error -> return false
+            IndexAnswer.Retry -> return false
         }
         if (month !in index[city].orEmpty()) {
             memory.recordFetch(city, month, now, etag = null)
@@ -111,6 +136,10 @@ class MenuRepository(
                     return false
                 }
                 write(file(city, month), r.text)
+                synchronized(localMemo) {
+                    memoVersion++ // what [local] remembered is out of date
+                    localMemo.remove(city to month)
+                }
                 memory.recordFetch(city, month, now, r.etag)
                 true
             }
@@ -124,6 +153,28 @@ class MenuRepository(
             }
             Got.Error -> false
         }
+    }
+
+    private sealed interface IndexAnswer {
+        data class Listed(val index: Map<String, Set<YearMonth>>) : IndexAnswer
+
+        /** 404 or too large: there is no usable index (yet). */
+        data object Missing : IndexAnswer
+
+        /** Network trouble or not an index at all (e.g. a login page): ask again later. */
+        data object Retry : IndexAnswer
+    }
+
+    /** `index.json`, asked for at most once a day by this process (definite answers only). */
+    private suspend fun indexAnswer(now: LocalDate): IndexAnswer {
+        indexMemo?.let { (day, answer) -> if (day == now) return answer }
+        val answer = when (val r = get(baseUrl.resolve("index.json")!!, etag = null)) {
+            is Got.Text -> MenuIndex.parse(r.text)?.let { IndexAnswer.Listed(it) } ?: return IndexAnswer.Retry
+            Got.NotFound, Got.TooLarge -> IndexAnswer.Missing
+            Got.NotModified, Got.Error -> return IndexAnswer.Retry
+        }
+        indexMemo = now to answer
+        return answer
     }
 
     private sealed interface Got {
@@ -151,6 +202,21 @@ class MenuRepository(
                 }
                 else -> Got.Error // 3xx (redirects are not followed), 429, 5xx ...
             }
+        }
+    }
+
+    /** Deletes the temp files a crash may have left behind; once per process, before the first read or write. */
+    private fun sweepOnce() {
+        synchronized(this) {
+            if (swept) return
+            swept = true
+        }
+        try {
+            dir.listFiles()?.forEach { sub ->
+                sub.listFiles { f -> f.name.startsWith("menu-") && f.name.endsWith(".tmp") }?.forEach { it.delete() }
+            }
+        } catch (e: SecurityException) {
+            // nothing to clean then
         }
     }
 
@@ -189,11 +255,9 @@ class MenuRepository(
         const val HOST = "raw.githubusercontent.com"
         const val BASE_URL = "https://raw.githubusercontent.com/yYusufAk/yurtnet/main/menus/"
         const val USER_AGENT = "YurtNet"
-        const val MAX_BYTES = 1024L * 1024
+        const val MAX_BYTES = 256L * 1024
 
-        private val KEY = Regex("[a-z]{2,30}")
-
-        /** Keys name files and URL parts: only what [io.github.yyusufak.yurtnet.core.Cities] can produce passes. */
-        fun validKey(city: String): Boolean = KEY.matches(city)
+        /** Keys name files and URL parts: only what [Cities] can produce passes (so never a path or a query). */
+        fun validKey(city: String): Boolean = Cities.byKey(city) != null
     }
 }

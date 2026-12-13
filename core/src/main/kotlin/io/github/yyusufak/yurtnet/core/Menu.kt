@@ -34,7 +34,9 @@ fun dinnerPreview(menu: MonthMenu?, date: LocalDate): List<String> =
 /**
  * Reads one month file of a city (`menus/<yyyy-MM>/<city>.json`, see menus/README.md). Uses kotlinx-serialization's
  * element API, so no generated serializers are needed. Garbage or a file without city/month/days gives null; a
- * single broken day is skipped, as is a day outside the file's month. Nothing here throws.
+ * single broken day is skipped, as is a day outside the file's month. Sizes are capped: at most [MAX_ITEMS] items per
+ * meal (the rest is dropped), [MAX_CHOICES] choices per item (the rest is dropped) and [MAX_CHARS] characters per
+ * string (cut off). Nothing here throws.
  */
 object MenuParser {
     fun parse(json: String): MonthMenu? {
@@ -78,11 +80,12 @@ object MenuParser {
         val array = items as? JsonArray ?: return INVALID
         val parsed = ArrayList<List<String>>()
         for (item in array) {
+            if (parsed.size >= MAX_ITEMS) break // the rest is dropped
             val choices = when (item) {
                 is JsonPrimitive -> if (item.isString) listOf(item.content) else return INVALID
-                is JsonArray -> item.map { choice -> (choice as? JsonPrimitive)?.takeIf { it.isString }?.content ?: return INVALID }
+                is JsonArray -> item.take(MAX_CHOICES).map { choice -> (choice as? JsonPrimitive)?.takeIf { it.isString }?.content ?: return INVALID }
                 else -> return INVALID
-            }.map { it.trim() }.filter { it.isNotEmpty() }
+            }.map { it.trim().take(MAX_CHARS) }.filter { it.isNotEmpty() }
             if (choices.isNotEmpty()) parsed += choices
         }
         if (parsed.isEmpty()) return null
@@ -91,6 +94,11 @@ object MenuParser {
     }
 
     private val INVALID = Meal(emptyList(), null)
+
+    /** Caps that keep a hostile or broken file from filling the screen: items per meal, choices per item, characters per string. */
+    const val MAX_ITEMS = 40
+    const val MAX_CHOICES = 10
+    const val MAX_CHARS = 120
 
     internal fun yearMonth(text: String): YearMonth? = try {
         YearMonth.parse(text)

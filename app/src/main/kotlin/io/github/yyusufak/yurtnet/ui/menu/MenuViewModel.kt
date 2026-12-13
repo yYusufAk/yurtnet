@@ -92,11 +92,14 @@ class MenuViewModel(
     /** The screen was opened (again): "today" may have moved on; someone who was looking at today follows it. */
     fun onOpen() {
         val now = clock()
-        if (now != _ui.value.today) requested.clear() // a new day: look for news again
+        // Asked for again on every opening: a refresh that failed (offline, GSBWIFI not logged in yet) is retried,
+        // one that succeeded is throttled by the repository (once a day).
+        requested.clear()
         _ui.update {
             if (it.today == now) it else it.copy(today = now, selected = if (it.selected == it.today) now else it.selected)
         }
         request(YearMonth.from(_ui.value.selected))
+        if (_ui.value.monthView) request(_ui.value.calendarMonth)
     }
 
     fun chooseCity(key: String) {
@@ -104,7 +107,7 @@ class MenuViewModel(
         viewModelScope.launch {
             try {
                 saveCity(key)
-                _ui.update { it.copy(changingCity = false) } // also when it is the same province: no new emission then
+                _ui.update { it.copy(changingCity = false, message = null) } // also when it is the same province: no new emission then
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -130,7 +133,6 @@ class MenuViewModel(
 
     fun goToday() {
         val now = clock()
-        if (now != _ui.value.today) requested.clear() // a new day: look for news again
         _ui.update { it.copy(today = now) }
         selectDate(now)
     }

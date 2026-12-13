@@ -310,8 +310,9 @@ class MainActivity : ComponentActivity() {
                     menu = { onBack ->
                         val menuVm = menu
                         val menuState by menuVm.ui.collectAsStateWithLifecycle()
-                        // "Today" may have moved on since the view model was made.
-                        LaunchedEffect(Unit) { menuVm.onOpen() }
+                        // On entering and on every return from the background: "today" may have moved on (midnight),
+                        // and a refresh that failed earlier (offline, not logged in to GSBWIFI yet) is tried again.
+                        LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { menuVm.onOpen() }
                         MenuScreen(
                             state = menuState,
                             onBack = onBack,
@@ -326,6 +327,7 @@ class MainActivity : ComponentActivity() {
                             onChooseCity = menuVm::chooseCity,
                             onChangeCity = menuVm::changeCity,
                             onCancelChangeCity = menuVm::cancelChangeCity,
+                            onDismissMessage = menuVm::dismissMessage,
                         )
                     },
                 )

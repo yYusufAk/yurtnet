@@ -1,28 +1,28 @@
 {
   "city": "ankara",
   "month": "2026-12",
-  "source": "test fixture (not real menu data, except the 13th, copied from the research report)",
+  "source": "synthetic test fixture, not real menu data",
   "updated": "2026-12-11",
   "days": {
     "2026-12-13": {
-      "breakfast": ["Sucuklu Omlet", "Patates Kroket", "Mozaik Kek", "Beyaz Peynir", "Siyah / Yeşil Zeytin", "500 ml Su", "Çeyrek Ekmek"],
+      "breakfast": ["Örnek Omlet", "Örnek Kroket", "Örnek Kek", "Örnek Peynir", "Örnek Zeytin", "Örnek İçecek", "Örnek Ekmek"],
       "dinner": [
-        ["Domates Çorbası", "Toyga Çorbası"],
-        ["Orman Kebabı", "Kuşbaşı Tavuk Tava", "Bezelye Yemeği"],
-        ["Tereyağlı Şehriyeli Pirinç Pilavı"],
-        ["Pembe Sultan"],
-        ["500 ml Su"],
-        ["Çeyrek Ekmek"]
+        ["Örnek Çorba A", "Örnek Çorba B"],
+        ["Örnek Ana Yemek A", "Örnek Ana Yemek B", "Örnek Ana Yemek C"],
+        ["Örnek Pilav"],
+        ["Örnek Tatlı"],
+        ["Örnek İçecek"],
+        ["Örnek Ekmek"]
       ],
       "kcal": {"breakfast": null, "dinner": null}
     },
     "2026-12-14": {
-      "breakfast": ["Haşlanmış Yumurta", ["Simit", "Poğaça"], "Krem Peynir"],
-      "dinner": ["Ezogelin Çorba", ["Makarna", "Pilav"], "Karışık Salata"],
+      "breakfast": ["Örnek Yumurta", ["Örnek Simit", "Örnek Poğaça"], "Örnek Krem Peynir"],
+      "dinner": ["Örnek Çorba", ["Örnek Makarna", "Örnek Pilav"], "Örnek Salata"],
       "kcal": {"breakfast": 620, "dinner": 910}
     },
     "2026-12-15": {
-      "breakfast": ["Kaşarlı Omlet", "Dere Otlu Poğaça"]
+      "breakfast": ["Örnek Omlet", "Örnek Poğaça"]
     }
   }
 }

@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -28,7 +27,12 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material3.Card
+import androidx.compose.material3.Icon
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -60,7 +64,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import io.github.yyusufak.yurtnet.R
 import io.github.yyusufak.yurtnet.core.Cities
 import io.github.yyusufak.yurtnet.core.Meal
@@ -94,6 +97,7 @@ fun MenuScreen(
     onChooseCity: (String) -> Unit,
     onChangeCity: () -> Unit,
     onCancelChangeCity: () -> Unit,
+    onDismissMessage: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     // Back steps out of the picker (when it was opened over a chosen city) and of the calendar first.
@@ -132,6 +136,7 @@ fun MenuScreen(
                     onChoose = onChooseCity,
                     onCancel = if (state.changingCity) onCancelChangeCity else null,
                     message = state.message,
+                    onDismissMessage = onDismissMessage,
                 )
                 state.monthView -> MonthView(state, onPreviousMonth, onNextMonth, onPickDay, onChangeCity)
                 else -> DayView(state, onPreviousDay, onNextDay, onToday, onChangeCity)
@@ -183,7 +188,7 @@ private fun DayView(
     ) {
         CityLine(state.city?.name.orEmpty(), onChangeCity)
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            ArrowButton("‹", stringResource(R.string.menu_prev_day), onPreviousDay)
+            ArrowButton(false, stringResource(R.string.menu_prev_day), onPreviousDay)
             Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(
                     DayTitle.format(state.selected),
@@ -195,7 +200,7 @@ private fun DayView(
                     style = MaterialTheme.typography.bodyMedium,
                 )
             }
-            ArrowButton("›", stringResource(R.string.menu_next_day), onNextDay)
+            ArrowButton(true, stringResource(R.string.menu_next_day), onNextDay)
         }
         OutlinedButton(
             onClick = onToday,
@@ -228,13 +233,21 @@ private fun CityLine(cityName: String, onChangeCity: () -> Unit) {
     TextButton(
         onClick = onChangeCity,
         modifier = Modifier.semantics { contentDescription = description },
-    ) { Text("$cityName ▾") }
+    ) {
+        Text(cityName, Modifier.clearAndSetSemantics { })
+        Icon(Icons.Filled.ArrowDropDown, contentDescription = null)
+    }
 }
 
 @Composable
-private fun ArrowButton(glyph: String, description: String, onClick: () -> Unit) {
+private fun ArrowButton(forward: Boolean, description: String, onClick: () -> Unit) {
+    // The icon carries no description of its own; the button says what it does.
     IconButton(onClick = onClick, modifier = Modifier.semantics { contentDescription = description }) {
-        Text(glyph, fontSize = 32.sp, modifier = Modifier.clearAndSetSemantics { })
+        Icon(
+            if (forward) Icons.AutoMirrored.Filled.KeyboardArrowRight else Icons.AutoMirrored.Filled.KeyboardArrowLeft,
+            contentDescription = null,
+            modifier = Modifier.size(32.dp),
+        )
     }
 }
 
@@ -306,7 +319,7 @@ private fun MonthView(
     ) {
         CityLine(state.city?.name.orEmpty(), onChangeCity)
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            ArrowButton("‹", stringResource(R.string.menu_prev_month), onPreviousMonth)
+            ArrowButton(false, stringResource(R.string.menu_prev_month), onPreviousMonth)
             Text(
                 MonthTitle.format(month).replaceFirstChar { it.titlecase(Turkish) },
                 Modifier.weight(1f),
@@ -314,7 +327,7 @@ private fun MonthView(
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.SemiBold,
             )
-            ArrowButton("›", stringResource(R.string.menu_next_month), onNextMonth)
+            ArrowButton(true, stringResource(R.string.menu_next_month), onNextMonth)
         }
         Row(Modifier.fillMaxWidth()) {
             DayOfWeek.entries.forEach { dow ->
@@ -343,7 +356,7 @@ private fun MonthView(
 @Composable
 private fun DayCell(date: LocalDate?, state: MenuUiState, onPick: (LocalDate) -> Unit, modifier: Modifier) {
     if (date == null) {
-        Box(modifier.aspectRatio(1f))
+        Box(modifier.heightIn(min = 52.dp))
         return
     }
     val hasMenu = state.hasMenu(date)
@@ -355,7 +368,8 @@ private fun DayCell(date: LocalDate?, state: MenuUiState, onPick: (LocalDate) ->
     val primary = MaterialTheme.colorScheme.primary
     Box(
         modifier
-            .aspectRatio(1f)
+            // 52 dp minus the 2 dp frame leaves a 48 dp touch height; the width is a seventh of the screen.
+            .heightIn(min = 52.dp)
             .padding(2.dp)
             .clip(RoundedCornerShape(10.dp))
             .background(if (selected) primary else MaterialTheme.colorScheme.surface)
@@ -389,7 +403,12 @@ private fun DayCell(date: LocalDate?, state: MenuUiState, onPick: (LocalDate) ->
 }
 
 @Composable
-private fun CityPicker(onChoose: (String) -> Unit, onCancel: (() -> Unit)?, @StringRes message: Int?) {
+private fun CityPicker(
+    onChoose: (String) -> Unit,
+    onCancel: (() -> Unit)?,
+    @StringRes message: Int?,
+    onDismissMessage: () -> Unit,
+) {
     var query by rememberSaveable { mutableStateOf("") }
     val matches = remember(query) { Cities.search(query) }
     Column(Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -405,7 +424,10 @@ private fun CityPicker(onChoose: (String) -> Unit, onCancel: (() -> Unit)?, @Str
         }
         OutlinedTextField(
             value = query,
-            onValueChange = { query = it },
+            onValueChange = {
+                query = it
+                if (message != null) onDismissMessage() // typing is the user moving on from the error
+            },
             label = { Text(stringResource(R.string.menu_city_search)) },
             singleLine = true,
             modifier = Modifier.fillMaxWidth(),

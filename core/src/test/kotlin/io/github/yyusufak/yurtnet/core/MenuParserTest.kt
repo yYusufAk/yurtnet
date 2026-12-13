@@ -25,14 +25,14 @@ class MenuParserTest {
 
         val d13 = menu.days.getValue(LocalDate.of(2026, 12, 13))
         assertEquals(7, d13.breakfast!!.items.size)
-        assertEquals(listOf("Sucuklu Omlet"), d13.breakfast!!.items[0])
-        assertEquals(listOf("Domates Çorbası", "Toyga Çorbası"), d13.dinner!!.items[0])
-        assertEquals(listOf("Orman Kebabı", "Kuşbaşı Tavuk Tava", "Bezelye Yemeği"), d13.dinner!!.items[1])
+        assertEquals(listOf("Örnek Omlet"), d13.breakfast!!.items[0])
+        assertEquals(listOf("Örnek Çorba A", "Örnek Çorba B"), d13.dinner!!.items[0])
+        assertEquals(listOf("Örnek Ana Yemek A", "Örnek Ana Yemek B", "Örnek Ana Yemek C"), d13.dinner!!.items[1])
 
         // A plain string and an inner list in the same array.
         val d14 = menu.days.getValue(LocalDate.of(2026, 12, 14))
-        assertEquals(listOf(listOf("Haşlanmış Yumurta"), listOf("Simit", "Poğaça"), listOf("Krem Peynir")), d14.breakfast!!.items)
-        assertEquals(listOf(listOf("Ezogelin Çorba"), listOf("Makarna", "Pilav"), listOf("Karışık Salata")), d14.dinner!!.items)
+        assertEquals(listOf(listOf("Örnek Yumurta"), listOf("Örnek Simit", "Örnek Poğaça"), listOf("Örnek Krem Peynir")), d14.breakfast!!.items)
+        assertEquals(listOf(listOf("Örnek Çorba"), listOf("Örnek Makarna", "Örnek Pilav"), listOf("Örnek Salata")), d14.dinner!!.items)
     }
 
     @Test fun badDaySkipped() {
@@ -96,6 +96,22 @@ class MenuParserTest {
         assertEquals(listOf(listOf("A"), listOf("B")), menu.days.getValue(LocalDate.of(2026, 12, 1)).breakfast!!.items)
     }
 
+    @Test fun sizesAreCapped() {
+        val manyItems = (1..100).joinToString(",") { """"item$it"""" }
+        val manyChoices = (1..30).joinToString(",") { """"c$it"""" }
+        val long = "x".repeat(500)
+        val menu = MenuParser.parse(
+            file(""""2026-12-01":{"breakfast":[$manyItems],"dinner":[[$manyChoices],"$long"]}"""),
+        )!!
+        val day = menu.days.getValue(LocalDate.of(2026, 12, 1))
+        assertEquals(MenuParser.MAX_ITEMS, day.breakfast!!.items.size)
+        assertEquals("item1", day.breakfast!!.items.first().single())
+        assertEquals("item${MenuParser.MAX_ITEMS}", day.breakfast!!.items.last().single())
+        assertEquals(MenuParser.MAX_CHOICES, day.dinner!!.items[0].size)
+        assertEquals("c1", day.dinner!!.items[0].first())
+        assertEquals(MenuParser.MAX_CHARS, day.dinner!!.items[1].single().length)
+    }
+
     @Test fun cityIsLowercasedAndSourceOptional() {
         val menu = MenuParser.parse("""{"city":"Ankara","month":"2026-12","days":{}}""")!!
         assertEquals("ankara", menu.city)
@@ -106,14 +122,14 @@ class MenuParserTest {
     @Test fun mealLabelsJoinChoices() {
         val menu = MenuParser.parse(fixture())!!
         val dinner = menu.days.getValue(LocalDate.of(2026, 12, 13)).dinner!!
-        assertEquals("Domates Çorbası / Toyga Çorbası", dinner.labels()[0])
-        assertEquals("Pembe Sultan", dinner.labels()[3])
+        assertEquals("Örnek Çorba A / Örnek Çorba B", dinner.labels()[0])
+        assertEquals("Örnek Tatlı", dinner.labels()[3])
     }
 
     @Test fun previewShowsFirstTwoDinnerItemsOrNothing() {
         val menu = MenuParser.parse(fixture())!!
         assertEquals(
-            listOf("Domates Çorbası / Toyga Çorbası", "Orman Kebabı / Kuşbaşı Tavuk Tava / Bezelye Yemeği"),
+            listOf("Örnek Çorba A / Örnek Çorba B", "Örnek Ana Yemek A / Örnek Ana Yemek B / Örnek Ana Yemek C"),
             dinnerPreview(menu, LocalDate.of(2026, 12, 13)),
         )
         assertTrue(dinnerPreview(menu, LocalDate.of(2026, 12, 15)).isEmpty()) // no dinner that day
