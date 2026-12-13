@@ -1,6 +1,7 @@
 package io.github.yyusufak.yurtnet.core
 
 import java.time.LocalDate
+import java.util.Locale
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -57,5 +58,11 @@ class WidgetFormatTest {
 
     @Test fun valueWithoutLabel() {
         assertEquals("12,4 / 32 GB", widgetValue(pkg(PackageType.TOTAL, 32 * 1024.0, 12.4 * 1024)))
+    }
+
+    @Test fun englishLocaleUsesADecimalPoint() {
+        assertEquals("Total 12.4 / 32 GB", widgetLine("Total", pkg(PackageType.TOTAL, 32 * 1024.0, 12.4 * 1024), Locale.US))
+        assertEquals("Total 0.5 / 1.5 GB", widgetLine("Total", pkg(PackageType.TOTAL, 1536.0, 512.0), Locale.ENGLISH))
+        assertEquals("12.4 / 32 GB", widgetValue(pkg(PackageType.TOTAL, 32 * 1024.0, 12.4 * 1024), Locale.US))
     }
 }

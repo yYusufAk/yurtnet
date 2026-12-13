@@ -72,6 +72,7 @@ class QuotaWidget : GlanceAppWidget() {
             total = context.getString(R.string.widget_label_total),
             social = context.getString(R.string.widget_label_social),
             progressDescription = { line, percent -> context.getString(R.string.widget_progress_description, line, percent) },
+            locale = context.resources.configuration.locales[0],
         )
         val timeFormat = DateFormat.getTimeFormat(context) // follows the phone's 12/24 hour setting
         val live = widgetUiFlow(

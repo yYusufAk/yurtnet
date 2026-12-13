@@ -27,6 +27,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -40,12 +41,10 @@ import io.github.yyusufak.yurtnet.R
 import io.github.yyusufak.yurtnet.core.ActivityRow
 import io.github.yyusufak.yurtnet.core.formatDuration
 import io.github.yyusufak.yurtnet.core.formatMegabytes
+import io.github.yyusufak.yurtnet.ui.currentLocale
+import io.github.yyusufak.yurtnet.ui.durationUnits
 import io.github.yyusufak.yurtnet.ui.theme.YurtNetTheme
 import java.time.format.DateTimeFormatter
-import java.util.Locale
-
-private val TimeFormat: DateTimeFormatter =
-    DateTimeFormatter.ofPattern("d MMM yyyy HH:mm", Locale.forLanguageTag("tr-TR"))
 
 @Composable
 fun ActivityScreen(
@@ -137,18 +136,20 @@ private fun ShowEmptyToggle(checked: Boolean, onChange: (Boolean) -> Unit) {
 
 @Composable
 private fun ActivityRowCard(row: ActivityRow, open: Boolean) {
-    val time = TimeFormat.format(row.loginTime)
+    val locale = currentLocale()
+    val time = remember(locale) { DateTimeFormatter.ofPattern("d MMM yyyy HH:mm", locale) }.format(row.loginTime)
     val transfer = stringResource(
         R.string.activity_transfer,
-        formatMegabytes(row.downloadMb.toDouble()),
-        formatMegabytes(row.uploadMb.toDouble()),
+        formatMegabytes(row.downloadMb.toDouble(), locale),
+        formatMegabytes(row.uploadMb.toDouble(), locale),
     )
     val transferDescription = stringResource(
         R.string.activity_transfer_description,
-        formatMegabytes(row.downloadMb.toDouble()),
-        formatMegabytes(row.uploadMb.toDouble()),
+        formatMegabytes(row.downloadMb.toDouble(), locale),
+        formatMegabytes(row.uploadMb.toDouble(), locale),
     )
-    val duration = row.durationSec?.let(::formatDuration)
+    val units = durationUnits()
+    val duration = row.durationSec?.let { formatDuration(it, units) }
     Card(
         Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),

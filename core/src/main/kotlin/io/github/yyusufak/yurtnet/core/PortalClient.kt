@@ -149,7 +149,7 @@ class PortalClient(
         DeviceLimitParser.detect(page.body, page.url.encodedPath)?.let { return LoginResult.DeviceLimit(it.sessions) }
         return when (val state = parsePage(page)) {
             is PortalState.LoggedIn -> LoginResult.Success
-            PortalState.LoginRequired -> LoginResult.Rejected("Giriş yapılamadı")
+            PortalState.LoginRequired -> LoginResult.Rejected("")
             is PortalState.Unknown -> LoginResult.Error(IllegalStateException(state.reason))
             is PortalState.Unreachable -> LoginResult.Error(IllegalStateException(state.reason))
         }
@@ -192,7 +192,7 @@ class PortalClient(
         if (!endSucceeded(session.post(url, post.body))) return TakeOverResult.EndFailed
 
         // The other session closes with a delay (and single hops may fail meanwhile): retry in fresh sessions.
-        var last: LoginResult = LoginResult.Error(IllegalStateException("Giriş denenmedi"))
+        var last: LoginResult = LoginResult.Error(IllegalStateException("no login attempted"))
         var elapsed = 0L
         for (at in takeOverSchedule) {
             wait(at - elapsed)
@@ -255,7 +255,7 @@ class PortalClient(
         val doc = Jsoup.parse(html)
         val span = doc.select("span.myinfo").firstOrNull { it.attr("style").contains("red") }
             ?: doc.select("span.myinfo").firstOrNull { it.text().contains("yanlış", ignoreCase = true) }
-        return span?.text()?.trim()?.takeIf { it.isNotEmpty() } ?: "Giriş reddedildi"
+        return span?.text()?.trim()?.takeIf { it.isNotEmpty() } ?: "" // the portal said nothing: the UI then shows only its own (localized) "login rejected"
     }
 
     private suspend fun <T> io(onFailure: T, block: suspend () -> T): T = try {

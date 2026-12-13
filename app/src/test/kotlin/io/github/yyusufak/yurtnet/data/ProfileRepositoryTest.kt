@@ -42,7 +42,7 @@ class ProfileRepositoryTest {
         for (bad in listOf("1234567890", "123456789012", "1234567890a", "", "١٢٣٤٥٦٧٨٩٠١")) {
             val res = r.add("ev", bad, "pw")
             assertTrue("should fail: $bad", res.isFailure)
-            assertEquals("TC kimlik no 11 haneli olmalı", res.exceptionOrNull()?.message)
+            assertEquals("TC number must have 11 digits", res.exceptionOrNull()?.message)
         }
         assertTrue(r.profiles.value.isEmpty())
     }
@@ -50,7 +50,7 @@ class ProfileRepositoryTest {
     @Test fun addRejectsBlankPassword() = runTest {
         val res = repo().add("ev", "12345678901", "  ")
         assertTrue(res.isFailure)
-        assertEquals("Şifre boş olamaz", res.exceptionOrNull()?.message)
+        assertEquals("Password is blank", res.exceptionOrNull()?.message)
     }
 
     @Test fun roundTripsThroughCrypto() = runTest {

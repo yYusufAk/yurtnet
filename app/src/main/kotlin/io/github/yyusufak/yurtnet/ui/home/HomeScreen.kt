@@ -62,14 +62,12 @@ import io.github.yyusufak.yurtnet.core.QuotaPackage
 import io.github.yyusufak.yurtnet.core.formatDuration
 import io.github.yyusufak.yurtnet.core.formatMegabytes
 import io.github.yyusufak.yurtnet.ui.Route
+import io.github.yyusufak.yurtnet.ui.currentLocale
+import io.github.yyusufak.yurtnet.ui.durationUnits
 import io.github.yyusufak.yurtnet.ui.theme.YurtNetTheme
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
-import java.util.Locale
 import kotlinx.coroutines.delay
-
-private val DateFormat: DateTimeFormatter =
-    DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(Locale.forLanguageTag("tr-TR"))
 
 private val NavEntries = listOf(Route.PROFILES, Route.ACTIVITY, Route.QUALITY, Route.SETTINGS)
 
@@ -374,8 +372,10 @@ private fun QuotaCard(quota: QuotaPackage) {
     val colors = YurtNetTheme.colors
     val title = stringResource(if (quota.type == PackageType.TOTAL) R.string.quota_title_total else R.string.quota_title_social)
     val fraction = if (quota.totalMb > 0) (quota.remainingMb / quota.totalMb).toFloat().coerceIn(0f, 1f) else 0f
-    val remaining = stringResource(R.string.quota_remaining_of, formatMegabytes(quota.remainingMb), formatMegabytes(quota.totalMb))
-    val ends = stringResource(R.string.quota_ends, DateFormat.format(quota.end), formatDuration(quota.remainingTimeSec))
+    val locale = currentLocale()
+    val dateFormat = remember(locale) { DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(locale) }
+    val remaining = stringResource(R.string.quota_remaining_of, formatMegabytes(quota.remainingMb, locale), formatMegabytes(quota.totalMb, locale))
+    val ends = stringResource(R.string.quota_ends, dateFormat.format(quota.end), formatDuration(quota.remainingTimeSec, durationUnits()))
     val description = stringResource(R.string.quota_progress_description, remaining, (fraction * 100).toInt())
     Card(
         Modifier.fillMaxWidth(),
@@ -405,7 +405,7 @@ private fun UpdatedLine(updatedAtMs: Long) {
         if (seconds < 60) {
             stringResource(R.string.updated_just_now)
         } else {
-            stringResource(R.string.updated_ago, formatDuration(seconds))
+            stringResource(R.string.updated_ago, formatDuration(seconds, durationUnits()))
         },
         Modifier.fillMaxWidth(),
         textAlign = TextAlign.Center,

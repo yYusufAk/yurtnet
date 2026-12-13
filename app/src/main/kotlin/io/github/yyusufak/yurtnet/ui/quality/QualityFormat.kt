@@ -2,20 +2,28 @@ package io.github.yyusufak.yurtnet.ui.quality
 
 import java.time.Instant
 import java.time.ZoneId
+import java.text.NumberFormat
 import java.util.Locale
 
 private val Turkish: Locale = Locale.forLanguageTag("tr-TR")
 
 /**
- * A ratio (0..1) as a Turkish percentage, sign first: "%3", "%3,5", "%0,4"; one decimal below 10 %.
- * Between 0 and 0.1 % it reads "<%0,1" so a few failures never look like none.
+ * A ratio (0..1) as a percentage in the [locale]'s own notation: "%3", "%3,5", "%0,4" in Turkish (sign first),
+ * "3%", "3.5%", "0.4%" in English; one decimal below 10 %. Between 0 and 0.1 % it reads "<%0,1" / "<0.1%" so a few
+ * failures never look like none.
  */
-fun formatPercent(ratio: Double): String {
+fun formatPercent(ratio: Double, locale: Locale = Turkish): String {
     val pct = ratio * 100
-    if (pct > 0 && pct < 0.1) return "<%0,1"
-    if (pct >= 9.95) return "%" + String.format(Turkish, "%.0f", pct)
-    return "%" + String.format(Turkish, "%.1f", pct).removeSuffix(",0")
+    if (pct > 0 && pct < 0.1) return "<" + percent(0.001, 1, locale)
+    return percent(ratio, if (pct >= 9.95) 0 else 1, locale)
 }
+
+private fun percent(ratio: Double, decimals: Int, locale: Locale): String =
+    NumberFormat.getPercentInstance(locale).apply {
+        minimumFractionDigits = 0
+        maximumFractionDigits = decimals
+        roundingMode = java.math.RoundingMode.HALF_UP
+    }.format(ratio)
 
 /** The chart's top value: 50, 100, 200, 500, 1000, 2000, ... the smallest of these that holds [maxMs]. */
 fun niceAxisMax(maxMs: Int): Int {

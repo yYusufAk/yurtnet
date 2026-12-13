@@ -16,9 +16,9 @@ interface ProfileSource {
 
 /** Why [ProfileStore.add] failed; the UI maps each case to its own text. */
 sealed class ProfileException(message: String) : Exception(message) {
-    class InvalidTc : ProfileException("TC kimlik no 11 haneli olmalı")
-    class BlankPassword : ProfileException("Şifre boş olamaz")
-    class SaveFailed : ProfileException("Profil kaydedilemedi")
+    class InvalidTc : ProfileException("TC number must have 11 digits")
+    class BlankPassword : ProfileException("Password is blank")
+    class SaveFailed : ProfileException("Profile could not be saved")
 }
 
 /** [ProfileSource] plus the edits the profiles screen makes. */

@@ -50,6 +50,7 @@ import androidx.compose.ui.unit.sp
 import io.github.yyusufak.yurtnet.R
 import io.github.yyusufak.yurtnet.core.Bucket
 import io.github.yyusufak.yurtnet.core.QualityLog
+import io.github.yyusufak.yurtnet.ui.currentLocale
 import io.github.yyusufak.yurtnet.ui.theme.YurtNetTheme
 
 @Composable
@@ -140,14 +141,14 @@ private fun Banner(@StringRes message: Int) {
 }
 
 @Composable
-private fun daySummary(state: QualityUiState): String = when {
+private fun daySummary(state: QualityUiState, locale: java.util.Locale = currentLocale()): String = when {
     state.dayCount == 0 -> stringResource(R.string.quality_summary_day_none)
     state.dayMedianMs == null ->
-        stringResource(R.string.quality_summary_day_no_latency, formatPercent(state.dayFailures.toDouble() / state.dayCount))
+        stringResource(R.string.quality_summary_day_no_latency, formatPercent(state.dayFailures.toDouble() / state.dayCount, locale))
     else -> stringResource(
         R.string.quality_summary_day,
         state.dayMedianMs.toString(),
-        formatPercent(state.dayFailures.toDouble() / state.dayCount),
+        formatPercent(state.dayFailures.toDouble() / state.dayCount, locale),
     )
 }
 
@@ -195,7 +196,7 @@ private fun SummaryCard(state: QualityUiState) {
             Text(
                 stringResource(
                     R.string.quality_week_failed,
-                    formatPercent(state.weekFailures.toDouble() / state.weekCount),
+                    formatPercent(state.weekFailures.toDouble() / state.weekCount, currentLocale()),
                 ),
                 style = MaterialTheme.typography.bodyMedium,
             )

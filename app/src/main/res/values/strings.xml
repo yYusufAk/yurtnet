@@ -2,6 +2,12 @@
 <resources>
     <string name="app_name">YurtNet</string>
 
+    <!-- Süre birimleri (ör. "2 sa 13 dk") -->
+    <string name="duration_day">gün</string>
+    <string name="duration_hour">sa</string>
+    <string name="duration_minute">dk</string>
+    <string name="duration_second">sn</string>
+
     <!-- Durum şeridi -->
     <string name="status_connected">Bağlısın</string>
     <string name="status_login_required">Giriş yapılmadı</string>

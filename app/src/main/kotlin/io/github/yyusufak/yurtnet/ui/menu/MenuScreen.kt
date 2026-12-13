@@ -67,6 +67,7 @@ import androidx.compose.ui.unit.dp
 import io.github.yyusufak.yurtnet.R
 import io.github.yyusufak.yurtnet.core.Cities
 import io.github.yyusufak.yurtnet.core.Meal
+import io.github.yyusufak.yurtnet.ui.currentLocale
 import io.github.yyusufak.yurtnet.ui.theme.YurtNetTheme
 import java.time.DayOfWeek
 import java.time.LocalDate
@@ -75,9 +76,11 @@ import java.time.format.DateTimeFormatter
 import java.time.format.TextStyle
 import java.util.Locale
 
-private val Turkish: Locale = Locale.forLanguageTag("tr-TR")
-private val DayTitle: DateTimeFormatter = DateTimeFormatter.ofPattern("d MMMM yyyy", Turkish)
-private val MonthTitle: DateTimeFormatter = DateTimeFormatter.ofPattern("LLLL yyyy", Turkish)
+@Composable
+private fun dayTitle(locale: Locale): DateTimeFormatter = remember(locale) { DateTimeFormatter.ofPattern("d MMMM yyyy", locale) }
+
+@Composable
+private fun monthTitle(locale: Locale): DateTimeFormatter = remember(locale) { DateTimeFormatter.ofPattern("LLLL yyyy", locale) }
 
 /** Horizontal drag needed to change the day by swiping. */
 private val SwipeDistance = 72.dp
@@ -162,6 +165,7 @@ private fun DayView(
     onToday: () -> Unit,
     onChangeCity: () -> Unit,
 ) {
+    val locale = currentLocale()
     val previous by rememberUpdatedState(onPreviousDay)
     val next by rememberUpdatedState(onNextDay)
     val threshold = with(LocalDensity.current) { SwipeDistance.toPx() }
@@ -191,12 +195,12 @@ private fun DayView(
             ArrowButton(false, stringResource(R.string.menu_prev_day), onPreviousDay)
             Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(
-                    DayTitle.format(state.selected),
+                    dayTitle(locale).format(state.selected),
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.SemiBold,
                 )
                 Text(
-                    state.selected.dayOfWeek.getDisplayName(TextStyle.FULL, Turkish),
+                    state.selected.dayOfWeek.getDisplayName(TextStyle.FULL, locale),
                     style = MaterialTheme.typography.bodyMedium,
                 )
             }
@@ -312,6 +316,7 @@ private fun MonthView(
     onPickDay: (LocalDate) -> Unit,
     onChangeCity: () -> Unit,
 ) {
+    val locale = currentLocale()
     val month = state.calendarMonth
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp),
@@ -321,7 +326,7 @@ private fun MonthView(
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             ArrowButton(false, stringResource(R.string.menu_prev_month), onPreviousMonth)
             Text(
-                MonthTitle.format(month).replaceFirstChar { it.titlecase(Turkish) },
+                monthTitle(locale).format(month).replaceFirstChar { it.titlecase(locale) },
                 Modifier.weight(1f),
                 textAlign = TextAlign.Center,
                 style = MaterialTheme.typography.titleMedium,
@@ -332,7 +337,7 @@ private fun MonthView(
         Row(Modifier.fillMaxWidth()) {
             DayOfWeek.entries.forEach { dow ->
                 Text(
-                    dow.getDisplayName(TextStyle.SHORT, Turkish),
+                    dow.getDisplayName(TextStyle.SHORT, locale),
                     Modifier.weight(1f),
                     textAlign = TextAlign.Center,
                     maxLines = 1,
@@ -363,7 +368,7 @@ private fun DayCell(date: LocalDate?, state: MenuUiState, onPick: (LocalDate) ->
     val selected = date == state.selected
     val label = stringResource(
         if (hasMenu) R.string.menu_cell_with_menu else R.string.menu_cell_without_menu,
-        DayTitle.format(date),
+        dayTitle(currentLocale()).format(date),
     )
     val primary = MaterialTheme.colorScheme.primaryContainer
     Box(

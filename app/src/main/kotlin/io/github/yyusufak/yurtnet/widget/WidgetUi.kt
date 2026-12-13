@@ -1,5 +1,6 @@
 package io.github.yyusufak.yurtnet.widget
 
+import io.github.yyusufak.yurtnet.core.DefaultFormatLocale
 import io.github.yyusufak.yurtnet.core.PackageType
 import io.github.yyusufak.yurtnet.core.PortalState
 import io.github.yyusufak.yurtnet.core.QuotaPackage
@@ -15,6 +16,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.transformLatest
+import java.util.Locale
 
 /** What the widget reads from disk: the cached quota, when it was fetched, and whether the profile is locked. */
 internal data class WidgetCache(val quotas: List<QuotaPackage>, val atMs: Long, val locked: Boolean)
@@ -75,6 +77,8 @@ internal class WidgetLabels(
     val social: String,
     /** (line, percent left) -> spoken description of the progress bar. */
     val progressDescription: (String, Int) -> String,
+    /** The language the numbers are written in (decimal comma or point). */
+    val locale: Locale = DefaultFormatLocale,
 )
 
 internal sealed interface WidgetUi {
@@ -106,9 +110,9 @@ internal fun buildWidgetUi(
     if (cache == null || cache.quotas.isEmpty()) return WidgetUi.Empty
     // Total first, then social media; a package the portal did not send is simply not drawn.
     val lines = cache.quotas.sortedBy { if (it.type == PackageType.TOTAL) 0 else 1 }.map { pkg ->
-        val text = widgetLine(if (pkg.type == PackageType.TOTAL) labels.total else labels.social, pkg)
+        val text = widgetLine(if (pkg.type == PackageType.TOTAL) labels.total else labels.social, pkg, labels.locale)
         val fraction = quotaFraction(pkg)
-        WidgetUi.Line(text, widgetValue(pkg), fraction, labels.progressDescription(text, (fraction * 100).toInt()))
+        WidgetUi.Line(text, widgetValue(pkg, labels.locale), fraction, labels.progressDescription(text, (fraction * 100).toInt()))
     }
     return WidgetUi.Quota(lines, formatTime(cache.atMs), cache.locked, status, widgetChip(conn.state, nowMs - conn.atMs, status, cache.locked, nowMs - cache.atMs))
 }
