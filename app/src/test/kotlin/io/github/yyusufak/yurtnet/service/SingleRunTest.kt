@@ -37,6 +37,27 @@ class SingleRunTest {
         assertEquals(listOf("old:start", "old:login-recorded", "new:start"), log)
     }
 
+    @Test fun startIfIdleAlsoWaitsForACancelledButStillFinishingRun() = runTest {
+        val run = SingleRun(CoroutineScope(StandardTestDispatcher(testScheduler)))
+        val log = mutableListOf<String>()
+        run.startIfIdle {
+            withContext(NonCancellable) { // login in flight, marker live
+                delay(1_000)
+                log += "old:login-recorded"
+            }
+        }
+        runCurrent()
+        run.cancel()
+        runCurrent()
+        assertFalse(run.isActive) // cancelled: an isActive check alone would call this idle
+        run.startIfIdle { log += "new:start" }
+        advanceTimeBy(500)
+        runCurrent()
+        assertTrue(log.isEmpty()) // new run must wait for the old one's non-cancellable section
+        advanceUntilIdle()
+        assertEquals(listOf("old:login-recorded", "new:start"), log)
+    }
+
     @Test fun startIfIdleDoesNotStartASecondLoop() = runTest {
         val run = SingleRun(CoroutineScope(StandardTestDispatcher(testScheduler)))
         var starts = 0

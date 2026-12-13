@@ -14,10 +14,24 @@ class SingleRun(private val scope: CoroutineScope) {
 
     val isActive: Boolean @Synchronized get() = job?.isActive == true
 
-    /** Starts [block] unless one is already running. */
+    /**
+     * Starts [block] unless one is already running. A previous body that was cancelled but is still finishing
+     * (not [Job.isActive] any more) is waited for first, so safety does not depend on callers using [replace].
+     */
     @Synchronized
     fun startIfIdle(block: suspend () -> Unit) {
-        if (job?.isActive != true) job = scope.launch { block() }
+        val old = job
+        if (old?.isActive == true) return
+        job = scope.launch {
+            old?.join()
+            block()
+        }
+    }
+
+    /** Cancels the running body without starting another. */
+    @Synchronized
+    fun cancel() {
+        job?.cancel()
     }
 
     /** Cancels the running body (if any), waits for it to finish, then runs [block]. */

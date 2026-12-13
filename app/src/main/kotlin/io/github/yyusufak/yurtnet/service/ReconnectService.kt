@@ -105,7 +105,6 @@ class ReconnectService : Service() {
         stopping = true
         if (!stopSelfResult(lastStartId)) {
             stopping = false
-            clearWatchers()
             // Never two loops, and the new run starts only after the old one is completely done (a login in
             // flight still holds its pending marker, which the new run must not mistake for a stale one).
             runner.replace { run() }
@@ -145,6 +144,10 @@ class ReconnectService : Service() {
             throw e
         } catch (e: Exception) {
             finish() // fail closed: an unreadable store or Keystore never leads to a login
+        } finally {
+            // A run owns the watchers it registered: they go when it ends, before any successor starts
+            // (SingleRun joins), so a cancelled run cannot leave or re-register one behind a newer run.
+            clearWatchers()
         }
     }
 
