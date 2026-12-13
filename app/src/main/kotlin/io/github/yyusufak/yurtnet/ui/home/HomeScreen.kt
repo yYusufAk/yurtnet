@@ -370,7 +370,13 @@ private fun QuotaSection(quotas: List<QuotaPackage>, updatedAtMs: Long?, cacheLo
 @Composable
 private fun QuotaCard(quota: QuotaPackage) {
     val colors = YurtNetTheme.colors
-    val title = stringResource(if (quota.type == PackageType.TOTAL) R.string.quota_title_total else R.string.quota_title_social)
+    val title = stringResource(
+        when (quota.type) {
+            PackageType.TOTAL -> R.string.quota_title_total
+            PackageType.SOCIAL_MEDIA -> R.string.quota_title_social
+            PackageType.OTHER -> R.string.quota_title_other
+        },
+    )
     val fraction = if (quota.totalMb > 0) (quota.remainingMb / quota.totalMb).toFloat().coerceIn(0f, 1f) else 0f
     val locale = currentLocale()
     val dateFormat = remember(locale) { DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(locale) }

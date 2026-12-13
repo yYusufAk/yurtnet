@@ -150,7 +150,9 @@ class PortalClient(
         return when (val state = parsePage(page)) {
             is PortalState.LoggedIn -> LoginResult.Success
             PortalState.LoginRequired -> LoginResult.Rejected("")
-            is PortalState.Unknown -> LoginResult.Error(IllegalStateException(state.reason))
+            // The quota could not be read, yet this is the logged-in home page: the login worked.
+            is PortalState.Unknown ->
+                if (HomePageParser.isHomePage(page.body)) LoginResult.Success else LoginResult.Error(IllegalStateException(state.reason))
             is PortalState.Unreachable -> LoginResult.Error(IllegalStateException(state.reason))
         }
     }

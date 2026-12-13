@@ -35,6 +35,7 @@ object QuotaAlerts {
                     if (key(kind, q) in sent || key(AlertKind.GENERAL_95, q) in sent) continue
                     result += QuotaAlert(kind, key(kind, q))
                 }
+                PackageType.OTHER -> Unit // no alert for a package that is not known by name
                 PackageType.SOCIAL_MEDIA -> {
                     if (q.remainingMb <= 0.0 && key(AlertKind.SOCIAL_EMPTY, q) !in sent) {
                         result += QuotaAlert(AlertKind.SOCIAL_EMPTY, key(AlertKind.SOCIAL_EMPTY, q))

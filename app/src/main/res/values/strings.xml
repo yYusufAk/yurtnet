@@ -53,6 +53,7 @@
     <!-- Kota -->
     <string name="quota_title_total">Toplam kota</string>
     <string name="quota_title_social">Sosyal medya</string>
+    <string name="quota_title_other">Diğer paket</string>
     <string name="quota_remaining_of">%1$s / %2$s kaldı</string>
     <string name="quota_ends">Bitiş %1$s · %2$s kaldı</string>
     <string name="quota_progress_description">%1$s, yüzde %2$d kaldı</string>
@@ -269,6 +270,7 @@
     <string name="widget_description">Kalan kotayı gösterir ve tek dokunuşla bağlanır</string>
     <string name="widget_label_total">Genel</string>
     <string name="widget_label_social">Sosyal</string>
+    <string name="widget_label_other">Diğer</string>
     <string name="widget_empty">Henüz veri yok — açmak için dokun</string>
     <string name="widget_connected">● Bağlı</string>
     <string name="widget_connecting">Bağlanıyor…</string>

@@ -75,6 +75,8 @@ internal fun chipAgeOutMs(conn: ConnSnapshot, cacheAtMs: Long?, nowMs: Long): Lo
 internal class WidgetLabels(
     val total: String,
     val social: String,
+    /** A package type the app does not know by name. */
+    val other: String = "",
     /** (line, percent left) -> spoken description of the progress bar. */
     val progressDescription: (String, Int) -> String,
     /** The language the numbers are written in (decimal comma or point). */
@@ -108,9 +110,14 @@ internal fun buildWidgetUi(
     nowMs: Long = 0L,
 ): WidgetUi {
     if (cache == null || cache.quotas.isEmpty()) return WidgetUi.Empty
-    // Total first, then social media; a package the portal did not send is simply not drawn.
-    val lines = cache.quotas.sortedBy { if (it.type == PackageType.TOTAL) 0 else 1 }.map { pkg ->
-        val text = widgetLine(if (pkg.type == PackageType.TOTAL) labels.total else labels.social, pkg, labels.locale)
+    // Total first, then social media, then any other package; a package the portal did not send is simply not drawn.
+    val lines = cache.quotas.sortedBy { it.type.ordinal }.map { pkg ->
+        val label = when (pkg.type) {
+            PackageType.TOTAL -> labels.total
+            PackageType.SOCIAL_MEDIA -> labels.social
+            PackageType.OTHER -> labels.other
+        }
+        val text = widgetLine(label, pkg, labels.locale)
         val fraction = quotaFraction(pkg)
         WidgetUi.Line(text, widgetValue(pkg, labels.locale), fraction, labels.progressDescription(text, (fraction * 100).toInt()))
     }

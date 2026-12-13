@@ -104,6 +104,31 @@ class PortalClientTest {
     }
 
     @Test
+    fun loginIsASuccessEvenWhenTheQuotaOfTheHomePageCannotBeRead() = runBlocking {
+        val broken = fixture("home_tr.html").replace("31.12.2026", "yarın")
+        server.enqueue(redirect("/"))
+        server.enqueue(MockResponse().setHeader("Content-Type", "text/html; charset=UTF-8").setBody(broken))
+
+        assertEquals(LoginResult.Success, portal.login("12345678901", "pw"))
+    }
+
+    @Test
+    fun loginWithAnUnknownPackageTypeIsASuccess() = runBlocking {
+        server.enqueue(redirect("/"))
+        server.enqueue(html("home_tr_unknown_package.html"))
+
+        assertEquals(LoginResult.Success, portal.login("12345678901", "pw"))
+    }
+
+    @Test
+    fun anUnreadableNonHomePageAfterLoginIsStillAnError() = runBlocking {
+        server.enqueue(redirect("/"))
+        server.enqueue(MockResponse().setHeader("Content-Type", "text/html; charset=UTF-8").setBody("<html><body>bakım</body></html>"))
+
+        assertTrue(portal.login("12345678901", "pw") is LoginResult.Error)
+    }
+
+    @Test
     fun stateParsesHomeAndLoginPage() = runBlocking {
         server.enqueue(html("home_tr.html"))
         server.enqueue(html("login_page.html"))

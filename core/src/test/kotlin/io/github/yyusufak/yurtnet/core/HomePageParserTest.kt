@@ -1,6 +1,7 @@
 package io.github.yyusufak.yurtnet.core
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.LocalDate
@@ -97,5 +98,41 @@ class HomePageParserTest {
     fun changedFieldValueIsUnknown() {
         val broken = fixture("home_tr.html").replace("31.12.2026", "yarın")
         assertTrue(HomePageParser.parse(broken) is PortalState.Unknown)
+    }
+
+    @Test
+    fun unknownPackageTypeIsKeptAsOtherAndTheKnownOnesStay() {
+        val state = loggedIn("home_tr_unknown_package.html")
+        assertEquals(3, state.quotas.size)
+        assertEquals(32768.0, state.quotas.of(PackageType.TOTAL).totalMb, 0.0)
+        assertEquals(5120.0, state.quotas.of(PackageType.SOCIAL_MEDIA).totalMb, 0.0)
+        val other = state.quotas.of(PackageType.OTHER)
+        assertEquals(2048.0, other.totalMb, 0.0)
+        assertEquals(1500.5, other.remainingMb, 0.0)
+    }
+
+    @Test
+    fun missingNameDoesNotBlankTheState() {
+        val state = loggedIn("home_tr_no_name.html")
+        assertEquals("", state.fullName)
+        assertEquals(2, state.quotas.size)
+    }
+
+    @Test
+    fun anUnreadablePackageIsSkippedWhileAnotherCanBeRead() {
+        // Only the social package loses its end date: the total one is still shown.
+        val html = fixture("home_tr.html").replaceFirst("31.12.2026", "yarın")
+        val state = HomePageParser.parse(html) as PortalState.LoggedIn
+        assertEquals(listOf(PackageType.TOTAL), state.quotas.map { it.type })
+    }
+
+    @Test
+    fun homePageIsRecognisedEvenWhenItsQuotaIsNot() {
+        assertTrue(HomePageParser.isHomePage(fixture("home_tr.html")))
+        val broken = fixture("home_tr.html").replace("31.12.2026", "yarın")
+        assertTrue(HomePageParser.parse(broken) is PortalState.Unknown)
+        assertTrue(HomePageParser.isHomePage(broken))
+        assertFalse(HomePageParser.isHomePage(fixture("login_page.html")))
+        assertFalse(HomePageParser.isHomePage(""))
     }
 }

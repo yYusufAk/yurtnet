@@ -75,6 +75,7 @@ class QuotaWidget : GlanceAppWidget() {
             val labels = WidgetLabels(
                 total = context.getString(R.string.widget_label_total),
                 social = context.getString(R.string.widget_label_social),
+                other = context.getString(R.string.widget_label_other),
                 progressDescription = { line, percent -> context.getString(R.string.widget_progress_description, line, percent) },
                 locale = context.resources.configuration.locales[0],
             )

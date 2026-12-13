@@ -2,7 +2,8 @@ package io.github.yyusufak.yurtnet.core
 
 import java.time.LocalDate
 
-enum class PackageType { TOTAL, SOCIAL_MEDIA }
+/** [OTHER]: a package type the app does not know by name; it is shown with a generic label and never alerts. */
+enum class PackageType { TOTAL, SOCIAL_MEDIA, OTHER }
 
 data class QuotaPackage(
     val type: PackageType,

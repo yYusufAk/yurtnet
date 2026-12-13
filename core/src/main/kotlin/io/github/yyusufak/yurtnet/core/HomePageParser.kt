@@ -47,16 +47,26 @@ object HomePageParser {
             }
         }
 
-        val fullName = doc.select("span.myinfo").map { clean(it.text()) }.firstOrNull { it.isNotEmpty() }
-            ?: return PortalState.Unknown("Ad soyad okunamadı")
+        // A missing name is not a reason to blank the state: the quota is what matters.
+        val fullName = doc.select("span.myinfo").map { clean(it.text()) }.firstOrNull { it.isNotEmpty() } ?: ""
 
         val groups = collectPackageFields(quotaBlock)
         if (groups.isEmpty()) return PortalState.Unknown("Kota paketi bulunamadı")
 
-        val packages = groups.map { fields ->
-            toPackage(fields) ?: return PortalState.Unknown("Kota alanı okunamadı: $fields")
-        }
+        // A package that cannot be read is left out; the state is Unknown only when none can be read.
+        val packages = groups.mapNotNull { toPackage(it) }
+        if (packages.isEmpty()) return PortalState.Unknown("Kota alanı okunamadı: ${groups.first()}")
         return PortalState.LoggedIn(fullName, packages)
+    }
+
+    /**
+     * True when [html] is the logged-in home page (it has the quota block), whether or not the quota in it can be
+     * read. A login that ended on such a page worked, whatever the parser makes of the quota. Never throws.
+     */
+    fun isHomePage(html: String): Boolean = try {
+        Jsoup.parse(html).getElementById("mainPanel:kotaDisplay") != null
+    } catch (e: Exception) {
+        false
     }
 
     /** Splits label/value rows into one field map per package; rows before the first "Paket Tipi" (session info) are skipped. */
@@ -80,7 +90,7 @@ object HomePageParser {
         val type = when (normalize(f[Field.TYPE] ?: return null)) {
             "toplam", "total" -> PackageType.TOTAL
             "sosyal medya", "social media" -> PackageType.SOCIAL_MEDIA
-            else -> return null
+            else -> PackageType.OTHER // an unknown package type is kept, with a generic label in the UI
         }
         return QuotaPackage(
             type = type,
