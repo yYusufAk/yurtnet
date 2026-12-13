@@ -75,6 +75,14 @@ class QualityLogTest {
         assertEquals(listOf(edge, fresh), QualityLog.prune(listOf(old, edge, fresh), now))
     }
 
+    @Test fun pruneDropsBucketsFromTheFuture() {
+        val now = 10 * 24 * hour
+        val soon = bucket(now + QualityLog.BUCKET_MS, 1, 0, 10) // the slice after the current one is tolerated
+        val future = bucket(now + QualityLog.BUCKET_MS + 1, 1, 0, 10)
+        val farFuture = bucket(now + 30 * 24 * hour, 1, 0, 10)
+        assertEquals(listOf(soon), QualityLog.prune(listOf(soon, future, farFuture), now))
+    }
+
     @Test fun mergeSameBucket() {
         val a = bucket(0, count = 3, failures = 0, median = 30, p90 = 40)
         val b = bucket(0, count = 1, failures = 0, median = 70, p90 = 70)

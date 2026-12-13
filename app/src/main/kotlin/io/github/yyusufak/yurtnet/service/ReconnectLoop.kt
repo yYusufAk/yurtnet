@@ -115,7 +115,9 @@ class ReconnectLoop(
             return StepResult.Continue // unknown this round, try again next time
         }
         val latency = if (result == Probe.Online) clock() - started else null
-        onSample(ProbeSample(wallClock(), latency))
+        // Online is a success with a latency; CaptivePortal counts as a failed probe (the internet was not
+        // reachable). NoWifi says nothing about the Wi-Fi's quality (there was none to measure), so it is not a sample.
+        if (result != Probe.NoWifi) onSample(ProbeSample(wallClock(), latency))
 
         val current = profile()
         if (seenProfile && current?.id != lastProfileId) {

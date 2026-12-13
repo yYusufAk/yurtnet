@@ -40,8 +40,12 @@ object QualityLog {
                 )
             }
 
-    /** Drops the slices that started more than [KEEP_MS] before [nowMs]. */
-    fun prune(buckets: List<Bucket>, nowMs: Long): List<Bucket> = buckets.filter { it.startMs >= nowMs - KEEP_MS }
+    /**
+     * Drops the slices that started more than [KEEP_MS] before [nowMs], and those that start more than one slice
+     * in its future (the clock was set back or a bad sample got in): they would otherwise never age out.
+     */
+    fun prune(buckets: List<Bucket>, nowMs: Long): List<Bucket> =
+        buckets.filter { it.startMs >= nowMs - KEEP_MS && it.startMs <= nowMs + BUCKET_MS }
 
     /**
      * Slices with the same start are combined, the result is sorted by start. Counts and failures add up.

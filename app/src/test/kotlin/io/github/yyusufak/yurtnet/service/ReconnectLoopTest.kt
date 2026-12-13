@@ -205,6 +205,7 @@ class ReconnectLoopTest {
         assertEquals(StepResult.Stop(LoopStop.LEFT_GSB), h.round(Probe.NoWifi))
         assertEquals(ServiceStatus.NotOnGsb, h.statuses.last())
         assertTrue(h.logins.isEmpty())
+        assertTrue("NoWifi is not a quality sample", h.samples.isEmpty())
     }
 
     @Test fun wrongCredentialsLocksAndStops() = runTest {

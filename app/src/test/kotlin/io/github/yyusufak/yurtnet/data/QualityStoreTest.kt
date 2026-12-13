@@ -116,6 +116,63 @@ class QualityStoreTest {
         assertEquals(null, b.p90Ms)
     }
 
+    @Test fun clockSetBackStillFlushes() = runTest {
+        val s = store()
+        s.record(Sample(now, 20))
+        now -= 3 * day // the user set the clock back
+        s.record(Sample(now, 30))
+        assertTrue("a backwards clock must not postpone the write forever", file().exists())
+    }
+
+    @Test fun bucketsFromTheFutureAreDropped() = runTest {
+        val s = store()
+        s.record(Sample(now + 30 * day, 10)) // wrong clock earlier
+        s.record(Sample(now, 20))
+        assertEquals(1, s.buckets().size)
+        s.flush()
+        assertEquals(1, store().buckets().size)
+    }
+
+    @Test fun corruptFileIsMovedAsideNotDestroyed() = runTest {
+        file().writeText("{not json")
+        val s = store()
+        assertTrue(s.buckets().isEmpty())
+        val bad = File(tmp.root, "quality.json.bad")
+        assertTrue(bad.exists())
+        assertEquals("{not json", bad.readText())
+        assertFalse(file().exists())
+    }
+
+    @Test fun unreadableFileIsNotOverwrittenUntilAReadSucceeds() = runTest {
+        // A good history on disk.
+        val first = store()
+        first.record(Sample(now, 20))
+        first.flush()
+        val before = file().readText()
+
+        var failing = true
+        val s = QualityStore(file(), clock = { now }, readText = { if (failing) throw java.io.IOException("busy") else it.readText() })
+        s.record(Sample(now + 1_000, 40))
+        s.flush()
+        assertEquals("the file stays untouched while it cannot be read", before, file().readText())
+        assertEquals(1, s.buckets().sumOf { it.count }) // memory still has the new sample
+
+        failing = false
+        s.flush()
+        assertEquals(2, store().buckets().sumOf { it.count }) // old history and new sample both survive
+    }
+
+    @Test fun clearFailsLoudlyWhenTheFileCannotBeRemoved() = runTest {
+        val dir = tmp.newFolder("quality.json")
+        File(dir, "child").writeText("x") // a non-empty directory cannot be deleted
+        val s = QualityStore(dir, clock = { now })
+        s.record(Sample(now, 20))
+        var failed = false
+        try { s.clear() } catch (e: IllegalStateException) { failed = true }
+        assertTrue(failed)
+        assertTrue(s.buckets().isEmpty())
+    }
+
     @Test fun unwritableFileKeepsDataInMemory() = runTest {
         val dirAsFile = tmp.newFolder("quality.json") // a directory where the file should go: every write fails
         val s = QualityStore(dirAsFile, clock = { now })

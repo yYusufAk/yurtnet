@@ -178,7 +178,6 @@
     <string name="quality_empty">Henüz ölçüm yok. Oto-bağlanma açıkken her 30 saniyede bir ölçülür.</string>
     <string name="quality_chart_title">Son 24 saat</string>
     <string name="quality_chart_legend">Çizgi: medyan gecikme, kırmızı çubuk: başarısız yoklama</string>
-    <string name="quality_chart_no_data">Son 24 saatte ölçüm yok</string>
     <string name="quality_summary_day">Son 24 saat: medyan %1$s ms, %%%2$s başarısız</string>
     <string name="quality_summary_day_no_latency">Son 24 saat: hiç yoklama başarılı olmadı, %%%1$s başarısız</string>
     <string name="quality_summary_day_none">Son 24 saatte ölçüm yok</string>

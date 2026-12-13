@@ -163,12 +163,11 @@ private fun ChartCard(state: QualityUiState) {
             Text(stringResource(R.string.quality_chart_title), style = MaterialTheme.typography.titleSmall)
             // The chart itself carries the description; the visible line must not be read out a second time.
             Text(summary, Modifier.clearAndSetSemantics { }, style = MaterialTheme.typography.bodyMedium)
-            if (state.dayBuckets.isEmpty()) {
-                Text(stringResource(R.string.quality_chart_no_data), style = MaterialTheme.typography.bodySmall)
-            } else {
+            // With nothing in the last 24 hours the summary line above already says so.
+            if (state.dayBuckets.isNotEmpty()) {
                 QualityChart(state, Modifier.fillMaxWidth().height(190.dp).semantics { contentDescription = summary })
+                Text(stringResource(R.string.quality_chart_legend), style = MaterialTheme.typography.bodySmall)
             }
-            Text(stringResource(R.string.quality_chart_legend), style = MaterialTheme.typography.bodySmall)
         }
     }
 }
@@ -256,7 +255,9 @@ private fun QualityChart(state: QualityUiState, modifier: Modifier = Modifier) {
         state.dayBuckets.forEach { b ->
             if (b.failures == 0) return@forEach
             val h = (b.failures.toFloat() / b.count * plotH * 0.4f).coerceAtLeast(2.dp.toPx())
-            drawRect(barColor, Offset(xAt(b.startMs).coerceAtLeast(left), bottom - h), Size(barW, h))
+            val x = xAt(b.startMs).coerceAtLeast(left)
+            val w = minOf(barW, right - x) // the newest slice may reach past "now": keep it inside the plot
+            if (w > 0f) drawRect(barColor, Offset(x, bottom - h), Size(w, h))
         }
         // Latency line, broken where there is no data.
         val stroke = Stroke(width = 2.dp.toPx())

@@ -9,6 +9,7 @@ private val Turkish: Locale = Locale.forLanguageTag("tr-TR")
 /** A ratio (0..1) as a percentage without the sign: "3", "3,5", "0,4"; one decimal below 10 %. */
 fun formatPercent(ratio: Double): String {
     val pct = ratio * 100
+    if (pct > 0 && pct < 0.1) return "<0,1" // a few failures must not read as none
     if (pct >= 9.95) return String.format(Turkish, "%.0f", pct)
     val s = String.format(Turkish, "%.1f", pct)
     return s.removeSuffix(",0")

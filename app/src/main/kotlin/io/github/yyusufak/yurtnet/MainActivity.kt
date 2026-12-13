@@ -176,6 +176,12 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    override fun onStop() {
+        // Probes taken by the home screen alone (no service) must reach the disk; nothing pending is a no-op.
+        container.flushQuality()
+        super.onStop()
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
