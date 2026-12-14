@@ -104,6 +104,7 @@ class HomeViewModelJoinTest {
         timeoutMs: Long = 60_000,
         likelyOnGsb: Boolean = false,
         onLoginSucceeded: suspend (String) -> Unit = {},
+        collectEffects: Boolean = true,
     ): HomeViewModel {
         val v = HomeViewModel(
             portal = { env.portalCalls++; env.api },
@@ -118,7 +119,7 @@ class HomeViewModelJoinTest {
             joinRecheckMs = 1_000,
             onLoginSucceeded = onLoginSucceeded,
         )
-        backgroundScope.launch { v.effects.collect { effects += it } }
+        if (collectEffects) backgroundScope.launch { v.effects.collect { effects += it } }
         return v
     }
 
@@ -215,6 +216,19 @@ class HomeViewModelJoinTest {
         assertTrue(assist.calls.isEmpty())
         assertTrue(effects.isEmpty())
         assertEquals(ConnectStage.IDLE, v.ui.value.connectStage)
+    }
+
+    @Test fun aPanelRequestNobodyPickedUpDiesWithItsWait() = runTest {
+        // The activity was stopped for the whole wait: its panel request must not pop up when the app is next opened.
+        val v = vm(Env(null), Assist(sdkInt = 34, wifiEnabled = true), timeoutMs = 60_000, collectEffects = false)
+        v.connect()
+        advanceTimeBy(61_000)
+        runCurrent()
+        assertEquals(ConnectStage.TIMED_OUT, v.ui.value.connectStage)
+        val late = mutableListOf<HomeEffect>()
+        backgroundScope.launch { v.effects.collect { late += it } }
+        settle()
+        assertTrue(late.isEmpty())
     }
 
     @Test fun timeoutShowsTheFailureAndOffersWifiSettings() = runTest {

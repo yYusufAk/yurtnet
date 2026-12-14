@@ -38,6 +38,7 @@
     <string name="device_limit_end_action">O oturumu kapat ve bağlan</string>
     <string name="device_limit_confirm_title">Diğer oturum kapatılsın mı?</string>
     <string name="device_limit_confirm_text">Listedeki oturum (MAC %1$s) kapatılacak. Bu başka bir cihazsa onun GSB interneti kesilir. Devam edilsin mi?</string>
+    <string name="device_limit_confirm_text_no_mac">Listedeki oturum (giriş: %1$s) kapatılacak. Bu başka bir cihazsa onun GSB interneti kesilir. Devam edilsin mi?</string>
     <string name="device_limit_confirm_yes">Kapat ve bağlan</string>
     <string name="device_limit_confirm_no">Vazgeç</string>
     <string name="msg_disconnect_failed">Bağlantı kesilemedi, tekrar dene</string>

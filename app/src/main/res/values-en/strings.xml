@@ -38,6 +38,7 @@
     <string name="device_limit_end_action">End that session and connect</string>
     <string name="device_limit_confirm_title">End the other session?</string>
     <string name="device_limit_confirm_text">The session in the list (MAC %1$s) will be ended. If it\'s another device, its GSB internet will be cut off. Continue?</string>
+    <string name="device_limit_confirm_text_no_mac">The session in the list (signed in at %1$s) will be ended. If it\'s another device, its GSB internet will be cut off. Continue?</string>
     <string name="device_limit_confirm_yes">End it and connect</string>
     <string name="device_limit_confirm_no">Cancel</string>
     <string name="msg_disconnect_failed">Couldn\'t disconnect, try again</string>

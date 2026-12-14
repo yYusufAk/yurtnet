@@ -247,7 +247,13 @@ private fun DeviceLimitCard(sessions: List<ActiveSession>, busy: Boolean, onEnd:
         AlertDialog(
             onDismissRequest = { confirming = null },
             title = { Text(stringResource(R.string.device_limit_confirm_title)) },
-            text = { Text(stringResource(R.string.device_limit_confirm_text, target.mac)) },
+            text = {
+                // A row without a MAC is identified by its start time instead (no "(MAC )" in the text).
+                Text(
+                    if (target.mac.isNotBlank()) stringResource(R.string.device_limit_confirm_text, target.mac)
+                    else stringResource(R.string.device_limit_confirm_text_no_mac, target.startedAt)
+                )
+            },
             confirmButton = {
                 TextButton(enabled = !busy, onClick = { confirming = null; onEnd(target) }) {
                     Text(stringResource(R.string.device_limit_confirm_yes))

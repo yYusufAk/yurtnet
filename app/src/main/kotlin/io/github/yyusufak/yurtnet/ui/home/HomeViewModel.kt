@@ -233,6 +233,9 @@ class HomeViewModel(
             // must not reset the new job's waiting state.
             if (activeJob === currentCoroutineContext()[Job]) {
                 _ui.update { it.copy(connectStage = ConnectStage.IDLE, joinHint = null) }
+                // A panel request the Activity never picked up (it was stopped all along) belongs to this wait only:
+                // it must not pop up whenever the app is next opened, maybe hours later.
+                while (_effects.tryReceive().isSuccess) Unit
             }
         }
         if (!joined) {
