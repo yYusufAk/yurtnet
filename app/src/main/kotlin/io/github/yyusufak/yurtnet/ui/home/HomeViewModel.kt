@@ -290,6 +290,18 @@ class HomeViewModel(
     /** A Wi-Fi network appeared while the screen is shown: the same passive check as at start (never logs in). */
     fun onWifiJoined() = launchExclusive(userAction = false) { start() }
 
+    /**
+     * The screen came back: Wi-Fi may have come or gone meanwhile, and the ON_START refresh skips a fresh cache
+     * (< 5 min), so a status read before leaving could stay on screen. Reconciles it with what is there now.
+     */
+    fun onWifiPresence(present: Boolean) {
+        if (!present) {
+            if (_ui.value.status != Status.NOT_ON_GSB) onWifiGone()
+        } else if (_ui.value.status == Status.NOT_ON_GSB) {
+            onWifiJoined()
+        }
+    }
+
     private var menuJob: Job? = null
 
     /** Looks today's dinner up again (Home entered or the app came back); lazily, never part of the cold start. */

@@ -596,6 +596,22 @@ class HomeViewModelTest {
         assertEquals(emptyList<String>(), api.calls)
     }
 
+    @Test fun wifiPresenceOnReturnReconcilesAStaleStatus() = runTest {
+        val api = FakePortal(state = PortalState.LoginRequired)
+        val vm = vm(api)
+        vm.disconnect(); settle()
+        assertEquals(Status.LOGIN_REQUIRED, vm.ui.value.status)
+        api.calls.clear()
+        vm.onWifiPresence(true); settle() // still on Wi-Fi: nothing to fix, no portal work
+        assertEquals(Status.LOGIN_REQUIRED, vm.ui.value.status)
+        assertEquals(emptyList<String>(), api.calls)
+        vm.onWifiPresence(false); settle() // Wi-Fi was turned off while away
+        assertEquals(Status.NOT_ON_GSB, vm.ui.value.status)
+        api.state = loggedIn
+        vm.onWifiPresence(true); settle() // and back on (logged in elsewhere meanwhile)
+        assertEquals(Status.CONNECTED, vm.ui.value.status)
+    }
+
     @Test fun wifiJoinedRechecks() = runTest {
         val api = FakePortal(state = loggedIn)
         val vm = vm(api)

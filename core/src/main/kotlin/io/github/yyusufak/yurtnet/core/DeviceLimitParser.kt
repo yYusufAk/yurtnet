@@ -38,7 +38,13 @@ object DeviceLimitParser {
      * with an unreadable MAC cell must still be endable).
      */
     fun sameSession(a: ActiveSession, b: ActiveSession): Boolean =
-        if (a.mac.isNotBlank() && b.mac.isNotBlank()) sameMac(a.mac, b.mac) else a.startedAt.isNotBlank() && a.startedAt.trim() == b.startedAt.trim()
+        if (a.mac.isNotBlank() && b.mac.isNotBlank()) {
+            sameMac(a.mac, b.mac)
+        } else {
+            // Raw cell text (NBSP, doubled spaces) vs the parser's cleaned text must still match.
+            val x = clean(a.startedAt)
+            x.isNotEmpty() && x == clean(b.startedAt)
+        }
 
     /** Raw MACs compared without separators and case: "02-00-00-00-00-01" == "02:00:00:00:00:01". */
     fun sameMac(a: String, b: String): Boolean {

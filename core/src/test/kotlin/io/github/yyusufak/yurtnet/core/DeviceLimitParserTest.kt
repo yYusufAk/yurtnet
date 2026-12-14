@@ -66,6 +66,15 @@ class DeviceLimitParserTest {
         assertTrue(!DeviceLimitParser.sameMac("", ""))
     }
 
+    @Test
+    fun macLessRowsMatchByStartTimeDespiteNbspAndSpaces() {
+        val listedRaw = ActiveSession("13-12-2026  01:06:24 ", "")
+        val confirmedClean = ActiveSession("13-12-2026 01:06:24", "")
+        assertTrue(DeviceLimitParser.sameSession(listedRaw, confirmedClean))
+        assertTrue(!DeviceLimitParser.sameSession(listedRaw, ActiveSession("13-12-2026 01:06:25", "")))
+        assertTrue(!DeviceLimitParser.sameSession(ActiveSession(" ", ""), ActiveSession(" ", "")))
+    }
+
     private val oneSession = listOf(ActiveSession("13-12-2026 01:06:24", "02-00-00-00-00-01"))
 
     @Test

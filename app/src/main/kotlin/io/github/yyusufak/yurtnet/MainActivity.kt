@@ -239,12 +239,14 @@ class MainActivity : ComponentActivity() {
 
     /**
      * While the screen is visible, Wi-Fi coming and going updates the status at once (seen live: after Wi-Fi was turned
-     * off the screen kept saying "Giriş yapılmadı"). Networks already there at registration are skipped: the ON_START
-     * refresh covers them. Callbacks arrive on the main thread.
+     * off the screen kept saying "Giriş yapılmadı"). What changed while the app was away is reconciled once here
+     * (the ON_START refresh skips a fresh cache); the callbacks for networks already there are then skipped.
+     * Callbacks arrive on the main thread.
      */
     private fun watchWifi() {
         val cm = getSystemService(ConnectivityManager::class.java) ?: return
         val known = container.wifi.all().toMutableSet()
+        home.onWifiPresence(known.isNotEmpty())
         val callback = object : ConnectivityManager.NetworkCallback() {
             override fun onAvailable(network: Network) {
                 if (known.add(network)) home.onWifiJoined()
