@@ -5,8 +5,14 @@ import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Color
+import android.net.ConnectivityManager
+import android.net.Network
+import android.net.NetworkCapabilities
+import android.net.NetworkRequest
 import android.os.Build
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
@@ -229,12 +235,53 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    private var wifiCallback: ConnectivityManager.NetworkCallback? = null
+
+    /**
+     * While the screen is visible, Wi-Fi coming and going updates the status at once (seen live: after Wi-Fi was turned
+     * off the screen kept saying "Giriş yapılmadı"). Networks already there at registration are skipped: the ON_START
+     * refresh covers them. Callbacks arrive on the main thread.
+     */
+    private fun watchWifi() {
+        val cm = getSystemService(ConnectivityManager::class.java) ?: return
+        val known = container.wifi.all().toMutableSet()
+        val callback = object : ConnectivityManager.NetworkCallback() {
+            override fun onAvailable(network: Network) {
+                if (known.add(network)) home.onWifiJoined()
+            }
+
+            override fun onLost(network: Network) {
+                known.remove(network)
+                if (known.isEmpty()) home.onWifiGone()
+            }
+        }
+        val request = NetworkRequest.Builder().addTransportType(NetworkCapabilities.TRANSPORT_WIFI).build()
+        try {
+            cm.registerNetworkCallback(request, callback, Handler(Looper.getMainLooper()))
+            wifiCallback = callback
+        } catch (e: RuntimeException) {
+            // Too many callbacks or a ROM quirk: the status is still refreshed on every return to the app.
+        }
+    }
+
+    private fun unwatchWifi() {
+        val callback = wifiCallback ?: return
+        wifiCallback = null
+        try {
+            getSystemService(ConnectivityManager::class.java)?.unregisterNetworkCallback(callback)
+        } catch (e: IllegalArgumentException) {
+            // Already unregistered.
+        }
+    }
+
     override fun onStart() {
         super.onStart()
         home.onHomeStarted(true)
+        watchWifi()
     }
 
     override fun onStop() {
+        unwatchWifi()
         home.onHomeStarted(false)
         // Probes taken by the home screen alone (no service) must reach the disk; nothing pending is a no-op.
         container.flushQuality()

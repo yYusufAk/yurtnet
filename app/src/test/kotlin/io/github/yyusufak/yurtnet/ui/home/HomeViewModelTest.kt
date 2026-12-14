@@ -572,6 +572,37 @@ class HomeViewModelTest {
         settle()
         assertEquals(listOf("logout", "state"), api.calls)
         assertEquals(Status.LOGIN_REQUIRED, vm.ui.value.status)
+        // With mobile data on, Android moves to it at once: say so, or Kes looks like it did nothing.
+        assertEquals(R.string.msg_disconnected_mobile_note, vm.ui.value.message)
+    }
+
+    @Test fun disconnectThatStillReadsLoggedInGetsNoNote() = runTest {
+        val vm = vm(FakePortal(state = loggedIn))
+        vm.disconnect(); settle()
+        assertEquals(Status.CONNECTED, vm.ui.value.status)
+        assertNull(vm.ui.value.message)
+    }
+
+    @Test fun wifiGoneShowsNotOnGsbWithoutPortalWork() = runTest {
+        val api = FakePortal(state = PortalState.LoginRequired)
+        val states = mutableListOf<io.github.yyusufak.yurtnet.net.ConnState>()
+        val vm = vm(api, onConnState = { states += it })
+        vm.disconnect(); settle()
+        assertEquals(Status.LOGIN_REQUIRED, vm.ui.value.status)
+        api.calls.clear()
+        vm.onWifiGone(); settle()
+        assertEquals(Status.NOT_ON_GSB, vm.ui.value.status)
+        assertEquals(io.github.yyusufak.yurtnet.net.ConnState.NOT_ON_GSB, states.last())
+        assertEquals(emptyList<String>(), api.calls)
+    }
+
+    @Test fun wifiJoinedRechecks() = runTest {
+        val api = FakePortal(state = loggedIn)
+        val vm = vm(api)
+        vm.onWifiGone(); settle()
+        assertEquals(Status.NOT_ON_GSB, vm.ui.value.status)
+        vm.onWifiJoined(); settle()
+        assertEquals(Status.CONNECTED, vm.ui.value.status)
     }
 
     @Test fun connectAndDisconnectAnnounceSessionChange() = runTest {

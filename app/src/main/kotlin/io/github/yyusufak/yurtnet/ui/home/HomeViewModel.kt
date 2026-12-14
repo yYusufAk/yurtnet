@@ -274,6 +274,19 @@ class HomeViewModel(
         if (force) gate.withPortal { fetch() } else gate.tryWithPortal { fetch() }
     }
 
+    /**
+     * The last Wi-Fi network went away while the screen is shown: whatever the portal said before no longer applies.
+     * No portal work (there is no Wi-Fi to ask). A running one-tap wait keeps polling and is left alone.
+     */
+    fun onWifiGone() {
+        if (_ui.value.connectStage == ConnectStage.WAITING_FOR_GSB) return
+        onConnState(ConnState.NOT_ON_GSB)
+        _ui.update { it.copy(status = Status.NOT_ON_GSB, deviceLimit = null) }
+    }
+
+    /** A Wi-Fi network appeared while the screen is shown: the same passive check as at start (never logs in). */
+    fun onWifiJoined() = launchExclusive(userAction = false) { start() }
+
     private var menuJob: Job? = null
 
     /** Looks today's dinner up again (Home entered or the app came back); lazily, never part of the cold start. */
@@ -491,6 +504,9 @@ class HomeViewModel(
         val profileId = selectedProfile()?.id
         if (api.logout()) {
             apply(api.state(), announce = true, profileId = profileId)
+            // The portal session is closed, but with mobile data on Android moves to it at once and the phone stays
+            // online: without a word Kes looks like it did nothing (seen live).
+            if (_ui.value.status == Status.LOGIN_REQUIRED) _ui.update { it.copy(message = R.string.msg_disconnected_mobile_note) }
         } else {
             _ui.update { it.copy(message = R.string.msg_disconnect_failed) }
         }

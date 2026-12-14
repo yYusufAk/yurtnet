@@ -41,6 +41,7 @@
     <string name="device_limit_confirm_yes">Kapat ve bağlan</string>
     <string name="device_limit_confirm_no">Vazgeç</string>
     <string name="msg_disconnect_failed">Bağlantı kesilemedi, tekrar dene</string>
+    <string name="msg_disconnected_mobile_note">Oturum kapatıldı. Mobil veri açıksa telefon internete mobil veriden devam eder</string>
     <string name="msg_profiles_load_failed">Kayıtlı profiller okunamadı, yeniden eklemen gerekebilir</string>
     <string name="msg_logout_failed">Mevcut oturum kapatılamadı</string>
     <string name="msg_switched_not_on_gsb">Profil seçildi. GSBWIFI\'a bağlanınca Bağlan\'a bas</string>

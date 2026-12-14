@@ -41,6 +41,7 @@
     <string name="device_limit_confirm_yes">End it and connect</string>
     <string name="device_limit_confirm_no">Cancel</string>
     <string name="msg_disconnect_failed">Couldn\'t disconnect, try again</string>
+    <string name="msg_disconnected_mobile_note">Signed out. If mobile data is on, the phone stays online over mobile data</string>
     <string name="msg_profiles_load_failed">Couldn\'t read the saved profiles, you may need to add them again</string>
     <string name="msg_logout_failed">Couldn\'t end the current session</string>
     <string name="msg_switched_not_on_gsb">Profile selected. Tap Connect once you\'re on GSBWIFI</string>
