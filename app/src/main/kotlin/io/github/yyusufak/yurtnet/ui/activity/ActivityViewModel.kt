@@ -52,6 +52,8 @@ class ActivityViewModel(
     private val gate: PortalGate = PortalGate(),
     private val clock: () -> Long = System::currentTimeMillis,
     portalChanged: Flow<Unit> = emptyFlow(),
+    /** Told the login time of the still-open session after every fetch (null when dropped): the home screen's "connected since". */
+    private val onOpenSession: (LocalDateTime?) -> Unit = {},
 ) : ViewModel() {
 
     private val _ui = MutableStateFlow(ActivityUiState())
@@ -73,6 +75,7 @@ class ActivityViewModel(
         allRows = emptyList()
         lastFetchMs = null
         _ui.update { it.copy(rows = emptyList(), openSessionTime = null, message = null, loaded = false) }
+        onOpenSession(null)
     }
 
     /** Called whenever the screen enters composition: loads unless data from the last minute is at hand. */
@@ -126,13 +129,15 @@ class ActivityViewModel(
         lastFetchMs = clock() // only a good result counts as fresh
         allRows = page.rows
         val newest = page.rows.maxByOrNull { it.loginTime }
+        val open = newest?.takeIf { r -> r.durationSec == null }?.loginTime
         _ui.update {
             it.copy(
                 rows = visibleActivities(page.rows, it.showEmpty),
-                openSessionTime = newest?.takeIf { r -> r.durationSec == null }?.loginTime,
+                openSessionTime = open,
                 message = null,
             )
         }
+        onOpenSession(open)
     }
 
     private sealed interface Fetched {

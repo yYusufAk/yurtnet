@@ -71,7 +71,8 @@ class ActivityViewModelTest {
         gate: PortalGate = PortalGate(),
         now: () -> Long = { 0L },
         changed: Flow<Unit> = emptyFlow(),
-    ) = ActivityViewModel(portal = { portal }, gate = gate, clock = now, portalChanged = changed)
+        onOpenSession: (LocalDateTime?) -> Unit = {},
+    ) = ActivityViewModel(portal = { portal }, gate = gate, clock = now, portalChanged = changed, onOpenSession = onOpenSession)
 
     @Test fun loadsAndFilters() = runTest {
         val api = FakePortal(page = page)
@@ -94,6 +95,18 @@ class ActivityViewModelTest {
         vm.onOpen(); advanceUntilIdle()
         assertEquals(listOf(open, newest), vm.ui.value.rows) // open session stays despite 0/0
         assertEquals(open.loginTime, vm.ui.value.openSessionTime)
+    }
+
+    @Test fun openSessionTimeIsReportedAndDroppedWithThePortalSession() = runTest {
+        val open = row(14, 0, 0, null)
+        val seen = mutableListOf<LocalDateTime?>()
+        val changed = MutableSharedFlow<Unit>()
+        val vm = vm(FakePortal(page = ActivityPage(listOf(open, newest), 1, 1)), changed = changed, onOpenSession = { seen += it })
+        runCurrent()
+        vm.onOpen(); advanceUntilIdle()
+        assertEquals(listOf<LocalDateTime?>(open.loginTime), seen)
+        changed.emit(Unit); advanceUntilIdle()
+        assertEquals(listOf(open.loginTime, null), seen) // the session changed: "connected since" is no longer known
     }
 
     @Test fun noBadgeWhenNewestHasDuration() = runTest {

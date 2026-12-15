@@ -25,6 +25,14 @@ private fun percent(ratio: Double, decimals: Int, locale: Locale): String =
         roundingMode = java.math.RoundingMode.HALF_UP
     }.format(ratio)
 
+/** Median probe latency of the last 24 hours in [all] (stored and pending slices), or null when there is none. */
+fun dayMedianLatencyMs(all: List<io.github.yyusufak.yurtnet.core.Bucket>, nowMs: Long): Int? {
+    val week = io.github.yyusufak.yurtnet.core.QualityLog.prune(all, nowMs)
+    val dayStart = nowMs - 24 * 3_600_000L
+    val day = week.filter { it.startMs + io.github.yyusufak.yurtnet.core.QualityLog.BUCKET_MS > dayStart && it.startMs <= nowMs }
+    return io.github.yyusufak.yurtnet.core.QualityLog.summarize(day).medianMs
+}
+
 /** The chart's top value: 50, 100, 200, 500, 1000, 2000, ... the smallest of these that holds [maxMs]. */
 fun niceAxisMax(maxMs: Int): Int {
     var unit = 10

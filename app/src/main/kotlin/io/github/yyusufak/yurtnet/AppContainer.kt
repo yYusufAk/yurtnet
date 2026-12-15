@@ -136,6 +136,9 @@ class AppContainer(context: Context) {
     val probeSamples = MutableSharedFlow<ProbeSample>(extraBufferCapacity = 64)
 
     /** Seven days of 5-minute buckets in `filesDir/quality.json`; the file is read on first use. */
+    /** Login time of the open portal session as the Son hareketler screen last saw it; the home screen shows it when known. */
+    val openSessionSince = kotlinx.coroutines.flow.MutableStateFlow<java.time.LocalDateTime?>(null)
+
     val qualityStore: QualityStore by lazy { QualityStore(File(appContext.filesDir, "quality.json")) }
 
     /** Shows the quota alerts (Task 16); fed by every save of the quota cache. */

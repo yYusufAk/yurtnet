@@ -24,6 +24,7 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
 import androidx.lifecycle.Lifecycle
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.LifecycleEventEffect
@@ -44,6 +45,7 @@ import io.github.yyusufak.yurtnet.ui.menu.MenuViewModel
 import io.github.yyusufak.yurtnet.ui.profiles.ProfilesScreen
 import io.github.yyusufak.yurtnet.ui.quality.QualityScreen
 import io.github.yyusufak.yurtnet.ui.quality.QualityViewModel
+import io.github.yyusufak.yurtnet.ui.quality.dayMedianLatencyMs
 import io.github.yyusufak.yurtnet.ui.profiles.ProfilesViewModel
 import io.github.yyusufak.yurtnet.ui.settings.SettingsScreen
 import io.github.yyusufak.yurtnet.ui.settings.SettingsViewModel
@@ -135,6 +137,7 @@ class MainActivity : ComponentActivity() {
                     portal = { withContext(Dispatchers.IO) { c.portal() } },
                     gate = c.portalGate,
                     portalChanged = merge(c.portalChanged, c.sessionChanged),
+                    onOpenSession = { c.openSessionSince.value = it },
                 )
             }
         }
@@ -344,6 +347,17 @@ class MainActivity : ComponentActivity() {
                     home = { navigate ->
                         // On entering Home (also coming back from another screen or the background) look today's dinner up again.
                         LifecycleEventEffect(Lifecycle.Event.ON_START) { vm.reloadMenuPreview() }
+                        val connectedSince by container.openSessionSince.collectAsStateWithLifecycle()
+                        // A local file read, never the network; again when the connection state changes (new samples).
+                        val latencyMs by produceState<Int?>(null, state.status) {
+                            value = withContext(Dispatchers.IO) {
+                                try {
+                                    dayMedianLatencyMs(container.qualityStore.buckets(), System.currentTimeMillis())
+                                } catch (e: Exception) {
+                                    null
+                                }
+                            }
+                        }
                         HomeScreen(
                             state = state,
                             onConnect = {
@@ -356,6 +370,9 @@ class MainActivity : ComponentActivity() {
                             onNavigate = navigate,
                             onDismissDisclaimer = vm::dismissDisclaimer,
                             onEndOtherSession = vm::takeOver,
+                            onRefresh = { vm.refresh(force = true) },
+                            connectedSince = connectedSince,
+                            latencyMs = latencyMs,
                         )
                     },
                     tools = { navigate -> ToolsScreen(onNavigate = navigate) },

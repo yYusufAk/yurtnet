@@ -323,4 +323,23 @@
     <string name="settings_bg_row_hint">Needed on Xiaomi, Redmi and POCO</string>
     <string name="settings_profiles_row">Profiles</string>
     <string name="update_check_now">Check now</string>
+    <string name="status_disconnected">You\'re not connected</string>
+    <string name="action_disconnect_long">Disconnect</string>
+    <string name="home_network_name">GSBWIFI</string>
+    <string name="home_connected_since">GSBWIFI · connected since %1$s</string>
+    <string name="home_login_as">Will sign in as “%1$s”</string>
+    <string name="home_profile_button">Profile</string>
+    <string name="home_manage_profiles">Manage profiles</string>
+    <string name="home_latency_label">Latency (24 h)</string>
+    <string name="home_latency_value">%1$d ms</string>
+    <string name="home_latency_none">No data</string>
+    <string name="home_activity_value">Last 10 sessions</string>
+    <string name="quota_card_title">Quota</string>
+    <string name="quota_label_total">Total</string>
+    <string name="quota_label_social">Social media</string>
+    <string name="quota_of_total">/ %1$s left</string>
+    <string name="quota_updated_now">Just now</string>
+    <string name="quota_updated_ago">%1$s ago</string>
+    <string name="quota_refresh_description">Refresh quota</string>
+    <string name="quota_refresh_note">The site updates every 5 min</string>
 </resources>

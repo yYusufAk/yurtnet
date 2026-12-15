@@ -323,4 +323,23 @@
     <string name="settings_bg_row_hint">Xiaomi, Redmi ve POCO\'da gerekli</string>
     <string name="settings_profiles_row">Profiller</string>
     <string name="update_check_now">Şimdi denetle</string>
+    <string name="status_disconnected">Bağlı değilsin</string>
+    <string name="action_disconnect_long">Bağlantıyı kes</string>
+    <string name="home_network_name">GSBWIFI</string>
+    <string name="home_connected_since">GSBWIFI · %1$s itibarıyla bağlı</string>
+    <string name="home_login_as">“%1$s” ile girilecek</string>
+    <string name="home_profile_button">Profil</string>
+    <string name="home_manage_profiles">Profilleri yönet</string>
+    <string name="home_latency_label">Gecikme (24 sa)</string>
+    <string name="home_latency_value">%1$d ms</string>
+    <string name="home_latency_none">Veri yok</string>
+    <string name="home_activity_value">Son 10 oturum</string>
+    <string name="quota_card_title">Kota</string>
+    <string name="quota_label_total">Toplam</string>
+    <string name="quota_label_social">Sosyal medya</string>
+    <string name="quota_of_total">/ %1$s kaldı</string>
+    <string name="quota_updated_now">Az önce</string>
+    <string name="quota_updated_ago">%1$s önce</string>
+    <string name="quota_refresh_description">Kotayı yenile</string>
+    <string name="quota_refresh_note">Site 5 dk\'da bir günceller</string>
 </resources>

@@ -154,7 +154,7 @@ fun GroupCard(modifier: Modifier = Modifier, content: @Composable ColumnScope.()
 @Composable
 fun RowDivider() = HorizontalDivider(color = YurtNetTheme.colors.line)
 
-enum class PillKind { PRIMARY, TONAL, OUTLINE, DANGER }
+enum class PillKind { PRIMARY, TONAL, OUTLINE, DANGER, SURFACE }
 
 /** The design's pill button: 48/52 dp high, fully rounded, 15/16 sp semi-bold. */
 @Composable
@@ -174,6 +174,7 @@ fun PillButton(
         PillKind.TONAL -> Triple(scheme.primaryContainer, scheme.onPrimaryContainer, null)
         PillKind.OUTLINE -> Triple(Color.Transparent, scheme.onSurface, BorderStroke(1.dp, colors.line2))
         PillKind.DANGER -> Triple(scheme.surface, colors.bad, BorderStroke(1.dp, colors.badLine))
+        PillKind.SURFACE -> Triple(scheme.surface, scheme.onSurface, null)
     }
     Surface(
         onClick = onClick,
