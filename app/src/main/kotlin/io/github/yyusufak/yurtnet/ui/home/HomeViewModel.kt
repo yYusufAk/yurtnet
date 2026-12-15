@@ -284,11 +284,14 @@ class HomeViewModel(
     fun onWifiGone() {
         if (_ui.value.connectStage == ConnectStage.WAITING_FOR_GSB) return
         onConnState(ConnState.NOT_ON_GSB)
-        _ui.update { it.copy(status = Status.NOT_ON_GSB, deviceLimit = null) }
+        _ui.update { it.copy(status = Status.NOT_ON_GSB, deviceLimit = null).withoutDisconnectNote() }
     }
 
     /** A Wi-Fi network appeared while the screen is shown: the same passive check as at start (never logs in). */
-    fun onWifiJoined() = launchExclusive(userAction = false) { start() }
+    fun onWifiJoined() {
+        _ui.update { it.withoutDisconnectNote() }
+        launchExclusive(userAction = false) { start() }
+    }
 
     /**
      * The screen came back: Wi-Fi may have come or gone meanwhile, and the ON_START refresh skips a fresh cache
@@ -651,6 +654,10 @@ class HomeViewModel(
     private fun HomeUiState.withoutJoinTimeout(): HomeUiState =
         if (connectStage != ConnectStage.TIMED_OUT) this
         else copy(connectStage = ConnectStage.IDLE, message = if (message == R.string.msg_gsb_join_timeout) null else message)
+
+    /** The "signed out, mobile data may carry on" note of Kes is stale once Wi-Fi itself changed. */
+    private fun HomeUiState.withoutDisconnectNote(): HomeUiState =
+        if (message == R.string.msg_disconnected_mobile_note) copy(message = null) else this
 
     private companion object {
         const val JOIN_TIMEOUT_MS = 60_000L

@@ -612,6 +612,19 @@ class HomeViewModelTest {
         assertEquals(Status.CONNECTED, vm.ui.value.status)
     }
 
+    @Test fun theKesNoteGoesAwayWhenWifiChanges() = runTest {
+        val api = FakePortal(state = PortalState.LoginRequired)
+        val vm = vm(api)
+        vm.disconnect(); settle()
+        assertEquals(R.string.msg_disconnected_mobile_note, vm.ui.value.message)
+        vm.onWifiGone(); settle()
+        assertNull(vm.ui.value.message)
+        vm.disconnect(); settle()
+        assertEquals(R.string.msg_disconnected_mobile_note, vm.ui.value.message)
+        vm.onWifiJoined(); settle()
+        assertNull(vm.ui.value.message)
+    }
+
     @Test fun wifiJoinedRechecks() = runTest {
         val api = FakePortal(state = loggedIn)
         val vm = vm(api)
