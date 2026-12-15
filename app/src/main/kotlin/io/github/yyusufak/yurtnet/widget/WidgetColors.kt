@@ -47,5 +47,5 @@ internal val YurtNetGlanceColors: ColorProviders = colorProviders(
     inverseOnSurface = day(LightSurface, DarkBackground),
     inverseSurface = day(LightOnSurface, DarkOnSurface),
     inversePrimary = day(DarkPrimary, LightPrimary),
-    widgetBackground = day(LightBackground, DarkBackground),
+    widgetBackground = day(LightSurface, DarkSurface),
 )

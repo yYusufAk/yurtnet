@@ -10,7 +10,6 @@
 
     <!-- Status strip -->
     <string name="status_connected">You\'re connected</string>
-    <string name="status_login_required">Not logged in</string>
     <string name="status_not_on_gsb">You\'re not on GSBWIFI</string>
     <string name="status_site_changed">The site may have changed</string>
     <string name="status_unreachable">Can\'t reach the site. Your connection may be weak</string>
@@ -20,7 +19,6 @@
 
     <!-- Buttons -->
     <string name="action_connect">Connect</string>
-    <string name="action_disconnect">Disconnect</string>
 
     <!-- ViewModel messages -->
     <string name="msg_not_on_gsb">You\'re not on GSBWIFI</string>
@@ -53,18 +51,13 @@
     <string name="msg_detail_format">%1$s: %2$s</string>
 
     <!-- Quota -->
-    <string name="quota_title_total">Total quota</string>
-    <string name="quota_title_social">Social media</string>
     <string name="quota_title_other">Other package</string>
     <string name="quota_remaining_of">%1$s of %2$s left</string>
     <string name="quota_ends">Ends %1$s · %2$s left</string>
     <string name="quota_progress_description">%1$s, %2$d percent left</string>
     <string name="quota_empty">Connect to GSBWIFI and tap Connect to see your quota</string>
-    <string name="updated_just_now">Updated just now · the site refreshes every 5 min</string>
-    <string name="updated_ago">Updated %1$s ago · the site refreshes every 5 min</string>
 
     <!-- Profile picker -->
-    <string name="profile_label">Profile</string>
     <string name="profile_none">Add a profile first</string>
     <string name="profile_add">Add profile</string>
     <string name="profile_unnamed">Unnamed profile</string>
@@ -73,7 +66,6 @@
     <string name="profile_default_alias">Profile %1$d</string>
     <string name="profiles_empty">No profiles yet</string>
     <string name="profiles_hint">Tap a profile to log in with it</string>
-    <string name="profile_selected">Selected</string>
     <string name="profile_delete">Delete</string>
     <string name="profile_delete_title">Delete profile</string>
     <string name="profile_delete_message">Delete the profile \"%1$s\"?</string>
@@ -131,10 +123,8 @@
     <string name="settings_auto_connect_closed">Connect even when the app is closed</string>
     <string name="settings_auto_connect_closed_desc">Logs in when you join GSBWIFI, even if you haven\'t opened the app</string>
     <string name="settings_bg_restricted">Background restricted: checks every 15 min</string>
-    <string name="closed_title">Connecting while the app is closed</string>
     <string name="closed_text">To log in when your phone joins GSBWIFI while the app is closed, the system must not stop the app in the background.</string>
     <string name="autostart_text">On Xiaomi, Redmi and POCO phones the system stops the app if the “Autostart” permission is off. In the app info, turn on Autostart, then choose “No restrictions” under Battery saver.</string>
-    <string name="autostart_open">Open the Autostart permission</string>
     <string name="battery_open">Remove from battery optimization</string>
     <string name="battery_hint">In the list that opens, choose “Don\'t optimize” for YurtNet. This doesn\'t request a permission; it only opens the settings screen.</string>
     <string name="settings_quota_alerts">Quota alerts</string>
@@ -153,7 +143,6 @@
 
     <!-- Update -->
     <string name="update_title">Update</string>
-    <string name="update_check_button">Check for updates now</string>
     <string name="update_check_running">Checking…</string>
     <string name="update_check_up_to_date">You\'re on the latest version</string>
     <string name="update_check_installing">A new version was found and is being installed. You\'ll get a notification if it needs your approval</string>
@@ -175,20 +164,15 @@
 
     <!-- Speed test -->
     <string name="speed_title">Speed test</string>
-    <string name="speed_button">Speed test (uses ~25 MB of quota)</string>
     <string name="speed_cancel">Cancel</string>
     <string name="speed_phase_ping">Measuring latency…</string>
     <string name="speed_phase_download">Measuring download…</string>
     <string name="speed_phase_upload">Measuring upload…</string>
-    <string name="speed_ping">Latency: %1$d ms</string>
-    <string name="speed_down">Download: %1$.1f Mbps</string>
-    <string name="speed_up">Upload: %1$.1f Mbps</string>
     <string name="speed_used">Data used: %1$.1f MB</string>
     <string name="speed_note">The test runs over your phone\'s current connection</string>
     <string name="speed_failed">The speed test didn\'t finish, check your connection and try again</string>
 
     <!-- DNS guide -->
-    <string name="dns_title">Ad blocking (AdGuard DNS)</string>
     <string name="dns_text">Enter the address below in your phone\'s Private DNS setting to block ads and trackers at the DNS level.</string>
     <string name="dns_steps">Network &amp; internet › Private DNS › Private DNS provider hostname</string>
     <string name="dns_copy">Copy</string>
@@ -196,7 +180,6 @@
     <string name="dns_open_settings">Open network settings</string>
 
     <!-- Site shortcuts -->
-    <string name="links_title">Site shortcuts</string>
     <string name="link_forgot_password">Forgot my password</string>
     <string name="link_change_password">Change password</string>
     <string name="links_hint">These pages only open while you\'re on GSBWIFI.</string>
@@ -238,14 +221,11 @@
     <string name="nav_quality">Connection quality</string>
     <string name="nav_settings">Settings</string>
     <string name="nav_menu">Meals</string>
-    <string name="nav_menu_description">Meal menu</string>
     <string name="nav_back">Back</string>
 
     <!-- Meal menu -->
     <string name="menu_title">Meal menu</string>
     <string name="menu_disclaimer">Unofficial; may differ for your dorm.</string>
-    <string name="menu_prev_day">Previous day</string>
-    <string name="menu_next_day">Next day</string>
     <string name="menu_today">Today</string>
     <string name="menu_breakfast">Breakfast</string>
     <string name="menu_dinner">Dinner</string>
@@ -255,12 +235,6 @@
     <string name="menu_day_none">No menu for this day</string>
     <string name="menu_empty">The %1$s menu for this month hasn\'t been added yet</string>
     <string name="menu_contribute">You can add menus to the repository too: menus/README.md at github.com/yYusufAk/yurtnet explains how.</string>
-    <string name="menu_month_view">Calendar</string>
-    <string name="menu_day_view">Day</string>
-    <string name="menu_month_view_description">Open month view</string>
-    <string name="menu_day_view_description">Close month view</string>
-    <string name="menu_prev_month">Previous month</string>
-    <string name="menu_next_month">Next month</string>
     <string name="menu_cell_with_menu">%1$s, has a menu</string>
     <string name="menu_cell_without_menu">%1$s, no menu</string>
     <string name="menu_city_title">Choose your province</string>
@@ -346,4 +320,8 @@
     <string name="menu_next_week">Next week</string>
     <string name="profile_active">Active</string>
     <string name="profile_add_new">Add new profile</string>
+    <string name="widget_status_connected">● Connected · GSBWIFI  %1$s</string>
+    <string name="widget_status_disconnected">Not connected · GSBWIFI</string>
+    <string name="widget_status_plain">GSBWIFI  %1$s</string>
+    <string name="widget_refresh">Refresh</string>
 </resources>

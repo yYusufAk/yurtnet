@@ -65,7 +65,7 @@ import java.util.Date
  * packages with a progress bar each, chip and time on the right).
  */
 class QuotaWidget : GlanceAppWidget() {
-    override val sizeMode = SizeMode.Responsive(setOf(SMALL, WIDE))
+    override val sizeMode = SizeMode.Responsive(setOf(SMALL, WIDE, WIDE_TALL))
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         val app = context.applicationContext as YurtNetApp
@@ -102,7 +102,7 @@ class QuotaWidget : GlanceAppWidget() {
         provideContent {
             val ui by live.collectAsState(first)
             GlanceTheme(colors = YurtNetGlanceColors) {
-                WidgetContent(ui, wide = LocalSize.current.width >= WIDE_MIN)
+                WidgetContent(ui, wide = LocalSize.current.width >= WIDE_MIN, tall = LocalSize.current.height >= TALL_MIN)
             }
         }
     }
@@ -110,12 +110,14 @@ class QuotaWidget : GlanceAppWidget() {
     companion object {
         private val SMALL = DpSize(110.dp, 40.dp)
         private val WIDE = DpSize(250.dp, 40.dp)
+        private val WIDE_TALL = DpSize(250.dp, 110.dp)
         private val WIDE_MIN = 250.dp
+        private val TALL_MIN = 100.dp
     }
 }
 
 @Composable
-private fun WidgetContent(ui: WidgetUi, wide: Boolean) {
+private fun WidgetContent(ui: WidgetUi, wide: Boolean, tall: Boolean) {
     val openApp = openApp()
     Box(
         GlanceModifier.fillMaxSize()
@@ -132,7 +134,7 @@ private fun WidgetContent(ui: WidgetUi, wide: Boolean) {
                 GlanceModifier.fillMaxWidth(),
                 style = TextStyle(color = GlanceTheme.colors.onBackground, fontSize = 13.sp, textAlign = TextAlign.Center),
             )
-            is WidgetUi.Quota -> if (wide) WideBody(ui) else SmallBody(ui)
+            is WidgetUi.Quota -> if (wide) WideBody(ui, tall) else SmallBody(ui)
         }
     }
 }
@@ -179,45 +181,55 @@ private fun SmallBody(ui: WidgetUi.Quota) {
 }
 
 @Composable
-private fun WideBody(ui: WidgetUi.Quota) {
+private fun WideBody(ui: WidgetUi.Quota, tall: Boolean) {
     val hint = hint(ui.status)
     Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Column(GlanceModifier.defaultWeight()) {
-            ui.lines.forEachIndexed { index, line ->
-                if (index > 0) Spacer(GlanceModifier.height(4.dp))
-                QuotaLine(line)
+            // Status in words first (it is not carried by a colour alone), then the quotas.
+            val status = when {
+                hint != null -> hint
+                ui.chip == WidgetChip.CONNECTING -> str(R.string.widget_connecting)
+                ui.chip == WidgetChip.CONNECTED -> strf(R.string.widget_status_connected, ui.updated)
+                ui.chip == WidgetChip.CONNECT -> str(R.string.widget_status_disconnected)
+                else -> strf(R.string.widget_status_plain, ui.updated)
             }
-        }
-        Spacer(GlanceModifier.width(10.dp))
-        Column(horizontalAlignment = Alignment.End) {
-            ConnectArea(ui)
-            Spacer(GlanceModifier.height(3.dp))
             Text(
-                hint ?: ui.updated,
+                status,
+                GlanceModifier.fillMaxWidth(),
                 style = TextStyle(
-                    color = if (hint != null) GlanceTheme.colors.error else GlanceTheme.colors.onSurfaceVariant,
-                    fontSize = 11.sp,
+                    color = if (hint != null) GlanceTheme.colors.error else GlanceTheme.colors.onBackground,
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.Bold,
                 ),
                 maxLines = 1,
             )
+            Spacer(GlanceModifier.height(if (tall) 6.dp else 2.dp))
+            ui.lines.forEachIndexed { index, line ->
+                if (index > 0) Spacer(GlanceModifier.height(if (tall) 6.dp else 1.dp))
+                QuotaLine(line, bar = tall)
+            }
         }
+        Spacer(GlanceModifier.width(10.dp))
+        ConnectArea(ui, wide = true)
     }
 }
 
 @Composable
-private fun QuotaLine(line: WidgetUi.Line) {
+private fun QuotaLine(line: WidgetUi.Line, bar: Boolean) {
     Column(GlanceModifier.fillMaxWidth().semantics { contentDescription = line.description }) {
         Text(
             line.text,
-            style = TextStyle(color = GlanceTheme.colors.onBackground, fontSize = 13.sp, fontWeight = FontWeight.Bold),
+            style = TextStyle(color = GlanceTheme.colors.onSurfaceVariant, fontSize = 12.sp, fontWeight = FontWeight.Medium),
             maxLines = 1,
         )
-        LinearProgressIndicator(
-            progress = line.fraction,
-            modifier = GlanceModifier.fillMaxWidth(),
-            color = if (line.fraction < LOW) GlanceTheme.colors.error else GlanceTheme.colors.secondary,
-            backgroundColor = TrackColor, // visible on both the light and the dark background
-        )
+        if (bar) {
+            LinearProgressIndicator(
+                progress = line.fraction,
+                modifier = GlanceModifier.fillMaxWidth(),
+                color = if (line.fraction < LOW) GlanceTheme.colors.error else GlanceTheme.colors.secondary,
+                backgroundColor = TrackColor, // visible on both the light and the dark background
+            )
+        }
     }
 }
 
@@ -229,7 +241,7 @@ private fun QuotaLine(line: WidgetUi.Line) {
  * because no button may log in with a locked profile. The mapping is [widgetChip].
  */
 @Composable
-private fun ConnectArea(ui: WidgetUi.Quota) {
+private fun ConnectArea(ui: WidgetUi.Quota, wide: Boolean = false) {
     val colors = GlanceTheme.colors
     when (ui.chip) {
         WidgetChip.UPDATE_PASSWORD -> Text(
@@ -244,18 +256,30 @@ private fun ConnectArea(ui: WidgetUi.Quota) {
             style = TextStyle(color = colors.onBackground, fontSize = 12.sp, fontWeight = FontWeight.Bold),
             maxLines = 1,
         )
-        WidgetChip.CONNECTED -> Text(
-            str(R.string.widget_connected),
-            GlanceModifier.padding(vertical = 3.dp).clickable(actionRunCallback<ConnectAction>()),
-            style = TextStyle(color = colors.secondary, fontSize = 12.sp, fontWeight = FontWeight.Bold),
-            maxLines = 1,
-        )
+        WidgetChip.CONNECTED -> if (wide) {
+            // Same action as Bağlan (it sends no login when already logged in: it only re-checks), so it says "Yenile".
+            Text(
+                str(R.string.widget_refresh),
+                GlanceModifier.background(colors.primaryContainer).cornerRadius(20.dp)
+                    .padding(horizontal = 16.dp, vertical = 9.dp)
+                    .clickable(actionRunCallback<ConnectAction>()),
+                style = TextStyle(color = colors.onPrimaryContainer, fontSize = 14.sp, fontWeight = FontWeight.Bold),
+                maxLines = 1,
+            )
+        } else {
+            Text(
+                str(R.string.widget_connected),
+                GlanceModifier.padding(vertical = 3.dp).clickable(actionRunCallback<ConnectAction>()),
+                style = TextStyle(color = colors.secondary, fontSize = 12.sp, fontWeight = FontWeight.Bold),
+                maxLines = 1,
+            )
+        }
         WidgetChip.CONNECT -> Text(
             str(R.string.action_connect),
-            GlanceModifier.background(colors.primary).cornerRadius(14.dp)
-                .padding(horizontal = 10.dp, vertical = 3.dp)
+            GlanceModifier.background(colors.primary).cornerRadius(if (wide) 20.dp else 14.dp)
+                .padding(horizontal = if (wide) 16.dp else 10.dp, vertical = if (wide) 9.dp else 3.dp)
                 .clickable(actionRunCallback<ConnectAction>()),
-            style = TextStyle(color = colors.onPrimary, fontSize = 12.sp, fontWeight = FontWeight.Bold),
+            style = TextStyle(color = colors.onPrimary, fontSize = if (wide) 14.sp else 12.sp, fontWeight = FontWeight.Bold),
             maxLines = 1,
         )
     }
@@ -268,3 +292,6 @@ private fun openApp(): Action = actionStartActivity(Intent(LocalContext.current,
 
 @Composable
 private fun str(id: Int): String = LocalContext.current.getString(id)
+
+@Composable
+private fun strf(id: Int, vararg args: Any): String = LocalContext.current.getString(id, *args)

@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  2x1 by default (targetCell*), 4x1 when stretched horizontally. The widget makes no network request: it
+  2x1 by default (targetCell*), 4x1 when stretched horizontally, taller than ~110 dp adds the progress bars. The widget makes no network request: it
   only draws the cached quota, so the slowest update period the system allows is plenty (it re-draws the
   "3 dk önce" label).
 -->
@@ -14,6 +14,6 @@
     android:targetCellWidth="2"
     android:targetCellHeight="1"
     android:previewLayout="@layout/widget_preview"
-    android:resizeMode="horizontal"
+    android:resizeMode="horizontal|vertical"
     android:updatePeriodMillis="1800000"
     android:widgetCategory="home_screen" />

@@ -10,7 +10,6 @@
 
     <!-- Durum şeridi -->
     <string name="status_connected">Bağlısın</string>
-    <string name="status_login_required">Giriş yapılmadı</string>
     <string name="status_not_on_gsb">GSBWIFI\'a bağlı değilsin</string>
     <string name="status_site_changed">Site değişmiş olabilir</string>
     <string name="status_unreachable">Siteye ulaşılamadı, bağlantı zayıf olabilir</string>
@@ -20,7 +19,6 @@
 
     <!-- Düğme -->
     <string name="action_connect">Bağlan</string>
-    <string name="action_disconnect">Kes</string>
 
     <!-- ViewModel iletileri -->
     <string name="msg_not_on_gsb">GSBWIFI\'a bağlı değilsin</string>
@@ -53,18 +51,13 @@
     <string name="msg_detail_format">%1$s: %2$s</string>
 
     <!-- Kota -->
-    <string name="quota_title_total">Toplam kota</string>
-    <string name="quota_title_social">Sosyal medya</string>
     <string name="quota_title_other">Diğer paket</string>
     <string name="quota_remaining_of">%1$s / %2$s kaldı</string>
     <string name="quota_ends">Bitiş %1$s · %2$s kaldı</string>
     <string name="quota_progress_description">%1$s, yüzde %2$d kaldı</string>
     <string name="quota_empty">Kota bilgisi için GSBWIFI\'a bağlanıp Bağlan\'a bas</string>
-    <string name="updated_just_now">Az önce güncellendi · site 5 dk\'da bir günceller</string>
-    <string name="updated_ago">Son güncelleme %1$s önce · site 5 dk\'da bir günceller</string>
 
     <!-- Profil seçici -->
-    <string name="profile_label">Profil</string>
     <string name="profile_none">Önce bir profil ekle</string>
     <string name="profile_add">Profil ekle</string>
     <string name="profile_unnamed">Adsız profil</string>
@@ -73,7 +66,6 @@
     <string name="profile_default_alias">Profil %1$d</string>
     <string name="profiles_empty">Henüz profil yok</string>
     <string name="profiles_hint">Profile dokunursan o profille giriş yapılır</string>
-    <string name="profile_selected">Seçili</string>
     <string name="profile_delete">Sil</string>
     <string name="profile_delete_title">Profili sil</string>
     <string name="profile_delete_message">\"%1$s\" profili silinsin mi?</string>
@@ -131,10 +123,8 @@
     <string name="settings_auto_connect_closed">Uygulama kapalıyken de bağlan</string>
     <string name="settings_auto_connect_closed_desc">Uygulamayı açmasan da GSBWIFI\'a girince giriş yapar</string>
     <string name="settings_bg_restricted">Arka plan kısıtlı: 15 dk\'da bir kontrol</string>
-    <string name="closed_title">Uygulama kapalıyken bağlanma</string>
     <string name="closed_text">Telefon GSBWIFI\'a girince uygulamayı açmadan giriş yapılabilmesi için sistemin uygulamayı arka planda kapatmaması gerekir.</string>
     <string name="autostart_text">Xiaomi, Redmi ve POCO telefonlarda “Otomatik başlatma” izni kapalıysa sistem uygulamayı durdurur. Uygulama bilgisinde Otomatik başlatma\'yı aç, sonra Pil tasarrufu için “Kısıtlama yok” seç.</string>
-    <string name="autostart_open">Otomatik başlatma iznini aç</string>
     <string name="battery_open">Pil optimizasyonundan çıkar</string>
     <string name="battery_hint">Açılan listede YurtNet için “Optimize etme” seç. İzin istemez, sadece ayar ekranını açar.</string>
     <string name="settings_quota_alerts">Kota uyarıları</string>
@@ -153,7 +143,6 @@
 
     <!-- Güncelleme -->
     <string name="update_title">Güncelleme</string>
-    <string name="update_check_button">Güncellemeleri şimdi denetle</string>
     <string name="update_check_running">Denetleniyor…</string>
     <string name="update_check_up_to_date">Son sürümü kullanıyorsun</string>
     <string name="update_check_installing">Yeni sürüm bulundu, kuruluyor. Onay gerekirse bildirim gelecek</string>
@@ -175,20 +164,15 @@
 
     <!-- Hız testi -->
     <string name="speed_title">Hız testi</string>
-    <string name="speed_button">Hız testi (~25 MB kotadan düşer)</string>
     <string name="speed_cancel">İptal</string>
     <string name="speed_phase_ping">Gecikme ölçülüyor…</string>
     <string name="speed_phase_download">İndirme ölçülüyor…</string>
     <string name="speed_phase_upload">Yükleme ölçülüyor…</string>
-    <string name="speed_ping">Gecikme: %1$d ms</string>
-    <string name="speed_down">İndirme: %1$.1f Mbps</string>
-    <string name="speed_up">Yükleme: %1$.1f Mbps</string>
     <string name="speed_used">Kullanılan veri: %1$.1f MB</string>
     <string name="speed_note">Ölçüm telefonun o anki bağlantısı üzerinden yapılır</string>
     <string name="speed_failed">Hız testi tamamlanamadı, bağlantını kontrol edip tekrar dene</string>
 
     <!-- DNS rehberi -->
-    <string name="dns_title">Reklam engelleme (AdGuard DNS)</string>
     <string name="dns_text">Telefonun Özel DNS ayarına aşağıdaki adresi gir; reklamlar ve izleyiciler DNS düzeyinde engellenir.</string>
     <string name="dns_steps">Ağ ve internet › Özel DNS › Özel DNS sağlayıcı ana makine adı</string>
     <string name="dns_copy">Kopyala</string>
@@ -196,7 +180,6 @@
     <string name="dns_open_settings">Ağ ayarlarını aç</string>
 
     <!-- Site kısayolları -->
-    <string name="links_title">Site kısayolları</string>
     <string name="link_forgot_password">Şifremi unuttum</string>
     <string name="link_change_password">Şifre değiştir</string>
     <string name="links_hint">Bu sayfalar yalnızca GSBWIFI\'a bağlıyken açılır.</string>
@@ -238,14 +221,11 @@
     <string name="nav_quality">Bağlantı kalitesi</string>
     <string name="nav_settings">Ayarlar</string>
     <string name="nav_menu">Yemek</string>
-    <string name="nav_menu_description">Yemek menüsü</string>
     <string name="nav_back">Geri</string>
 
     <!-- Yemek menüsü -->
     <string name="menu_title">Yemek menüsü</string>
     <string name="menu_disclaimer">Resmi değildir; yurduna göre değişebilir.</string>
-    <string name="menu_prev_day">Önceki gün</string>
-    <string name="menu_next_day">Sonraki gün</string>
     <string name="menu_today">Bugün</string>
     <string name="menu_breakfast">Kahvaltı</string>
     <string name="menu_dinner">Akşam</string>
@@ -255,12 +235,6 @@
     <string name="menu_day_none">Bu gün için menü yok</string>
     <string name="menu_empty">Bu ay için %1$s menüsü henüz eklenmedi</string>
     <string name="menu_contribute">Menüleri depoya sen de ekleyebilirsin: github.com/yYusufAk/yurtnet adresindeki menus/README.md dosyası nasıl yapılacağını anlatır.</string>
-    <string name="menu_month_view">Takvim</string>
-    <string name="menu_day_view">Gün</string>
-    <string name="menu_month_view_description">Ay görünümünü aç</string>
-    <string name="menu_day_view_description">Ay görünümünü kapat</string>
-    <string name="menu_prev_month">Önceki ay</string>
-    <string name="menu_next_month">Sonraki ay</string>
     <string name="menu_cell_with_menu">%1$s, menü var</string>
     <string name="menu_cell_without_menu">%1$s, menü yok</string>
     <string name="menu_city_title">İlini seç</string>
@@ -274,8 +248,8 @@
     <string name="home_menu_none">Menü yok</string>
 
     <!-- Ana ekran widget'ı -->
-    <string name="widget_description">Kalan kotayı gösterir ve tek dokunuşla bağlanır</string>
-    <string name="widget_label_total">Genel</string>
+    <string name="widget_description">Bağlantı durumunu ve kalan kotayı gösterir, tek dokunuşla bağlanır</string>
+    <string name="widget_label_total">Toplam</string>
     <string name="widget_label_social">Sosyal</string>
     <string name="widget_label_other">Diğer</string>
     <string name="widget_empty">Henüz veri yok — açmak için dokun</string>
@@ -285,7 +259,7 @@
     <string name="widget_failed">Bağlanamadı</string>
     <string name="widget_device_limit">Başka cihazda açık</string>
     <string name="widget_update_password">Şifreyi güncelle</string>
-    <string name="widget_preview_line">Genel 12,4 / 32 GB</string>
+    <string name="widget_preview_line">Toplam 12,4 / 32 GB</string>
     <string name="widget_progress_description">%1$s, yüzde %2$d kaldı</string>
 
     <!-- Tek dokunuşla bağlan: Wi-Fi'ı aç, GSBWIFI'a katıl -->
@@ -346,4 +320,8 @@
     <string name="menu_next_week">Sonraki hafta</string>
     <string name="profile_active">Etkin</string>
     <string name="profile_add_new">Yeni profil ekle</string>
+    <string name="widget_status_connected">● Bağlı · GSBWIFI  %1$s</string>
+    <string name="widget_status_disconnected">Bağlı değil · GSBWIFI</string>
+    <string name="widget_status_plain">GSBWIFI  %1$s</string>
+    <string name="widget_refresh">Yenile</string>
 </resources>
