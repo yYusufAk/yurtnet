@@ -3,8 +3,6 @@ package io.github.yyusufak.yurtnet.ui.menu
 import androidx.activity.compose.BackHandler
 import androidx.annotation.StringRes
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -24,19 +22,11 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material.icons.filled.ArrowDropDown
-import androidx.compose.material3.Card
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -50,7 +40,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
@@ -62,11 +51,13 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.github.yyusufak.yurtnet.R
 import io.github.yyusufak.yurtnet.core.Cities
 import io.github.yyusufak.yurtnet.core.Meal
+import io.github.yyusufak.yurtnet.ui.YurtIcons
+import io.github.yyusufak.yurtnet.ui.components.SegmentedChoice
+import io.github.yyusufak.yurtnet.ui.components.YCard
 import io.github.yyusufak.yurtnet.ui.currentLocale
 import io.github.yyusufak.yurtnet.ui.theme.YurtNetTheme
 import java.time.DayOfWeek
@@ -86,95 +77,65 @@ private fun monthTitle(locale: Locale): DateTimeFormatter = remember(locale) { D
 /** Horizontal drag needed to change the day by swiping. */
 private val SwipeDistance = 72.dp
 
+private enum class MealTab { BREAKFAST, DINNER }
+
+/**
+ * The "Yemek" tab: city, a week strip, Kahvaltı / Akşam. Swiping sideways moves a day, the arrows beside the month a
+ * week. (The monthly calendar of the view model is not shown for now: monthly data is not guaranteed.)
+ */
 @Composable
 fun MenuScreen(
     state: MenuUiState,
-    onBack: () -> Unit,
-    onPreviousDay: () -> Unit,
-    onNextDay: () -> Unit,
-    onToday: () -> Unit,
-    onOpenMonthView: () -> Unit,
-    onCloseMonthView: () -> Unit,
-    onPreviousMonth: () -> Unit,
-    onNextMonth: () -> Unit,
     onPickDay: (LocalDate) -> Unit,
+    onNextDay: () -> Unit,
+    onPreviousDay: () -> Unit,
+    onToday: () -> Unit,
     onChooseCity: (String) -> Unit,
     onChangeCity: () -> Unit,
     onCancelChangeCity: () -> Unit,
     onDismissMessage: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    // Back steps out of the picker (when it was opened over a chosen city) and of the calendar first.
-    BackHandler(enabled = state.changingCity || (state.monthView && !state.showPicker)) {
-        if (state.changingCity) onCancelChangeCity() else onCloseMonthView()
-    }
+    // Back steps out of the picker when it was opened over a chosen city.
+    BackHandler(enabled = state.changingCity) { onCancelChangeCity() }
     Column(
         modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
             .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Top)),
     ) {
-        Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            TextButton(onClick = onBack) { Text(stringResource(R.string.nav_back)) }
-            Text(
-                stringResource(R.string.menu_title),
-                Modifier.weight(1f).semantics { heading() },
-                style = MaterialTheme.typography.titleLarge,
+        when {
+            !state.cityLoaded -> Unit // the saved province is being read
+            state.showPicker -> CityPicker(
+                onChoose = onChooseCity,
+                onCancel = if (state.changingCity) onCancelChangeCity else null,
+                message = state.message,
+                onDismissMessage = onDismissMessage,
             )
-            if (state.city != null && !state.showPicker) {
-                val description = stringResource(
-                    if (state.monthView) R.string.menu_day_view_description else R.string.menu_month_view_description,
-                )
-                TextButton(
-                    onClick = if (state.monthView) onCloseMonthView else onOpenMonthView,
-                    modifier = Modifier.semantics { contentDescription = description },
-                ) {
-                    Text(stringResource(if (state.monthView) R.string.menu_day_view else R.string.menu_month_view))
-                }
-            }
+            else -> DayView(state, onPickDay, onPreviousDay, onNextDay, onToday, onChangeCity)
         }
-        Box(Modifier.weight(1f).fillMaxWidth()) {
-            when {
-                !state.cityLoaded -> Unit // the saved province is being read
-                state.showPicker -> CityPicker(
-                    onChoose = onChooseCity,
-                    onCancel = if (state.changingCity) onCancelChangeCity else null,
-                    message = state.message,
-                    onDismissMessage = onDismissMessage,
-                )
-                state.monthView -> MonthView(state, onPreviousMonth, onNextMonth, onPickDay, onChangeCity)
-                else -> DayView(state, onPreviousDay, onNextDay, onToday, onChangeCity)
-            }
-        }
-        Text(
-            stringResource(R.string.menu_disclaimer),
-            Modifier
-                .fillMaxWidth()
-                .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom))
-                .padding(horizontal = 16.dp, vertical = 8.dp),
-            textAlign = TextAlign.Center,
-            style = MaterialTheme.typography.bodySmall,
-        )
     }
 }
 
 @Composable
 private fun DayView(
     state: MenuUiState,
+    onPickDay: (LocalDate) -> Unit,
     onPreviousDay: () -> Unit,
     onNextDay: () -> Unit,
     onToday: () -> Unit,
     onChangeCity: () -> Unit,
 ) {
+    val colors = YurtNetTheme.colors
     val locale = currentLocale()
     val previous by rememberUpdatedState(onPreviousDay)
     val next by rememberUpdatedState(onNextDay)
     val threshold = with(LocalDensity.current) { SwipeDistance.toPx() }
+    var meal by rememberSaveable { mutableStateOf(MealTab.DINNER) }
     Column(
         Modifier
             .fillMaxSize()
-            // Swiping left shows the next day, right the previous one. The arrows do the same for those who
-            // cannot or do not want to swipe; vertical scrolling is untouched (only horizontal drags are claimed).
+            // Swiping left shows the next day, right the previous one; vertical scrolling is untouched (only
+            // horizontal drags are claimed). The week arrows do the same for those who cannot swipe.
             .pointerInput(threshold) {
                 var travelled = 0f
                 detectHorizontalDragGestures(
@@ -188,38 +149,47 @@ private fun DayView(
                 )
             }
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = 16.dp, vertical = 8.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+            .padding(horizontal = 16.dp, vertical = 20.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        CityLine(state.city?.name.orEmpty(), onChangeCity)
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            ArrowButton(false, stringResource(R.string.menu_prev_day), onPreviousDay)
-            Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-                Text(
-                    dayTitle(locale).format(state.selected),
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold,
-                )
-                Text(
-                    state.selected.dayOfWeek.getDisplayName(TextStyle.FULL, locale),
-                    style = MaterialTheme.typography.bodyMedium,
-                )
-            }
-            ArrowButton(true, stringResource(R.string.menu_next_day), onNextDay)
+        Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                stringResource(R.string.menu_title),
+                Modifier.weight(1f).semantics { heading() },
+                style = MaterialTheme.typography.headlineMedium,
+            )
+            CityButton(state.city?.name.orEmpty(), onChangeCity)
         }
-        OutlinedButton(
-            onClick = onToday,
-            enabled = !state.isToday,
-            modifier = Modifier.align(Alignment.CenterHorizontally),
-        ) { Text(stringResource(R.string.menu_today)) }
+
+        // Month, week arrows and "Bugün".
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            WeekArrow(false, stringResource(R.string.menu_prev_week)) { onPickDay(state.selected.minusWeeks(1)) }
+            Text(
+                monthTitle(locale).format(state.selected).replaceFirstChar { it.titlecase(locale) },
+                Modifier.weight(1f),
+                textAlign = TextAlign.Center,
+                style = MaterialTheme.typography.labelMedium,
+                color = colors.text2,
+            )
+            WeekArrow(true, stringResource(R.string.menu_next_week)) { onPickDay(state.selected.plusWeeks(1)) }
+        }
+        WeekStrip(state, onPickDay, locale)
+        if (!state.isToday) {
+            TextButton(onClick = onToday, modifier = Modifier.align(Alignment.CenterHorizontally)) {
+                Text(stringResource(R.string.menu_today), color = colors.primaryText, fontWeight = FontWeight.SemiBold)
+            }
+        }
+
+        SegmentedChoice(
+            options = listOf(MealTab.BREAKFAST to R.string.menu_breakfast, MealTab.DINNER to R.string.menu_dinner),
+            selected = meal,
+            onSelect = { meal = it },
+        )
 
         val day = state.day
         when {
             state.monthEmpty -> EmptyMonth(state.city?.name.orEmpty())
-            day != null -> {
-                MealCard(R.string.menu_breakfast, day.breakfast)
-                MealCard(R.string.menu_dinner, day.dinner)
-            }
+            day != null -> MealCard(meal = if (meal == MealTab.BREAKFAST) day.breakfast else day.dinner)
             state.months.containsKey(YearMonth.from(state.selected)) -> {
                 Text(
                     stringResource(R.string.menu_day_none),
@@ -229,182 +199,145 @@ private fun DayView(
                 )
             }
         }
-    }
-}
-
-@Composable
-private fun CityLine(cityName: String, onChangeCity: () -> Unit) {
-    val description = stringResource(R.string.menu_city_change, cityName)
-    TextButton(
-        onClick = onChangeCity,
-        modifier = Modifier.semantics { contentDescription = description },
-    ) {
-        Text(cityName, Modifier.clearAndSetSemantics { })
-        Icon(Icons.Filled.ArrowDropDown, contentDescription = null)
-    }
-}
-
-@Composable
-private fun ArrowButton(forward: Boolean, description: String, onClick: () -> Unit) {
-    // The icon carries no description of its own; the button says what it does.
-    IconButton(onClick = onClick, modifier = Modifier.semantics { contentDescription = description }) {
-        Icon(
-            if (forward) Icons.AutoMirrored.Filled.KeyboardArrowRight else Icons.AutoMirrored.Filled.KeyboardArrowLeft,
-            contentDescription = null,
-            modifier = Modifier.size(32.dp),
+        Text(
+            stringResource(R.string.menu_disclaimer),
+            Modifier.fillMaxWidth(),
+            textAlign = TextAlign.Center,
+            style = MaterialTheme.typography.bodySmall,
+            color = colors.text3,
         )
     }
 }
 
 @Composable
-private fun EmptyMonth(cityName: String) {
-    Card(
-        Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        shape = RoundedCornerShape(16.dp),
+private fun CityButton(cityName: String, onChangeCity: () -> Unit) {
+    val description = stringResource(R.string.menu_city_change, cityName)
+    Surface(
+        onClick = onChangeCity,
+        shape = RoundedCornerShape(20.dp),
+        color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(1.dp, YurtNetTheme.colors.line),
+        modifier = Modifier.heightIn(min = 48.dp).semantics { contentDescription = description },
     ) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(stringResource(R.string.menu_empty, cityName), style = MaterialTheme.typography.bodyLarge)
-            Text(stringResource(R.string.menu_contribute), style = MaterialTheme.typography.bodySmall)
+        Row(
+            Modifier.padding(start = 14.dp, end = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            Text(cityName, Modifier.clearAndSetSemantics { }, style = MaterialTheme.typography.bodyMedium)
+            Icon(YurtIcons.ChevronDown, contentDescription = null, Modifier.size(16.dp))
         }
     }
 }
 
 @Composable
-private fun MealCard(@StringRes title: Int, meal: Meal?) {
-    Card(
-        Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        shape = RoundedCornerShape(16.dp),
+private fun WeekArrow(forward: Boolean, description: String, onClick: () -> Unit) {
+    Surface(
+        onClick = onClick,
+        shape = RoundedCornerShape(24.dp),
+        color = Color.Transparent,
+        modifier = Modifier.size(48.dp).semantics { contentDescription = description },
     ) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    stringResource(title),
-                    Modifier.weight(1f).semantics { heading() },
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold,
-                )
-                if (meal?.kcal != null) {
-                    val description = stringResource(R.string.menu_kcal_description, meal.kcal!!)
+        Box(contentAlignment = Alignment.Center) {
+            Icon(
+                if (forward) YurtIcons.ChevronRight else YurtIcons.Back,
+                contentDescription = null,
+                Modifier.size(22.dp),
+                tint = YurtNetTheme.colors.text2,
+            )
+        }
+    }
+}
+
+/** Monday to Sunday of the selected day's week: weekday, date; the chosen one is filled with the accent. */
+@Composable
+private fun WeekStrip(state: MenuUiState, onPick: (LocalDate) -> Unit, locale: Locale) {
+    val colors = YurtNetTheme.colors
+    val dayFormat = dayTitle(locale)
+    val monday = state.selected.with(DayOfWeek.MONDAY)
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        for (i in 0..6) {
+            val date = monday.plusDays(i.toLong())
+            val on = date == state.selected
+            val hasMenu = state.hasMenu(date)
+            val label = stringResource(
+                if (hasMenu) R.string.menu_cell_with_menu else R.string.menu_cell_without_menu,
+                dayFormat.format(date),
+            )
+            Surface(
+                onClick = { onPick(date) },
+                shape = RoundedCornerShape(18.dp),
+                color = if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surface,
+                contentColor = if (on) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
+                border = if (on) null else BorderStroke(if (date == state.today) 2.dp else 1.dp, if (date == state.today) MaterialTheme.colorScheme.primary else colors.line),
+                modifier = Modifier.weight(1f).heightIn(min = 62.dp).semantics { contentDescription = label },
+            ) {
+                Column(
+                    Modifier.clearAndSetSemantics { }.padding(vertical = 8.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterVertically),
+                ) {
+                    Text(
+                        date.dayOfWeek.getDisplayName(TextStyle.SHORT, locale),
+                        style = MaterialTheme.typography.bodySmall.copy(fontSize = androidx.compose.ui.unit.TextUnit(12f, androidx.compose.ui.unit.TextUnitType.Sp)),
+                        maxLines = 1,
+                    )
+                    Text(date.dayOfMonth.toString(), style = MaterialTheme.typography.titleMedium)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun EmptyMonth(cityName: String) {
+    val colors = YurtNetTheme.colors
+    YCard(Modifier.fillMaxWidth()) {
+        Column(
+            Modifier.fillMaxWidth().padding(horizontal = 22.dp, vertical = 28.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Surface(shape = RoundedCornerShape(28.dp), color = MaterialTheme.colorScheme.surfaceVariant, contentColor = colors.text2, modifier = Modifier.size(56.dp)) {
+                Icon(YurtIcons.Calendar, contentDescription = null, Modifier.padding(15.dp))
+            }
+            Text(stringResource(R.string.menu_empty, cityName), style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
+            Text(stringResource(R.string.menu_contribute), style = MaterialTheme.typography.bodyMedium, color = colors.text2, textAlign = TextAlign.Center)
+        }
+    }
+}
+
+/** One meal: its name and calories on top, then the items as hairline-separated rows. */
+@Composable
+private fun MealCard(meal: Meal?) {
+    val colors = YurtNetTheme.colors
+    YCard(Modifier.fillMaxWidth()) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 6.dp)) {
+            if (meal?.kcal != null) {
+                val description = stringResource(R.string.menu_kcal_description, meal.kcal!!)
+                Row(Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 6.dp), horizontalArrangement = Arrangement.End) {
                     Surface(
-                        shape = RoundedCornerShape(50),
-                        color = MaterialTheme.colorScheme.background,
+                        shape = RoundedCornerShape(12.dp),
+                        color = MaterialTheme.colorScheme.surfaceVariant,
                         modifier = Modifier.semantics { contentDescription = description },
                     ) {
                         Text(
                             stringResource(R.string.menu_kcal, meal.kcal!!),
-                            Modifier.padding(horizontal = 10.dp, vertical = 2.dp).clearAndSetSemantics { },
-                            style = MaterialTheme.typography.labelMedium,
+                            Modifier.padding(horizontal = 10.dp, vertical = 4.dp).clearAndSetSemantics { },
+                            style = MaterialTheme.typography.bodySmall,
+                            color = colors.text2,
                         )
                     }
                 }
             }
             if (meal == null) {
-                Text(stringResource(R.string.menu_meal_none), style = MaterialTheme.typography.bodyMedium)
+                Text(stringResource(R.string.menu_meal_none), Modifier.padding(vertical = 14.dp), style = MaterialTheme.typography.bodyMedium)
             } else {
-                meal.labels().forEach { Text(it, style = MaterialTheme.typography.bodyLarge) }
+                meal.labels().forEachIndexed { i, label ->
+                    if (i > 0 || meal.kcal != null) HorizontalDivider(color = colors.line)
+                    Text(label, Modifier.fillMaxWidth().padding(vertical = 14.dp), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+                }
             }
-        }
-    }
-}
-
-@Composable
-private fun MonthView(
-    state: MenuUiState,
-    onPreviousMonth: () -> Unit,
-    onNextMonth: () -> Unit,
-    onPickDay: (LocalDate) -> Unit,
-    onChangeCity: () -> Unit,
-) {
-    val locale = currentLocale()
-    val dayFormat = dayTitle(locale) // one formatter for all the cells
-    val month = state.calendarMonth
-    Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        CityLine(state.city?.name.orEmpty(), onChangeCity)
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            ArrowButton(false, stringResource(R.string.menu_prev_month), onPreviousMonth)
-            Text(
-                monthTitle(locale).format(month).replaceFirstChar { it.titlecase(locale) },
-                Modifier.weight(1f),
-                textAlign = TextAlign.Center,
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.SemiBold,
-            )
-            ArrowButton(true, stringResource(R.string.menu_next_month), onNextMonth)
-        }
-        Row(Modifier.fillMaxWidth()) {
-            DayOfWeek.entries.forEach { dow ->
-                Text(
-                    dow.getDisplayName(TextStyle.SHORT, locale),
-                    Modifier.weight(1f),
-                    textAlign = TextAlign.Center,
-                    maxLines = 1,
-                    overflow = TextOverflow.Clip,
-                    style = MaterialTheme.typography.labelMedium,
-                )
-            }
-        }
-        val leading = month.atDay(1).dayOfWeek.value - 1 // Monday first
-        val cells: List<LocalDate?> = List(leading) { null } + (1..month.lengthOfMonth()).map { month.atDay(it) }
-        cells.chunked(7).forEach { week ->
-            Row(Modifier.fillMaxWidth()) {
-                week.forEach { date -> DayCell(date, state, dayFormat, onPickDay, Modifier.weight(1f)) }
-                repeat(7 - week.size) { Box(Modifier.weight(1f)) }
-            }
-        }
-        if (state.isEmpty(month)) EmptyMonth(state.city?.name.orEmpty())
-    }
-}
-
-@Composable
-private fun DayCell(date: LocalDate?, state: MenuUiState, dayFormat: DateTimeFormatter, onPick: (LocalDate) -> Unit, modifier: Modifier) {
-    if (date == null) {
-        Box(modifier.heightIn(min = 52.dp))
-        return
-    }
-    val hasMenu = state.hasMenu(date)
-    val selected = date == state.selected
-    val label = stringResource(
-        if (hasMenu) R.string.menu_cell_with_menu else R.string.menu_cell_without_menu,
-        dayFormat.format(date),
-    )
-    val primary = MaterialTheme.colorScheme.primaryContainer
-    Box(
-        modifier
-            // 52 dp minus the 2 dp frame leaves a 48 dp touch height; the width is a seventh of the screen.
-            .heightIn(min = 52.dp)
-            .padding(2.dp)
-            .clip(RoundedCornerShape(10.dp))
-            .background(if (selected) primary else MaterialTheme.colorScheme.surface)
-            .let { if (date == state.today) it.border(1.5.dp, MaterialTheme.colorScheme.onSurface, RoundedCornerShape(10.dp)) else it }
-            .clickable(role = Role.Button) { onPick(date) }
-            .semantics { contentDescription = label },
-        contentAlignment = Alignment.Center,
-    ) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.clearAndSetSemantics { }) {
-            Text(
-                date.dayOfMonth.toString(),
-                style = MaterialTheme.typography.bodyMedium,
-                fontWeight = if (date == state.today) FontWeight.Bold else FontWeight.Normal,
-                color = if (selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface,
-            )
-            Box(
-                Modifier
-                    .padding(top = 2.dp)
-                    .size(5.dp)
-                    .clip(CircleShape)
-                    .background(
-                        when {
-                            !hasMenu -> Color.Transparent
-                            selected -> MaterialTheme.colorScheme.onPrimaryContainer
-                            else -> MaterialTheme.colorScheme.onSurface
-                        },
-                    ),
-            )
         }
     }
 }
@@ -418,14 +351,15 @@ private fun CityPicker(
 ) {
     var query by rememberSaveable { mutableStateOf("") }
     val matches = remember(query) { Cities.search(query) }
-    Column(Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(stringResource(R.string.menu_city_title), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-        Text(stringResource(R.string.menu_city_hint), style = MaterialTheme.typography.bodyMedium)
+    val colors = YurtNetTheme.colors
+    Column(Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Text(stringResource(R.string.menu_city_title), Modifier.heightIn(min = 48.dp).semantics { heading() }, style = MaterialTheme.typography.headlineMedium)
+        Text(stringResource(R.string.menu_city_hint), style = MaterialTheme.typography.bodyMedium, color = colors.text2)
         if (message != null) {
             Surface(
-                shape = RoundedCornerShape(12.dp),
+                shape = RoundedCornerShape(16.dp),
                 color = MaterialTheme.colorScheme.surface,
-                border = BorderStroke(1.dp, YurtNetTheme.colors.warn),
+                border = BorderStroke(1.dp, colors.warn),
                 modifier = Modifier.fillMaxWidth(),
             ) { Text(stringResource(message), Modifier.padding(12.dp), style = MaterialTheme.typography.bodyMedium) }
         }
@@ -437,6 +371,7 @@ private fun CityPicker(
             },
             label = { Text(stringResource(R.string.menu_city_search)) },
             singleLine = true,
+            shape = RoundedCornerShape(14.dp),
             modifier = Modifier.fillMaxWidth(),
         )
         if (onCancel != null) TextButton(onClick = onCancel) { Text(stringResource(R.string.menu_city_cancel)) }

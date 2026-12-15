@@ -342,4 +342,6 @@
     <string name="quota_updated_ago">%1$s ago</string>
     <string name="quota_refresh_description">Refresh quota</string>
     <string name="quota_refresh_note">The site updates every 5 min</string>
+    <string name="menu_prev_week">Previous week</string>
+    <string name="menu_next_week">Next week</string>
 </resources>

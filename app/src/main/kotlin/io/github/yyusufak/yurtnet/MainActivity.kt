@@ -438,15 +438,10 @@ class MainActivity : ComponentActivity() {
                         LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { menuVm.onOpen() }
                         MenuScreen(
                             state = menuState,
-                            onBack = onBack,
-                            onPreviousDay = menuVm::previousDay,
-                            onNextDay = menuVm::nextDay,
-                            onToday = menuVm::goToday,
-                            onOpenMonthView = menuVm::openMonthView,
-                            onCloseMonthView = menuVm::closeMonthView,
-                            onPreviousMonth = menuVm::previousMonth,
-                            onNextMonth = menuVm::nextMonth,
                             onPickDay = menuVm::pickDay,
+                            onNextDay = menuVm::nextDay,
+                            onPreviousDay = menuVm::previousDay,
+                            onToday = menuVm::goToday,
                             onChooseCity = menuVm::chooseCity,
                             onChangeCity = menuVm::changeCity,
                             onCancelChangeCity = menuVm::cancelChangeCity,
