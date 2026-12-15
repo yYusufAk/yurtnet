@@ -124,7 +124,8 @@ private fun WidgetContent(ui: WidgetUi, wide: Boolean, tall: Boolean) {
             .appWidgetBackground()
             .background(GlanceTheme.colors.widgetBackground)
             .cornerRadius(16.dp)
-            .padding(horizontal = 12.dp, vertical = 4.dp)
+            // The wide layout's button brings its own 8 dp of touch margin on the right: take it off here, so nothing moves.
+            .padding(start = 12.dp, end = if (wide) 4.dp else 12.dp, top = 4.dp, bottom = 4.dp)
             .clickable(openApp),
         contentAlignment = Alignment.CenterStart,
     ) {
@@ -165,7 +166,11 @@ private fun SmallBody(ui: WidgetUi.Quota) {
             maxLines = 1,
         )
         Spacer(GlanceModifier.height(2.dp))
-        Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        val rowAction = chipAction(ui.chip)
+        Row(
+            GlanceModifier.fillMaxWidth().let { if (rowAction != null) it.clickable(rowAction) else it },
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
             ConnectArea(ui)
             if (!ui.locked) {
                 Spacer(GlanceModifier.width(6.dp))
@@ -209,7 +214,7 @@ private fun WideBody(ui: WidgetUi.Quota, tall: Boolean) {
                 QuotaLine(line, bar = tall)
             }
         }
-        Spacer(GlanceModifier.width(10.dp))
+        Spacer(GlanceModifier.width(2.dp))
         ConnectArea(ui, wide = true)
     }
 }
@@ -240,13 +245,39 @@ private fun QuotaLine(line: WidgetUi.Line, bar: Boolean) {
  * (not tappable) while a run is going; or, when the profile's password was refused, a text that opens the app,
  * because no button may log in with a locked profile. The mapping is [widgetChip].
  */
+/** What a tap on the chip does; null while a run is going (nothing to press). */
+@Composable
+private fun chipAction(chip: WidgetChip): Action? = when (chip) {
+    WidgetChip.UPDATE_PASSWORD -> openApp()
+    WidgetChip.CONNECTING -> null
+    WidgetChip.CONNECTED, WidgetChip.CONNECT -> actionRunCallback<ConnectAction>()
+}
+
+/**
+ * The chip. In the wide layouts the button sits in a transparent frame of [HIT_MARGIN] that takes the tap too, so
+ * pressing just beside the button counts as pressing it; the frame has no background, so the widget looks the same.
+ */
 @Composable
 private fun ConnectArea(ui: WidgetUi.Quota, wide: Boolean = false) {
+    if (!wide) {
+        ConnectChip(ui, wide = false, tappable = true)
+        return
+    }
+    val action = chipAction(ui.chip)
+    Box(GlanceModifier.padding(HIT_MARGIN).let { if (action != null) it.clickable(action) else it }) {
+        ConnectChip(ui, wide = true, tappable = false)
+    }
+}
+
+/** The chip itself; [tappable] false when a frame around it takes the tap. */
+@Composable
+private fun ConnectChip(ui: WidgetUi.Quota, wide: Boolean, tappable: Boolean) {
     val colors = GlanceTheme.colors
+    fun GlanceModifier.tap(action: Action?): GlanceModifier = if (tappable && action != null) clickable(action) else this
     when (ui.chip) {
         WidgetChip.UPDATE_PASSWORD -> Text(
             str(R.string.widget_update_password),
-            GlanceModifier.clickable(openApp()),
+            GlanceModifier.tap(openApp()),
             style = TextStyle(color = colors.error, fontSize = 12.sp, fontWeight = FontWeight.Bold),
             maxLines = 1,
         )
@@ -262,14 +293,14 @@ private fun ConnectArea(ui: WidgetUi.Quota, wide: Boolean = false) {
                 str(R.string.widget_refresh),
                 GlanceModifier.background(colors.primaryContainer).cornerRadius(20.dp)
                     .padding(horizontal = 16.dp, vertical = 9.dp)
-                    .clickable(actionRunCallback<ConnectAction>()),
+                    .tap(actionRunCallback<ConnectAction>()),
                 style = TextStyle(color = colors.onPrimaryContainer, fontSize = 14.sp, fontWeight = FontWeight.Bold),
                 maxLines = 1,
             )
         } else {
             Text(
                 str(R.string.widget_connected),
-                GlanceModifier.padding(vertical = 3.dp).clickable(actionRunCallback<ConnectAction>()),
+                GlanceModifier.padding(vertical = 3.dp).tap(actionRunCallback<ConnectAction>()),
                 style = TextStyle(color = colors.secondary, fontSize = 12.sp, fontWeight = FontWeight.Bold),
                 maxLines = 1,
             )
@@ -278,12 +309,15 @@ private fun ConnectArea(ui: WidgetUi.Quota, wide: Boolean = false) {
             str(R.string.action_connect),
             GlanceModifier.background(colors.primary).cornerRadius(if (wide) 20.dp else 14.dp)
                 .padding(horizontal = if (wide) 16.dp else 10.dp, vertical = if (wide) 9.dp else 3.dp)
-                .clickable(actionRunCallback<ConnectAction>()),
+                .tap(actionRunCallback<ConnectAction>()),
             style = TextStyle(color = colors.onPrimary, fontSize = if (wide) 14.sp else 12.sp, fontWeight = FontWeight.Bold),
             maxLines = 1,
         )
     }
 }
+
+/** Extra touch area around the wide layouts' button. */
+private val HIT_MARGIN = 8.dp
 
 private const val LOW = 0.1f
 
