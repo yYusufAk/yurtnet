@@ -230,7 +230,9 @@
     <string name="quality_clear_message">Son 7 günün tüm ölçümleri bu telefondan silinir.</string>
 
     <!-- Gezinme -->
-    <string name="nav_home">Ana ekran</string>
+    <string name="nav_home">Ana sayfa</string>
+    <string name="nav_tools">Araçlar</string>
+    <string name="nav_bar_description">Ana gezinme</string>
     <string name="nav_profiles">Profiller</string>
     <string name="nav_activity">Son hareketler</string>
     <string name="nav_quality">Bağlantı kalitesi</string>

@@ -231,6 +231,8 @@
 
     <!-- Navigation -->
     <string name="nav_home">Home</string>
+    <string name="nav_tools">Tools</string>
+    <string name="nav_bar_description">Main navigation</string>
     <string name="nav_profiles">Profiles</string>
     <string name="nav_activity">Recent activity</string>
     <string name="nav_quality">Connection quality</string>

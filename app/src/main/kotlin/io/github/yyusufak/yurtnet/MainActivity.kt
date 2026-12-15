@@ -47,6 +47,7 @@ import io.github.yyusufak.yurtnet.ui.quality.QualityViewModel
 import io.github.yyusufak.yurtnet.ui.profiles.ProfilesViewModel
 import io.github.yyusufak.yurtnet.ui.settings.SettingsScreen
 import io.github.yyusufak.yurtnet.ui.settings.SettingsViewModel
+import io.github.yyusufak.yurtnet.ui.tools.ToolsScreen
 import io.github.yyusufak.yurtnet.ui.theme.ThemeMode
 import io.github.yyusufak.yurtnet.ui.theme.YurtNetTheme
 import io.github.yyusufak.yurtnet.update.UpdateNotification
@@ -335,6 +336,8 @@ class MainActivity : ComponentActivity() {
                 val state by vm.ui.collectAsStateWithLifecycle()
                 LifecycleEventEffect(Lifecycle.Event.ON_START) { vm.refresh() }
                 YurtNetNavHost(
+                    // Leaving Home (by any tab or link) ends a running "waiting for GSBWIFI"; rotation keeps it.
+                    onNavigated = { vm.cancelWait() },
                     home = { navigate ->
                         // On entering Home (also coming back from another screen or the background) look today's dinner up again.
                         LifecycleEventEffect(Lifecycle.Event.ON_START) { vm.reloadMenuPreview() }
@@ -347,15 +350,12 @@ class MainActivity : ComponentActivity() {
                             onOpenWifiSettings = { openWifiScreen(Settings.ACTION_WIFI_SETTINGS) },
                             onDisconnect = vm::disconnect,
                             onSelectProfile = vm::selectProfile,
-                            // Leaving Home ends a running "waiting for GSBWIFI" (rotation keeps it: no navigation).
-                            onNavigate = { route ->
-                                vm.cancelWait()
-                                navigate(route)
-                            },
+                            onNavigate = navigate,
                             onDismissDisclaimer = vm::dismissDisclaimer,
                             onEndOtherSession = vm::takeOver,
                         )
                     },
+                    tools = { navigate -> ToolsScreen(onNavigate = navigate) },
                     profiles = { onBack ->
                         val profilesVm = profiles
                         val profilesState by profilesVm.ui.collectAsStateWithLifecycle()
