@@ -297,4 +297,30 @@
     <string name="msg_gsb_join_timeout">GSBWIFI\'a bağlanılamadı</string>
     <string name="action_open_wifi_settings">Wi-Fi ayarlarını aç</string>
 
+    <string name="nav_dns">Reklam engelleme</string>
+    <string name="nav_bg">Arka planda çalışma</string>
+    <string name="tools_group_connection">Bağlantın</string>
+    <string name="tools_group_network">Yurt ağı</string>
+    <string name="tool_speed_caption">Yaklaşık 25 MB kotadan düşer</string>
+    <string name="tool_quality_caption">Son 24 saat</string>
+    <string name="tool_activity_caption">Son 10 oturum, giriş ve çıkışlar</string>
+    <string name="tool_dns_caption">AdGuard DNS ile reklamları kes</string>
+    <string name="tool_link_caption">GSB sayfasını açar</string>
+    <string name="speed_idle_title">Bağlantı hızını ölç</string>
+    <string name="speed_start">Testi başlat</string>
+    <string name="speed_restart">Yeniden ölç</string>
+    <string name="speed_label_down">İndirme</string>
+    <string name="speed_label_up">Yükleme</string>
+    <string name="speed_label_ping">Gecikme</string>
+    <string name="dns_where">Nereye girilir</string>
+    <string name="bg_step_autostart">Otomatik başlatmayı aç</string>
+    <string name="bg_step_battery">Pil optimizasyonundan çıkar</string>
+    <string name="bg_open">Ayarı aç</string>
+    <string name="settings_group_connection">Bağlantı</string>
+    <string name="settings_group_account">Hesap ve bildirim</string>
+    <string name="settings_group_appearance">Görünüm</string>
+    <string name="settings_bg_row">Arka planda çalışma izni</string>
+    <string name="settings_bg_row_hint">Xiaomi, Redmi ve POCO\'da gerekli</string>
+    <string name="settings_profiles_row">Profiller</string>
+    <string name="update_check_now">Şimdi denetle</string>
 </resources>

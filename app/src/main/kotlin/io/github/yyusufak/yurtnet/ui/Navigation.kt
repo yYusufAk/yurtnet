@@ -45,6 +45,9 @@ enum class Route(@StringRes val title: Int, val icon: ImageVector? = null) {
     PROFILES(R.string.nav_profiles),
     ACTIVITY(R.string.nav_activity),
     QUALITY(R.string.nav_quality),
+    SPEED(R.string.speed_title),
+    DNS(R.string.nav_dns),
+    BG(R.string.nav_bg),
     ;
 
     val isTab: Boolean get() = icon != null
@@ -62,10 +65,13 @@ fun YurtNetNavHost(
     home: @Composable (onNavigate: (Route) -> Unit) -> Unit,
     menu: @Composable (onBack: () -> Unit) -> Unit,
     tools: @Composable (onNavigate: (Route) -> Unit) -> Unit,
-    settings: @Composable (onBack: () -> Unit) -> Unit,
+    settings: @Composable (onNavigate: (Route) -> Unit) -> Unit,
     profiles: @Composable (onBack: () -> Unit) -> Unit,
     activity: @Composable (onBack: () -> Unit) -> Unit,
     quality: @Composable (onBack: () -> Unit) -> Unit,
+    speed: @Composable (onBack: () -> Unit) -> Unit,
+    dns: @Composable (onBack: () -> Unit) -> Unit,
+    background: @Composable (onBack: () -> Unit) -> Unit,
     onNavigated: (Route) -> Unit = {},
 ) {
     var tab by rememberSaveable { mutableStateOf(Route.HOME) }
@@ -89,13 +95,16 @@ fun YurtNetNavHost(
         Route.PROFILES -> profiles(closeSub)
         Route.ACTIVITY -> activity(closeSub)
         Route.QUALITY -> quality(closeSub)
+        Route.SPEED -> speed(closeSub)
+        Route.DNS -> dns(closeSub)
+        Route.BG -> background(closeSub)
         else -> Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
             // The bar below takes the navigation-bar inset; the screen must not pad for it a second time.
             Box(Modifier.weight(1f).fillMaxWidth().consumeWindowInsets(WindowInsets.navigationBars)) {
                 when (tab) {
                     Route.MENU -> menu(goHome)
                     Route.TOOLS -> tools(navigate)
-                    Route.SETTINGS -> settings(goHome)
+                    Route.SETTINGS -> settings(navigate)
                     else -> home(navigate)
                 }
             }

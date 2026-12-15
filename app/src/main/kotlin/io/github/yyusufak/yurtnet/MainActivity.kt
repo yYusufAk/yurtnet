@@ -47,6 +47,9 @@ import io.github.yyusufak.yurtnet.ui.quality.QualityViewModel
 import io.github.yyusufak.yurtnet.ui.profiles.ProfilesViewModel
 import io.github.yyusufak.yurtnet.ui.settings.SettingsScreen
 import io.github.yyusufak.yurtnet.ui.settings.SettingsViewModel
+import io.github.yyusufak.yurtnet.ui.tools.BackgroundScreen
+import io.github.yyusufak.yurtnet.ui.tools.DnsScreen
+import io.github.yyusufak.yurtnet.ui.tools.SpeedScreen
 import io.github.yyusufak.yurtnet.ui.tools.ToolsScreen
 import io.github.yyusufak.yurtnet.ui.theme.ThemeMode
 import io.github.yyusufak.yurtnet.ui.theme.YurtNetTheme
@@ -382,7 +385,7 @@ class MainActivity : ComponentActivity() {
                             onBack = onBack,
                         )
                     },
-                    settings = { onBack ->
+                    settings = { navigate ->
                         val settingsVm = settings
                         val settingsState by settingsVm.ui.collectAsStateWithLifecycle()
                         SettingsScreen(
@@ -393,11 +396,16 @@ class MainActivity : ComponentActivity() {
                             onAutoUpdate = settingsVm::setAutoUpdate,
                             onCheckUpdate = settingsVm::checkForUpdates,
                             onTheme = settingsVm::setTheme,
-                            onStartSpeedTest = settingsVm::startSpeedTest,
-                            onCancelSpeedTest = settingsVm::cancelSpeedTest,
-                            onBack = onBack,
+                            onNavigate = navigate,
                         )
                     },
+                    speed = { onBack ->
+                        val settingsVm = settings
+                        val settingsState by settingsVm.ui.collectAsStateWithLifecycle()
+                        SpeedScreen(settingsState.speed, settingsVm::startSpeedTest, settingsVm::cancelSpeedTest, onBack)
+                    },
+                    dns = { onBack -> DnsScreen(onBack) },
+                    background = { onBack -> BackgroundScreen(onBack) },
                     quality = { onBack ->
                         val qualityVm = quality
                         val qualityState by qualityVm.ui.collectAsStateWithLifecycle()

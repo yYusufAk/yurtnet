@@ -54,5 +54,16 @@ object YurtIcons {
     val ChevronDown: ImageVector by lazy { icon("chevron_down", 2f, "M6 9l6 6 6-6") }
     val Speed: ImageVector by lazy { icon("speed", 1.9f, "M12 14l4-4M4 18a9 9 0 1 1 16 0") }
     val Quality: ImageVector by lazy { icon("quality", 1.9f, "M3 12h4l3 7 4-14 3 7h4") }
+    val Copy: ImageVector by lazy { icon("copy", 1.9f, rect(9f, 9f, 11f, 11f, 2f), "M5 15V5a1 1 0 0 1 1-1h9") }
+    val Wifi: ImageVector by lazy { icon("wifi", 2f, "M2 9a15 15 0 0 1 20 0M5 12.5a10 10 0 0 1 14 0M8.5 16a5 5 0 0 1 7 0", circle(12f, 19.5f, 1f)) }
+    val WifiOff: ImageVector by lazy { icon("wifi_off", 2f, "M2 9a15 15 0 0 1 20 0M5 12.5a10 10 0 0 1 14 0M8.5 16a5 5 0 0 1 7 0M3 3l18 18") }
+    val Shield: ImageVector by lazy { icon("shield", 1.9f, "M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z") }
+    val Key: ImageVector by lazy { icon("key", 1.9f, circle(8f, 15f, 4f), "M11 12l9-9M17 6l3 3") }
+    val Lock: ImageVector by lazy { icon("lock", 1.9f, rect(5f, 11f, 14f, 10f, 2f), "M8 11V7a4 4 0 0 1 8 0v4") }
+    val Refresh: ImageVector by lazy { icon("refresh", 2f, "M20 12a8 8 0 1 1-2.3-5.7M20 4v5h-5") }
+    val Plus: ImageVector by lazy { icon("plus", 2f, "M12 5v14M5 12h14") }
+    val Pencil: ImageVector by lazy { icon("pencil", 1.9f, "M4 20h4L19 9l-4-4L4 16z") }
+    val Trash: ImageVector by lazy { icon("trash", 1.9f, "M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13") }
+    val Calendar: ImageVector by lazy { icon("calendar", 2f, rect(4f, 5f, 16f, 15f, 2f), "M4 10h16M9 3v4M15 3v4") }
     val History: ImageVector by lazy { icon("history", 1.9f, circle(12f, 12f, 9f), "M12 7v5l3 2") }
 }
