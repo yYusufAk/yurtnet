@@ -13,3 +13,13 @@ fun medianMs(samples: List<Int>): Int {
     val mid = sorted.size / 2
     return if (sorted.size % 2 == 1) sorted[mid] else (sorted[mid - 1] + sorted[mid]) / 2
 }
+
+private val SERVER_TIME = Regex("""cfSpeed\w*\s*;\s*dur\s*=\s*([0-9.]+)""")
+
+/**
+ * Milliseconds the speed server says it spent on a request itself (Cloudflare's `Server-Timing: cfSpeedEdge;dur=3,
+ * cfSpeedWorker;dur=63`), summed over every value of the header. A ping must not count that: it is work on their
+ * side, not the network (their own test subtracts it too). 0 when the header is missing or unreadable.
+ */
+fun serverTimeMs(serverTimingHeaders: List<String>): Int =
+    serverTimingHeaders.sumOf { header -> SERVER_TIME.findAll(header).sumOf { it.groupValues[1].toDoubleOrNull() ?: 0.0 } }.toInt()

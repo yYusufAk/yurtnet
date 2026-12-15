@@ -23,4 +23,11 @@ class SpeedMathTest {
         assertEquals(25, medianMs(listOf(10, 20, 30, 40)))
         assertEquals(0, medianMs(emptyList()))
     }
+
+    @Test fun serverTimeIsSummedFromCloudflaresHeader() {
+        assertEquals(66, serverTimeMs(listOf("cfSpeedEdge;dur=3, cfSpeedWorker;dur=63")))
+        assertEquals(18, serverTimeMs(listOf("cfSpeedEdge;dur=2.5, cfSpeedWorker;dur=15.9", "cfL4;desc=\"?rtt=1&dur=999\"")))
+        assertEquals(0, serverTimeMs(emptyList()))
+        assertEquals(0, serverTimeMs(listOf("garbage")))
+    }
 }

@@ -2,6 +2,7 @@ package io.github.yyusufak.yurtnet.speed
 
 import io.github.yyusufak.yurtnet.core.mbps
 import io.github.yyusufak.yurtnet.core.medianMs
+import io.github.yyusufak.yurtnet.core.serverTimeMs
 import java.io.IOException
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.Dispatchers
@@ -74,10 +75,17 @@ class SpeedTest(
         )
     }
 
+    /**
+     * One round trip on the already open connection (the pool reuses it), minus the time the server reports it spent
+     * on the request itself ([serverTimeMs]): without that the number was 20-30 ms above what a browser test shows.
+     */
     private suspend fun ping(): Int {
         val t0 = nanoTime()
-        execute(Request.Builder().url(downUrl(0)).build()) { it.requireBody().bytes() }
-        return ((nanoTime() - t0) / 1_000_000).toInt()
+        val serverMs = execute(Request.Builder().url(downUrl(0)).build()) { response ->
+            response.requireBody().bytes()
+            serverTimeMs(response.headers("Server-Timing"))
+        }
+        return (((nanoTime() - t0) / 1_000_000).toInt() - serverMs).coerceAtLeast(1)
     }
 
     /**
