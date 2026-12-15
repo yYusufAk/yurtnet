@@ -1,35 +1,26 @@
 package io.github.yyusufak.yurtnet.ui.activity
 
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.WindowInsetsSides
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -41,12 +32,18 @@ import io.github.yyusufak.yurtnet.R
 import io.github.yyusufak.yurtnet.core.ActivityRow
 import io.github.yyusufak.yurtnet.core.formatDuration
 import io.github.yyusufak.yurtnet.core.formatMegabytes
+import io.github.yyusufak.yurtnet.ui.YurtIcons
+import io.github.yyusufak.yurtnet.ui.components.GroupCard
+import io.github.yyusufak.yurtnet.ui.components.RowDivider
+import io.github.yyusufak.yurtnet.ui.components.SubScreen
+import io.github.yyusufak.yurtnet.ui.components.YSwitch
 import io.github.yyusufak.yurtnet.ui.currentLocale
 import io.github.yyusufak.yurtnet.ui.durationUnits
 import io.github.yyusufak.yurtnet.ui.theme.YurtNetTheme
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 
+/** "Son hareketler": the portal's last 10 sessions; the open one is marked, empty ones can be shown. */
 @Composable
 fun ActivityScreen(
     state: ActivityUiState,
@@ -55,15 +52,12 @@ fun ActivityScreen(
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Column(
-        modifier
-            .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
-            .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Top)),
-    ) {
-        Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            TextButton(onClick = onBack) { Text(stringResource(R.string.nav_back)) }
-            Text(stringResource(R.string.nav_activity), Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
+    val colors = YurtNetTheme.colors
+    SubScreen(
+        R.string.nav_activity,
+        onBack,
+        modifier,
+        trailing = {
             if (state.loading) {
                 val loadingDescription = stringResource(R.string.activity_loading)
                 CircularProgressIndicator(
@@ -71,44 +65,51 @@ fun ActivityScreen(
                     strokeWidth = 2.dp,
                 )
             }
-            TextButton(onClick = onRefresh, enabled = !state.loading) { Text(stringResource(R.string.activity_refresh)) }
-        }
-        Column(
-            Modifier
-                .weight(1f)
-                .fillMaxWidth()
-                .verticalScroll(rememberScrollState())
-                .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom))
-                .padding(horizontal = 16.dp, vertical = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            if (state.message != null) Banner(state.message)
-            ShowEmptyToggle(state.showEmpty, onShowEmptyChange)
-            if (state.showEmptyState) {
-                Text(
-                    stringResource(R.string.activity_empty),
-                    Modifier.fillMaxWidth().padding(vertical = 24.dp),
-                    textAlign = TextAlign.Center,
-                    style = MaterialTheme.typography.bodyMedium,
-                )
+            val refresh = stringResource(R.string.activity_refresh)
+            Surface(
+                onClick = onRefresh,
+                enabled = !state.loading,
+                shape = RoundedCornerShape(24.dp),
+                color = Color.Transparent,
+                contentColor = colors.text2,
+                modifier = Modifier.size(48.dp).semantics { contentDescription = refresh },
+            ) {
+                Box(contentAlignment = Alignment.Center) { Icon(YurtIcons.Refresh, contentDescription = null, Modifier.size(22.dp)) }
             }
-            state.rows.forEach { row ->
-                ActivityRowCard(row, open = row.loginTime == state.openSessionTime)
-            }
+        },
+    ) {
+        if (state.message != null) Banner(state.message)
+        ShowEmptyToggle(state.showEmpty, onShowEmptyChange)
+        if (state.showEmptyState) {
             Text(
-                stringResource(R.string.activity_footer),
-                Modifier.fillMaxWidth().padding(top = 4.dp),
+                stringResource(R.string.activity_empty),
+                Modifier.fillMaxWidth().padding(vertical = 24.dp),
                 textAlign = TextAlign.Center,
-                style = MaterialTheme.typography.bodySmall,
+                style = MaterialTheme.typography.bodyMedium,
+                color = colors.text2,
             )
         }
+        if (state.rows.isNotEmpty()) {
+            GroupCard {
+                state.rows.forEachIndexed { i, row ->
+                    if (i > 0) RowDivider()
+                    ActivityRowItem(row, open = row.loginTime == state.openSessionTime)
+                }
+            }
+        }
+        Text(
+            stringResource(R.string.activity_footer),
+            Modifier.fillMaxWidth().padding(horizontal = 4.dp),
+            style = MaterialTheme.typography.bodySmall,
+            color = colors.text3,
+        )
     }
 }
 
 @Composable
 private fun Banner(message: Int) {
     Surface(
-        shape = RoundedCornerShape(12.dp),
+        shape = RoundedCornerShape(16.dp),
         color = MaterialTheme.colorScheme.surface,
         border = BorderStroke(1.dp, YurtNetTheme.colors.warn),
         modifier = Modifier.fillMaxWidth(),
@@ -127,16 +128,19 @@ private fun ShowEmptyToggle(checked: Boolean, onChange: (Boolean) -> Unit) {
     Row(
         Modifier
             .fillMaxWidth()
-            .toggleable(value = checked, role = Role.Switch, onValueChange = onChange),
+            .heightIn(min = 48.dp)
+            .toggleable(value = checked, role = Role.Switch, onValueChange = onChange)
+            .padding(horizontal = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(stringResource(R.string.activity_show_empty), Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
-        Switch(checked = checked, onCheckedChange = null)
+        YSwitch(checked)
     }
 }
 
 @Composable
-private fun ActivityRowCard(row: ActivityRow, open: Boolean) {
+private fun ActivityRowItem(row: ActivityRow, open: Boolean) {
+    val colors = YurtNetTheme.colors
     val locale = currentLocale()
     val time = remember(locale) { DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM, FormatStyle.SHORT).withLocale(locale) }.format(row.loginTime)
     val transfer = stringResource(
@@ -149,38 +153,42 @@ private fun ActivityRowCard(row: ActivityRow, open: Boolean) {
         formatMegabytes(row.downloadMb.toDouble(), locale),
         formatMegabytes(row.uploadMb.toDouble(), locale),
     )
-    val units = durationUnits()
-    val duration = row.durationSec?.let { formatDuration(it, units) }
-    Card(
-        Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        shape = RoundedCornerShape(14.dp),
+    val duration = row.durationSec?.let { formatDuration(it, durationUnits()) }
+    Row(
+        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(time, Modifier.weight(1f), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-                if (open) OpenBadge()
-            }
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Text(
-                    transfer,
-                    Modifier.semantics { contentDescription = transferDescription },
-                    style = MaterialTheme.typography.bodyMedium,
-                )
-                if (duration != null) Text(duration, style = MaterialTheme.typography.bodyMedium)
-            }
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(time, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+            Text(
+                transfer,
+                Modifier.semantics { contentDescription = transferDescription },
+                style = MaterialTheme.typography.bodySmall,
+                color = colors.text2,
+            )
+        }
+        if (open) {
+            DurationBadge(stringResource(R.string.activity_open_session), highlighted = true)
+        } else if (duration != null) {
+            DurationBadge(duration, highlighted = false)
         }
     }
 }
 
+/** The open session in the accent container; finished ones as plain grey text. */
 @Composable
-private fun OpenBadge() {
-    Surface(shape = RoundedCornerShape(50), color = YurtNetTheme.colors.ok) {
+private fun DurationBadge(text: String, highlighted: Boolean) {
+    Surface(
+        shape = RoundedCornerShape(12.dp),
+        color = if (highlighted) MaterialTheme.colorScheme.primaryContainer else Color.Transparent,
+        contentColor = if (highlighted) MaterialTheme.colorScheme.onPrimaryContainer else YurtNetTheme.colors.text2,
+    ) {
         Text(
-            stringResource(R.string.activity_open_session),
-            Modifier.padding(horizontal = 10.dp, vertical = 2.dp),
-            style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.surface,
+            text,
+            Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+            style = MaterialTheme.typography.bodySmall,
+            fontWeight = FontWeight.SemiBold,
         )
     }
 }

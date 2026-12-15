@@ -344,4 +344,6 @@
     <string name="quota_refresh_note">The site updates every 5 min</string>
     <string name="menu_prev_week">Previous week</string>
     <string name="menu_next_week">Next week</string>
+    <string name="profile_active">Active</string>
+    <string name="profile_add_new">Add new profile</string>
 </resources>

@@ -50,6 +50,10 @@ import androidx.compose.ui.unit.sp
 import io.github.yyusufak.yurtnet.R
 import io.github.yyusufak.yurtnet.core.Bucket
 import io.github.yyusufak.yurtnet.core.QualityLog
+import io.github.yyusufak.yurtnet.ui.components.PillButton
+import io.github.yyusufak.yurtnet.ui.components.PillKind
+import io.github.yyusufak.yurtnet.ui.components.SubScreen
+import io.github.yyusufak.yurtnet.ui.components.YCard
 import io.github.yyusufak.yurtnet.ui.currentLocale
 import io.github.yyusufak.yurtnet.ui.theme.YurtNetTheme
 import java.util.Locale
@@ -62,49 +66,30 @@ fun QualityScreen(
     modifier: Modifier = Modifier,
 ) {
     var confirmClear by rememberSaveable { mutableStateOf(false) }
-    Column(
-        modifier
-            .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
-            .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Top)),
-    ) {
-        Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            TextButton(onClick = onBack) { Text(stringResource(R.string.nav_back)) }
-            Text(stringResource(R.string.nav_quality), Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
-        }
-        Column(
-            Modifier
-                .weight(1f)
-                .fillMaxWidth()
-                .verticalScroll(rememberScrollState())
-                .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom))
-                .padding(horizontal = 16.dp, vertical = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            if (state.message != null) Banner(state.message)
-            if (state.showEmptyState) {
-                Text(
-                    stringResource(R.string.quality_empty),
-                    Modifier.fillMaxWidth().padding(vertical = 24.dp),
-                    textAlign = TextAlign.Center,
-                    style = MaterialTheme.typography.bodyMedium,
-                )
-            }
-            if (state.weekCount > 0) {
-                ChartCard(state)
-                SummaryCard(state)
-            }
+    val colors = YurtNetTheme.colors
+    SubScreen(R.string.nav_quality, onBack, modifier) {
+        if (state.message != null) Banner(state.message)
+        if (state.showEmptyState) {
             Text(
-                stringResource(R.string.quality_privacy),
-                Modifier.fillMaxWidth().padding(top = 4.dp),
+                stringResource(R.string.quality_empty),
+                Modifier.fillMaxWidth().padding(vertical = 24.dp),
                 textAlign = TextAlign.Center,
-                style = MaterialTheme.typography.bodySmall,
+                style = MaterialTheme.typography.bodyMedium,
+                color = colors.text2,
             )
-            if (state.weekCount > 0) {
-                TextButton(onClick = { confirmClear = true }, Modifier.align(Alignment.CenterHorizontally)) {
-                    Text(stringResource(R.string.quality_clear), color = YurtNetTheme.colors.bad)
-                }
-            }
+        }
+        if (state.weekCount > 0) {
+            ChartCard(state)
+            SummaryCard(state)
+        }
+        Text(
+            stringResource(R.string.quality_privacy),
+            Modifier.fillMaxWidth().padding(horizontal = 4.dp),
+            style = MaterialTheme.typography.bodySmall,
+            color = colors.text3,
+        )
+        if (state.weekCount > 0) {
+            PillButton(stringResource(R.string.quality_clear), { confirmClear = true }, Modifier.align(Alignment.Start), kind = PillKind.DANGER, height = 44.dp)
         }
     }
     if (confirmClear) {
@@ -127,7 +112,7 @@ fun QualityScreen(
 @Composable
 private fun Banner(@StringRes message: Int) {
     Surface(
-        shape = RoundedCornerShape(12.dp),
+        shape = RoundedCornerShape(16.dp),
         color = MaterialTheme.colorScheme.surface,
         border = BorderStroke(1.dp, YurtNetTheme.colors.warn),
         modifier = Modifier.fillMaxWidth(),
@@ -156,12 +141,8 @@ private fun daySummary(state: QualityUiState, locale: Locale = currentLocale()):
 @Composable
 private fun ChartCard(state: QualityUiState) {
     val summary = daySummary(state)
-    Card(
-        Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        shape = RoundedCornerShape(14.dp),
-    ) {
-        Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    YCard(Modifier.fillMaxWidth()) {
+        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text(stringResource(R.string.quality_chart_title), style = MaterialTheme.typography.titleSmall)
             val chartShown = state.dayBuckets.isNotEmpty()
             // The chart carries the description itself, so the visible line is hidden from TalkBack only then;
@@ -173,7 +154,7 @@ private fun ChartCard(state: QualityUiState) {
             )
             if (chartShown) {
                 QualityChart(state, Modifier.fillMaxWidth().height(190.dp).semantics { contentDescription = summary })
-                Text(stringResource(R.string.quality_chart_legend), style = MaterialTheme.typography.bodySmall)
+                Text(stringResource(R.string.quality_chart_legend), style = MaterialTheme.typography.bodySmall, color = YurtNetTheme.colors.text2)
             }
         }
     }
@@ -187,12 +168,8 @@ private fun SummaryCard(state: QualityUiState) {
     } else {
         stringResource(R.string.quality_worst_hours, hourLabels.joinToString(", "))
     }
-    Card(
-        Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        shape = RoundedCornerShape(14.dp),
-    ) {
-        Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    YCard(Modifier.fillMaxWidth()) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(worst, style = MaterialTheme.typography.bodyMedium)
             Text(
                 stringResource(

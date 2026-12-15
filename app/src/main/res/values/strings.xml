@@ -344,4 +344,6 @@
     <string name="quota_refresh_note">Site 5 dk\'da bir günceller</string>
     <string name="menu_prev_week">Önceki hafta</string>
     <string name="menu_next_week">Sonraki hafta</string>
+    <string name="profile_active">Etkin</string>
+    <string name="profile_add_new">Yeni profil ekle</string>
 </resources>

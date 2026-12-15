@@ -80,6 +80,8 @@ fun SubScreen(
     @StringRes title: Int,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
+    /** Right end of the title row (a refresh button, a progress spinner). */
+    trailing: (@Composable () -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     Column(
@@ -102,6 +104,7 @@ fun SubScreen(
                 Modifier.weight(1f).semantics { heading() },
                 style = MaterialTheme.typography.titleMedium.copy(fontSize = androidx.compose.ui.unit.TextUnit(20f, androidx.compose.ui.unit.TextUnitType.Sp)),
             )
+            trailing?.invoke()
         }
         Column(
             Modifier

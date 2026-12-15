@@ -49,6 +49,18 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import io.github.yyusufak.yurtnet.R
+import io.github.yyusufak.yurtnet.ui.YurtIcons
+import io.github.yyusufak.yurtnet.ui.components.PillButton
+import io.github.yyusufak.yurtnet.ui.components.PillKind
+import io.github.yyusufak.yurtnet.ui.components.SubScreen
+import io.github.yyusufak.yurtnet.ui.components.YCard
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.sp
 import io.github.yyusufak.yurtnet.ui.theme.YurtNetTheme
 
 private const val TC_LENGTH = 11
@@ -74,52 +86,33 @@ fun ProfilesScreen(
             editing = null
         }
     }
-    Column(
-        modifier
-            .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
-            .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Top)),
-    ) {
-        Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            TextButton(onClick = onBack) { Text(stringResource(R.string.nav_back)) }
-            Text(stringResource(R.string.nav_profiles), style = MaterialTheme.typography.titleLarge)
+    SubScreen(R.string.nav_profiles, onBack, modifier) {
+        if (state.message != null) Banner(state.message, state.messageDetail)
+        if (state.loadFailed) {
+            Text(
+                stringResource(R.string.msg_profiles_load_failed),
+                style = MaterialTheme.typography.bodySmall,
+                color = YurtNetTheme.colors.warn,
+            )
         }
-        Column(
-            Modifier
-                .weight(1f)
-                .fillMaxWidth()
-                .verticalScroll(rememberScrollState())
-                .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom))
-                .padding(horizontal = 16.dp, vertical = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            if (state.message != null) Banner(state.message, state.messageDetail)
-            if (state.loadFailed) {
-                Text(
-                    stringResource(R.string.msg_profiles_load_failed),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = YurtNetTheme.colors.warn,
-                )
-            }
-            if (state.loaded && state.profiles.isEmpty()) {
-                Text(stringResource(R.string.profiles_empty), style = MaterialTheme.typography.bodyMedium)
-            }
-            if (state.profiles.isNotEmpty()) {
-                Text(stringResource(R.string.profiles_hint), style = MaterialTheme.typography.bodySmall)
-            }
-            state.profiles.forEach { item ->
-                ProfileRow(
-                    item = item,
-                    selected = item.id == state.selectedId,
-                    wrongPassword = item.id == state.wrongCredentialsProfileId || item.id in state.lockedIds,
-                    busy = state.busy,
-                    onSwitch = { onSwitch(item.id) },
-                    onEdit = { editing = item },
-                    onDelete = { pendingDelete = item },
-                )
-            }
-            AddForm(state.formError, state.formVersion, onAdd)
+        if (state.loaded && state.profiles.isEmpty()) {
+            Text(stringResource(R.string.profiles_empty), style = MaterialTheme.typography.bodyMedium, color = YurtNetTheme.colors.text2)
         }
+        if (state.profiles.isNotEmpty()) {
+            Text(stringResource(R.string.profiles_hint), Modifier.padding(horizontal = 4.dp), style = MaterialTheme.typography.bodyMedium, color = YurtNetTheme.colors.text2)
+        }
+        state.profiles.forEach { item ->
+            ProfileRow(
+                item = item,
+                selected = item.id == state.selectedId,
+                wrongPassword = item.id == state.wrongCredentialsProfileId || item.id in state.lockedIds,
+                busy = state.busy,
+                onSwitch = { onSwitch(item.id) },
+                onEdit = { editing = item },
+                onDelete = { pendingDelete = item },
+            )
+        }
+        AddForm(state.formError, state.formVersion, startOpen = state.loaded && state.profiles.isEmpty(), onAdd)
     }
     editing?.let { item ->
         EditDialog(
@@ -151,7 +144,7 @@ fun ProfilesScreen(
 private fun Banner(@StringRes message: Int, detail: String?) {
     val text = stringResource(message)
     Surface(
-        shape = RoundedCornerShape(12.dp),
+        shape = RoundedCornerShape(16.dp),
         color = MaterialTheme.colorScheme.surface,
         border = BorderStroke(1.dp, YurtNetTheme.colors.warn),
         modifier = Modifier.fillMaxWidth(),
@@ -177,23 +170,39 @@ private fun ProfileRow(
 ) {
     val colors = YurtNetTheme.colors
     val unnamed = stringResource(R.string.profile_unnamed)
-    Card(
+    val name = item.alias.ifBlank { unnamed }
+    Surface(
         onClick = onSwitch,
         enabled = !busy,
+        shape = RoundedCornerShape(24.dp),
+        color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(if (selected) 2.dp else 1.dp, if (selected) MaterialTheme.colorScheme.primary else colors.line),
         modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        border = if (selected) BorderStroke(2.dp, colors.ok) else null,
-        shape = RoundedCornerShape(14.dp),
     ) {
-        Row(Modifier.padding(start = 16.dp, top = 8.dp, bottom = 8.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(
+            Modifier.padding(start = 16.dp, top = 14.dp, bottom = 14.dp, end = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            Surface(shape = CircleShape, color = MaterialTheme.colorScheme.primaryContainer, contentColor = MaterialTheme.colorScheme.onPrimaryContainer, modifier = Modifier.size(44.dp)) {
+                Box(contentAlignment = Alignment.Center) { Text(name.take(1).uppercase(), fontWeight = FontWeight.SemiBold) }
+            }
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(name, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, maxLines = 1)
                     if (selected) {
-                        Icon(Icons.Filled.Check, contentDescription = stringResource(R.string.profile_selected), Modifier.size(18.dp), tint = colors.ok)
+                        val active = stringResource(R.string.profile_active)
+                        Surface(shape = RoundedCornerShape(10.dp), color = MaterialTheme.colorScheme.primaryContainer, contentColor = MaterialTheme.colorScheme.onPrimaryContainer) {
+                            Text(
+                                active,
+                                Modifier.padding(horizontal = 8.dp, vertical = 2.dp).semantics { contentDescription = active },
+                                style = MaterialTheme.typography.bodySmall,
+                                fontWeight = FontWeight.SemiBold,
+                            )
+                        }
                     }
-                    Text(item.alias.ifBlank { unnamed }, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                 }
-                Text(item.maskedTc, style = MaterialTheme.typography.bodyMedium)
+                Text(item.maskedTc, style = MaterialTheme.typography.bodySmall, color = colors.text2, letterSpacing = 1.sp)
                 if (wrongPassword) {
                     Text(stringResource(R.string.profile_locked), style = MaterialTheme.typography.bodySmall, color = colors.bad)
                     TextButton(onClick = onEdit, enabled = !busy) {
@@ -202,10 +211,24 @@ private fun ProfileRow(
                 }
             }
             // A locked row already offers "Şifreyi güncelle" (the same dialog): one action is enough.
-            if (!wrongPassword) TextButton(onClick = onEdit, enabled = !busy) { Text(stringResource(R.string.profile_edit)) }
-            TextButton(onClick = onDelete, enabled = !busy) {
-                Text(stringResource(R.string.profile_delete), color = if (busy) MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f) else colors.bad)
-            }
+            if (!wrongPassword) IconAction(YurtIcons.Pencil, R.string.profile_edit, enabled = !busy, tint = colors.text2, onClick = onEdit)
+            IconAction(YurtIcons.Trash, R.string.profile_delete, enabled = !busy, tint = colors.bad, onClick = onDelete)
+        }
+    }
+}
+
+@Composable
+private fun IconAction(icon: ImageVector, @StringRes description: Int, enabled: Boolean, tint: Color, onClick: () -> Unit) {
+    val label = stringResource(description)
+    Surface(
+        onClick = onClick,
+        enabled = enabled,
+        shape = CircleShape,
+        color = Color.Transparent,
+        modifier = Modifier.size(44.dp).semantics { contentDescription = label },
+    ) {
+        Box(contentAlignment = Alignment.Center) {
+            Icon(icon, contentDescription = null, Modifier.size(20.dp), tint = if (enabled) tint else tint.copy(alpha = 0.38f))
         }
     }
 }
@@ -262,7 +285,8 @@ private fun EditDialog(
 }
 
 @Composable
-private fun AddForm(@StringRes formError: Int?, formVersion: Int, onAdd: (String, String, String) -> Unit) {
+private fun AddForm(@StringRes formError: Int?, formVersion: Int, startOpen: Boolean, onAdd: (String, String, String) -> Unit) {
+    var open by rememberSaveable { mutableStateOf(false) }
     var alias by rememberSaveable { mutableStateOf("") }
     // TC and password are not saveable on purpose: credentials never go into saved instance state.
     var tc by remember { mutableStateOf("") }
@@ -276,14 +300,15 @@ private fun AddForm(@StringRes formError: Int?, formVersion: Int, onAdd: (String
             tc = ""
             password = ""
             showPassword = false
+            open = false // a profile was added: fold the form away again
         }
     }
-    Card(
-        Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        shape = RoundedCornerShape(16.dp),
-    ) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    if (!open && !startOpen) {
+        PillButton(stringResource(R.string.profile_add_new), { open = true }, Modifier.fillMaxWidth(), kind = PillKind.OUTLINE, height = 52.dp, leadingIcon = YurtIcons.Plus)
+        return
+    }
+    YCard(Modifier.fillMaxWidth()) {
+        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text(stringResource(R.string.profile_add_title), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
             OutlinedTextField(
                 value = alias,
@@ -317,14 +342,10 @@ private fun AddForm(@StringRes formError: Int?, formVersion: Int, onAdd: (String
             if (formError != null) {
                 Text(stringResource(formError), style = MaterialTheme.typography.bodySmall, color = YurtNetTheme.colors.bad)
             }
-            Button(
-                onClick = { onAdd(alias, tc, password) },
-                modifier = Modifier.fillMaxWidth(),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = MaterialTheme.colorScheme.primaryContainer,
-                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                ),
-            ) { Text(stringResource(R.string.profile_add)) }
+            Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                if (!startOpen) PillButton(stringResource(R.string.action_cancel), { open = false }, Modifier.weight(1f), kind = PillKind.OUTLINE)
+                PillButton(stringResource(R.string.profile_add), { onAdd(alias, tc, password) }, Modifier.weight(1f))
+            }
         }
     }
 }
