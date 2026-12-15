@@ -33,6 +33,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Path
@@ -79,8 +80,9 @@ fun QualityScreen(
             )
         }
         if (state.weekCount > 0) {
-            ChartCard(state)
+            HoursCard(state)
             SummaryCard(state)
+            ChartCard(state)
         }
         Text(
             stringResource(R.string.quality_privacy),
@@ -162,15 +164,26 @@ private fun ChartCard(state: QualityUiState) {
 
 @Composable
 private fun SummaryCard(state: QualityUiState) {
-    val hourLabels = state.worstHours.map { stringResource(R.string.quality_axis_hour, it) }
-    val worst = if (hourLabels.isEmpty()) {
-        stringResource(R.string.quality_worst_hours_none)
-    } else {
-        stringResource(R.string.quality_worst_hours, hourLabels.joinToString(", "))
-    }
+    val covered = state.hours.count { it.enough }
     YCard(Modifier.fillMaxWidth()) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(worst, style = MaterialTheme.typography.bodyMedium)
+            if (covered < MIN_COVERED_HOURS) {
+                // Calling hours best or worst from a handful of them would only mislead.
+                Text(stringResource(R.string.quality_coverage_low, covered), style = MaterialTheme.typography.bodyMedium)
+            } else {
+                val worstHours = state.worstHours
+                val bestHours = state.bestHours.filter { it !in worstHours } // an hour is never both
+                val best = bestHours.map { stringResource(R.string.quality_axis_hour, it) }
+                val worst = worstHours.map { stringResource(R.string.quality_axis_hour, it) }
+                Text(
+                    if (best.isEmpty()) stringResource(R.string.quality_best_hours_none) else stringResource(R.string.quality_best_hours, best.joinToString(", ")),
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+                Text(
+                    if (worst.isEmpty()) stringResource(R.string.quality_worst_hours_none) else stringResource(R.string.quality_worst_hours, worst.joinToString(", ")),
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+            }
             Text(
                 stringResource(
                     R.string.quality_week_failed,
@@ -181,6 +194,9 @@ private fun SummaryCard(state: QualityUiState) {
         }
     }
 }
+
+/** Best and busiest hours are named only once this many of the 24 hours have enough probes. */
+private const val MIN_COVERED_HOURS = 6
 
 /** Slices further apart than this are not joined by the latency line. */
 private const val MAX_LINE_GAP_MS = 3 * QualityLog.BUCKET_MS
@@ -271,5 +287,95 @@ private fun QualityChart(state: QualityUiState, modifier: Modifier = Modifier) {
             prev = b
         }
         finish()
+    }
+}
+
+/** How an hour is drawn: calm, somewhat busy, busy. */
+private enum class HourLevel { CALM, BUSY, BAD, NONE }
+
+private fun levelOf(h: io.github.yyusufak.yurtnet.core.HourStat, typicalMs: Int): HourLevel {
+    val median = h.medianMs
+    if (!h.enough || median == null) return HourLevel.NONE
+    return when {
+        h.failureRatio >= 0.10 || (typicalMs > 0 && median >= typicalMs * 2.5) -> HourLevel.BAD
+        h.failureRatio >= 0.03 || (typicalMs > 0 && median >= typicalMs * 1.5) -> HourLevel.BUSY
+        else -> HourLevel.CALM
+    }
+}
+
+/** "Gün içinde bağlantı": when GSBWIFI works well and when it is busy, hour by hour over the last week. */
+@Composable
+private fun HoursCard(state: QualityUiState) {
+    val colors = YurtNetTheme.colors
+    val hours = state.hours
+    val medians = hours.filter { it.enough }.mapNotNull { it.medianMs }.sorted()
+    val typical = if (medians.isEmpty()) 0 else medians[medians.size / 2]
+    val levels = hours.map { levelOf(it, typical) }
+    val hourFmt = stringResource(R.string.quality_axis_hour, 0).let { "%02d:00" } // same pattern as the axis
+    val msFmt = stringResource(R.string.quality_axis_ms, "%d")
+    val summary = hours.joinToString("; ") { h ->
+        hourFmt.format(h.hour) + " " + (h.medianMs?.let { msFmt.format(it) } ?: "-")
+    }
+    YCard(Modifier.fillMaxWidth()) {
+        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text(stringResource(R.string.quality_hours_title), style = MaterialTheme.typography.titleMedium)
+            Text(stringResource(R.string.quality_hours_intro), style = MaterialTheme.typography.bodySmall, color = colors.text2)
+            HourChart(hours, levels, Modifier.fillMaxWidth().height(170.dp).semantics { contentDescription = summary })
+            Text(stringResource(R.string.quality_hours_legend), style = MaterialTheme.typography.bodySmall, color = colors.text2)
+            Text(stringResource(R.string.quality_hours_note), style = MaterialTheme.typography.bodySmall, color = colors.text3)
+        }
+    }
+}
+
+@Composable
+private fun HourChart(hours: List<io.github.yyusufak.yurtnet.core.HourStat>, levels: List<HourLevel>, modifier: Modifier = Modifier) {
+    val measurer = rememberTextMeasurer()
+    val colors = YurtNetTheme.colors
+    val calm = MaterialTheme.colorScheme.primary
+    val busy = colors.warn
+    val bad = colors.bad
+    val none = colors.line2
+    val axisMax = niceAxisMax(hours.maxOfOrNull { it.medianMs ?: 0 } ?: 0)
+    val yLabels = listOf(axisMax, axisMax / 2, 0).map { stringResource(R.string.quality_axis_ms, it.toString()) }
+    val xLabels = listOf(0, 6, 12, 18).associateWith { stringResource(R.string.quality_axis_hour, it) }
+    val textColor = MaterialTheme.colorScheme.onSurface
+    val gridColor = textColor.copy(alpha = 0.18f)
+    val labelStyle = TextStyle(color = colors.text2, fontSize = 11.sp)
+    Canvas(modifier) {
+        val gap = 6.dp.toPx()
+        val yLayouts = yLabels.map { measurer.measure(it, labelStyle) }
+        val xLayouts = xLabels.mapValues { measurer.measure(it.value, labelStyle) }
+        val left = (yLayouts.maxOfOrNull { it.size.width } ?: 0) + gap
+        val top = (yLayouts.firstOrNull()?.size?.height ?: 0) / 2f
+        val bottom = size.height - (xLayouts.values.maxOfOrNull { it.size.height } ?: 0) - gap
+        val right = size.width - 2.dp.toPx()
+        val plotW = right - left
+        val plotH = bottom - top
+        if (plotW <= 0f || plotH <= 0f || hours.size != 24) return@Canvas
+        for (i in 0..2) {
+            val y = top + plotH * i / 2f
+            drawLine(gridColor, Offset(left, y), Offset(right, y), strokeWidth = 1.dp.toPx())
+            val layout = yLayouts[i]
+            drawText(layout, topLeft = Offset(left - gap - layout.size.width, y - layout.size.height / 2f))
+        }
+        val slot = plotW / 24f
+        val barW = slot * 0.66f
+        hours.forEachIndexed { i, h ->
+            val x = left + slot * i + (slot - barW) / 2f
+            val level = levels[i]
+            val median = h.medianMs
+            if (level == HourLevel.NONE || median == null) {
+                drawRect(none, Offset(x, bottom - 2.dp.toPx()), Size(barW, 2.dp.toPx())) // no data: a thin stub
+            } else {
+                val bh = (median.coerceAtMost(axisMax) / axisMax.toFloat() * plotH).coerceAtLeast(3.dp.toPx())
+                val c = when (level) { HourLevel.CALM -> calm; HourLevel.BUSY -> busy; else -> bad }
+                drawRoundRect(c, Offset(x, bottom - bh), Size(barW, bh), CornerRadius(2.dp.toPx()))
+            }
+        }
+        xLayouts.forEach { (hour, layout) ->
+            val cx = left + slot * hour + slot / 2f
+            val lx = (cx - layout.size.width / 2f).coerceIn(0f, size.width - layout.size.width)
+            drawText(layout, topLeft = Offset(lx, bottom + gap / 2))
+        }
     }
 }

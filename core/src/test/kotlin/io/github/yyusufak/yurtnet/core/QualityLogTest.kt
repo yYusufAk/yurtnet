@@ -153,4 +153,25 @@ class QualityLogTest {
         assertEquals(listOf(11), QualityLog.worstHours(QualityLog.bucketize(sparse + ok), ZoneOffset.UTC))
         assertTrue(QualityLog.worstHours(emptyList(), istanbul).isEmpty())
     }
+
+    @Test fun byHourHasAllTwentyFourHoursAndSumsTheDays() {
+        val samples = hourSamples(21, 6, 2, 300) + hourSamples(5, 6, 0, 80)
+        val hours = QualityLog.byHour(QualityLog.bucketize(samples), istanbul)
+        assertEquals((0..23).toList(), hours.map { it.hour })
+        assertEquals(6, hours[21].count)
+        assertEquals(2, hours[21].failures)
+        assertEquals(300, hours[21].medianMs)
+        assertEquals(80, hours[5].medianMs)
+        assertEquals(0, hours[12].count)
+        assertNull(hours[12].medianMs)
+        assertTrue(hours[5].enough)
+        assertTrue(!hours[12].enough)
+    }
+
+    @Test fun bestHoursAreTheCalmOnesAndNeedEnoughProbes() {
+        val samples = hourSamples(4, 6, 0, 90) + hourSamples(5, 6, 0, 60) + hourSamples(21, 6, 3, 400) +
+            hourSamples(10, 1, 0, 10) // one lone probe is not evidence
+        val best = QualityLog.bestHours(QualityLog.bucketize(samples), istanbul)
+        assertEquals(listOf(5, 4, 21), best)
+    }
 }

@@ -79,6 +79,20 @@ fun ActivityScreen(
         },
     ) {
         if (state.message != null) Banner(state.message)
+        Text(stringResource(R.string.activity_intro), Modifier.padding(horizontal = 4.dp), style = MaterialTheme.typography.bodyMedium, color = colors.text2)
+        if (state.rows.isNotEmpty()) {
+            val locale = currentLocale()
+            Text(
+                stringResource(
+                    R.string.activity_total,
+                    formatMegabytes(state.rows.sumOf { it.downloadMb }.toDouble(), locale),
+                    formatMegabytes(state.rows.sumOf { it.uploadMb }.toDouble(), locale),
+                ),
+                Modifier.padding(horizontal = 4.dp),
+                style = MaterialTheme.typography.bodyMedium,
+                fontWeight = FontWeight.SemiBold,
+            )
+        }
         ShowEmptyToggle(state.showEmpty, onShowEmptyChange)
         if (state.showEmptyState) {
             Text(
@@ -142,14 +156,24 @@ private fun ShowEmptyToggle(checked: Boolean, onChange: (Boolean) -> Unit) {
 private fun ActivityRowItem(row: ActivityRow, open: Boolean) {
     val colors = YurtNetTheme.colors
     val locale = currentLocale()
-    val time = remember(locale) { DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM, FormatStyle.SHORT).withLocale(locale) }.format(row.loginTime)
+    val timeFormat = remember(locale) { DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT).withLocale(locale) }
+    val dateFormat = remember(locale) { DateTimeFormatter.ofPattern("d MMM", locale) }
+    val today = remember { java.time.LocalDate.now() }
+    val date = row.loginTime.toLocalDate()
+    val day = when (date) {
+        today -> stringResource(R.string.activity_day_today)
+        today.minusDays(1) -> stringResource(R.string.activity_day_yesterday)
+        else -> dateFormat.format(date)
+    }
+    val start = timeFormat.format(row.loginTime)
+    // "Bugün 12:28 – 12:29": when it started and (login time + duration) when it ended; "– şimdi" while still open.
+    val range = if (open || row.durationSec == null) {
+        stringResource(R.string.activity_range_open, day, start)
+    } else {
+        stringResource(R.string.activity_range, day, start, timeFormat.format(row.loginTime.plusSeconds(row.durationSec!!)))
+    }
     val transfer = stringResource(
         R.string.activity_transfer,
-        formatMegabytes(row.downloadMb.toDouble(), locale),
-        formatMegabytes(row.uploadMb.toDouble(), locale),
-    )
-    val transferDescription = stringResource(
-        R.string.activity_transfer_description,
         formatMegabytes(row.downloadMb.toDouble(), locale),
         formatMegabytes(row.uploadMb.toDouble(), locale),
     )
@@ -160,18 +184,13 @@ private fun ActivityRowItem(row: ActivityRow, open: Boolean) {
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(time, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
-            Text(
-                transfer,
-                Modifier.semantics { contentDescription = transferDescription },
-                style = MaterialTheme.typography.bodySmall,
-                color = colors.text2,
-            )
+            Text(range, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+            Text(transfer, style = MaterialTheme.typography.bodySmall, color = colors.text2)
         }
         if (open) {
             DurationBadge(stringResource(R.string.activity_open_session), highlighted = true)
         } else if (duration != null) {
-            DurationBadge(duration, highlighted = false)
+            DurationBadge(stringResource(R.string.activity_duration_label, duration), highlighted = false)
         }
     }
 }

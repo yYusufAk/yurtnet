@@ -12,6 +12,13 @@ data class Sample(val atMs: Long, val latencyMs: Int?)
  */
 data class Bucket(val startMs: Long, val count: Int, val failures: Int, val medianMs: Int?, val p90Ms: Int?)
 
+/** One hour of the day (0-23) over all the days kept: probes, failures and the typical (median) latency. */
+data class HourStat(val hour: Int, val count: Int, val failures: Int, val medianMs: Int?) {
+    /** Enough probes to say anything about this hour. */
+    val enough: Boolean get() = count >= QualityLog.MIN_HOUR_SAMPLES
+    val failureRatio: Double get() = if (count == 0) 0.0 else failures.toDouble() / count
+}
+
 /** Totals over many buckets. */
 data class QualitySummary(val count: Int, val failures: Int, val medianMs: Int?)
 
@@ -81,6 +88,26 @@ object QualityLog {
             )
             .take(WORST_COUNT)
             .map { it.key }
+
+    /** All 24 hours of the day in [zone], from 0 to 23; an hour without probes has count 0 and no latency. */
+    fun byHour(buckets: List<Bucket>, zone: ZoneId): List<HourStat> {
+        val groups = buckets.groupBy { Instant.ofEpochMilli(it.startMs).atZone(zone).hour }
+        return (0..23).map { h ->
+            val t = summarize(groups[h].orEmpty())
+            HourStat(h, t.count, t.failures, t.medianMs)
+        }
+    }
+
+    /**
+     * Up to three hours of the day where the connection was best: lowest failure ratio, then lowest latency, then
+     * the earlier hour. Only hours with enough probes and a latency take part.
+     */
+    fun bestHours(buckets: List<Bucket>, zone: ZoneId): List<Int> =
+        byHour(buckets, zone)
+            .filter { it.enough && it.medianMs != null }
+            .sortedWith(compareBy<HourStat> { it.failureRatio }.thenBy { it.medianMs }.thenBy { it.hour })
+            .take(WORST_COUNT)
+            .map { it.hour }
 
     private fun combine(a: Bucket, b: Bucket): Bucket {
         val sa = a.count - a.failures

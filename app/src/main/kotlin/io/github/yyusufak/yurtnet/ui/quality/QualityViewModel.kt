@@ -27,6 +27,10 @@ data class QualityUiState(
     val dayMedianMs: Int? = null,
     /** Hours of the day (0-23), worst first; from the whole week. */
     val worstHours: List<Int> = emptyList(),
+    /** Hours of the day (0-23), best first; from the whole week. */
+    val bestHours: List<Int> = emptyList(),
+    /** The 24 hours of the day over the whole week (the busy-hours chart). */
+    val hours: List<io.github.yyusufak.yurtnet.core.HourStat> = emptyList(),
     val weekBucketCount: Int = 0,
     val weekCount: Int = 0,
     val weekFailures: Int = 0,
@@ -101,6 +105,8 @@ class QualityViewModel(
             dayFailures = dayTotals.failures,
             dayMedianMs = dayTotals.medianMs,
             worstHours = QualityLog.worstHours(week, zone),
+            bestHours = QualityLog.bestHours(week, zone),
+            hours = QualityLog.byHour(week, zone),
             weekBucketCount = week.size,
             weekCount = weekTotals.count,
             weekFailures = weekTotals.failures,

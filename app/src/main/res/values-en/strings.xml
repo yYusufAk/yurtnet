@@ -91,13 +91,12 @@
     <!-- Recent activity -->
     <string name="msg_activity_failed">Couldn\'t read the activity, try again</string>
     <string name="activity_refresh">Refresh</string>
-    <string name="activity_show_empty">Show empty sessions</string>
-    <string name="activity_open_session">Open session</string>
+    <string name="activity_show_empty">Also show sessions with no data (0 MB)</string>
+    <string name="activity_open_session">Open now</string>
     <string name="activity_empty">No activity to show</string>
-    <string name="activity_footer">The site only shows the last 10 records</string>
+    <string name="activity_footer">The site only shows the last 10 records; older ones are not visible.</string>
     <string name="activity_loading">Loading</string>
-    <string name="activity_transfer_description">Download %1$s, upload %2$s</string>
-    <string name="activity_transfer">%1$s ↓ %2$s ↑</string>
+    <string name="activity_transfer">%1$s downloaded · %2$s uploaded</string>
 
     <!-- Auto-connect service -->
     <string name="notif_channel_status">Connection status</string>
@@ -204,8 +203,8 @@
     <string name="quality_summary_day_none">No measurements in the last 24 hours</string>
     <string name="quality_axis_ms">%1$s ms</string>
     <string name="quality_axis_hour">%1$02d:00</string>
-    <string name="quality_worst_hours">Worst hours: %1$s</string>
-    <string name="quality_worst_hours_none">Worst hours: not enough measurements yet</string>
+    <string name="quality_worst_hours">Busiest hours: %1$s</string>
+    <string name="quality_worst_hours_none">Busiest hours: not enough data yet</string>
     <string name="quality_week_failed">Last 7 days: %1$s of probes failed</string>
     <string name="quality_privacy">Records stay on this phone only and are deleted after 7 days.</string>
     <string name="quality_clear">Delete history</string>
@@ -218,7 +217,7 @@
     <string name="nav_bar_description">Main navigation</string>
     <string name="nav_profiles">Profiles</string>
     <string name="nav_activity">Recent activity</string>
-    <string name="nav_quality">Connection quality</string>
+    <string name="nav_quality">Busy hours</string>
     <string name="nav_settings">Settings</string>
     <string name="nav_menu">Meals</string>
     <string name="nav_back">Back</string>
@@ -276,7 +275,7 @@
     <string name="tools_group_connection">Your connection</string>
     <string name="tools_group_network">Dorm network</string>
     <string name="tool_speed_caption">Uses about 25 MB of quota</string>
-    <string name="tool_quality_caption">Last 24 hours</string>
+    <string name="tool_quality_caption">When GSBWIFI works best</string>
     <string name="tool_activity_caption">Last 10 sessions, logins and logouts</string>
     <string name="tool_dns_caption">Block ads with AdGuard DNS</string>
     <string name="tool_link_caption">Opens the GSB page</string>
@@ -324,4 +323,18 @@
     <string name="widget_status_disconnected">Not connected · GSBWIFI</string>
     <string name="widget_status_plain">GSBWIFI  %1$s</string>
     <string name="widget_refresh">Refresh</string>
+    <string name="quality_hours_title">Connection through the day</string>
+    <string name="quality_hours_intro">From the last 7 days of measurements: each bar is the typical latency in that hour. The taller and redder the bar, the busier or worse that hour.</string>
+    <string name="quality_hours_legend">Green: calm · Orange: somewhat busy · Red: busy or often dropping · Empty: no data</string>
+    <string name="quality_hours_note">Congestion cannot be measured directly; it is inferred from latency and drops. For now only this phone\'s measurements are shown.</string>
+    <string name="quality_best_hours">Calmest hours: %1$s</string>
+    <string name="quality_best_hours_none">Calmest hours: not enough data yet</string>
+    <string name="activity_intro">The GSB site\'s last 10 sessions. A session lasts from the moment your phone joins the network until it leaves.</string>
+    <string name="activity_total">In the listed sessions: %1$s downloaded, %2$s uploaded</string>
+    <string name="activity_day_today">Today</string>
+    <string name="activity_day_yesterday">Yesterday</string>
+    <string name="activity_range">%1$s %2$s – %3$s</string>
+    <string name="activity_range_open">%1$s %2$s – now</string>
+    <string name="activity_duration_label">Lasted %1$s</string>
+    <string name="quality_coverage_low">Hours measured: %1$d / 24. After a few days on GSBWIFI the calmest and busiest hours will become clear.</string>
 </resources>
