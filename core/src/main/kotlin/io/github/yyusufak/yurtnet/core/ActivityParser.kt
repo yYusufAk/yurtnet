@@ -13,13 +13,18 @@ data class ActivityRow(
     val durationSec: Long?, // empty duration (open session) = null
 )
 
-data class ActivityPage(val rows: List<ActivityRow>, val page: Int, val pageCount: Int)
+/**
+ * One page of the list: [page] (1-based) of [pageCount] pages of 10 rows; [total] is the number of records the site
+ * holds (null when the page did not say).
+ */
+data class ActivityPage(val rows: List<ActivityRow>, val page: Int, val pageCount: Int, val total: Int? = null)
 
 /** Parses the "Son Hareketler" table from a PrimeFaces partial-response or plain HTML. Returns null when the input is not a recognisable table. Never throws. */
 object ActivityParser {
     private val TIME_FORMAT = DateTimeFormatter.ofPattern("dd.MM.yyyy HH:mm:ss")
     private val CDATA_REGEX = Regex("""<!\[CDATA\[(.*?)]]>""", RegexOption.DOT_MATCHES_ALL)
     private val PAGER_REGEX = Regex("""\((\d+)\s+of\s+(\d+)\)""")
+    private val ROW_COUNT_REGEX = Regex("""rowCount\s*:\s*(\d+)""")
 
     private enum class Col(val label: String) {
         TIME("giriş saati"),
@@ -52,7 +57,21 @@ object ActivityParser {
         val pager = table.selectFirst(".ui-paginator-current")?.text()?.let { PAGER_REGEX.find(it) }
         val page = pager?.groupValues?.get(1)?.toIntOrNull() ?: 1
         val pageCount = pager?.groupValues?.get(2)?.toIntOrNull() ?: 1
-        return ActivityPage(rows, page, pageCount)
+        val total = ROW_COUNT_REGEX.find(input)?.groupValues?.get(1)?.toIntOrNull()
+        return ActivityPage(rows, page, pageCount, total)
+    }
+
+    /**
+     * The rows of a later page: the answer to a paginator request is only `<tr>` rows (no table, no header), so the
+     * columns are taken in the table's fixed order (see [Col]). Null when nothing recognisable is in it. Never throws.
+     */
+    fun parseRows(answer: String): List<ActivityRow>? = try {
+        val table = Jsoup.parse("<table><tbody>" + extractHtml(answer) + "</tbody></table>")
+        val index = Col.entries.withIndex().associate { (i, c) -> c to i }
+        val rows = table.select("tbody tr").mapNotNull { toRow(it, index) }
+        rows.takeIf { it.isNotEmpty() }
+    } catch (e: Exception) {
+        null
     }
 
     /** Unwraps the CDATA payload of a partial-response; plain HTML passes through. */

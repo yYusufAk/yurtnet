@@ -244,11 +244,23 @@ class PortalClient(
 
     private fun isLoggedOut(state: PortalState) = state == PortalState.LoginRequired
 
-    override suspend fun activities(): ActivityPage? = io(null) {
+    override suspend fun activities(): ActivityPage? = activitiesPage(0)
+
+    /**
+     * Page [page] of the list, all inside one web session: the "Son Hareketler Listesi" button first (it also gives
+     * the page count and the ViewState), then, for a later page, the table's own paginator request.
+     */
+    override suspend fun activitiesPage(page: Int): ActivityPage? = io(null) {
         val session = Session()
         val home = session.get(baseUrl).body
         val body = JsfForm.ajaxBody(home, JsfForm.LAST_ACTIONS) ?: return@io null
-        ActivityParser.parse(session.post(baseUrl.resolve("index.html")!!, body).body)
+        val answer = session.post(baseUrl.resolve("index.html")!!, body).body
+        val first = ActivityParser.parse(answer) ?: return@io null
+        if (page <= 0) return@io first
+        if (page >= first.pageCount) return@io null
+        val request = JsfForm.activitiesPageBody(answer, first = page * ACTIVITY_PAGE_SIZE, rows = ACTIVITY_PAGE_SIZE) ?: return@io null
+        val rows = ActivityParser.parseRows(session.post(baseUrl.resolve(request.action)!!, request.body).body) ?: return@io null
+        ActivityPage(rows, page + 1, first.pageCount, first.total)
     }
 
     private fun parsePage(page: Page): PortalState = HomePageParser.parse(page.body, page.url.encodedPath)
@@ -270,6 +282,9 @@ class PortalClient(
 
     companion object {
         const val ACCEPT_LANGUAGE = "tr-TR,tr"
+
+        /** Rows per page of the site's activity table. */
+        const val ACTIVITY_PAGE_SIZE = 10
 
         /** Cumulative moments (ms after the end request) at which [takeOver] logs in again. */
         val TAKE_OVER_SCHEDULE_MS: List<Long> = listOf(2_000, 5_000, 10_000, 20_000, 30_000)

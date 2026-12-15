@@ -133,4 +133,46 @@ class ActivityTest {
         assertEquals(1, visible.size)
         assertSame(first, visible.single())
     }
+
+    @Test fun laterPageIsOnlyRowsInTheTablesColumnOrder() {
+        val rows = ActivityParser.parseRows(fixture("activities_page2.xml"))!!
+        assertEquals(
+            listOf(
+                row(LocalDateTime.of(2026, 12, 2, 3, 34), 120, 12, 3600),
+                row(LocalDateTime.of(2026, 12, 1, 22, 10), 0, 0, null),
+            ),
+            rows,
+        )
+    }
+
+    @Test fun laterPageWithoutRowsIsNull() {
+        assertNull(ActivityParser.parseRows("<partial-response><changes></changes></partial-response>"))
+        assertNull(ActivityParser.parseRows("nonsense"))
+    }
+
+    @Test fun firstPageReportsTheSitesRecordCount() {
+        val page = ActivityParser.parse(fixture("activities_p1.xml"))!!
+        assertEquals(10, page.total)
+        val html = fixture("activities_p1.xml").replace("rowCount:10", "rowCount:92").replace("(1 of 1)", "(1 of 10)")
+        val many = ActivityParser.parse(html)!!
+        assertEquals(92, many.total)
+        assertEquals(10, many.pageCount)
+    }
+
+    @Test fun paginatorRequestUsesTheViewStateAndTheFirstFormWhenTheTableIsOutsideAForm() {
+        val answer = "<partial-response><changes><update id=\"javax.faces.ViewRoot\"><![CDATA[<html><body>" +
+            "<form id=\"localeChangeForm\" action=\"/sonHareketler.html\"></form><div id=\"sorguSonuclari\"></div>" +
+            "<form id=\"userUpdateForm\" action=\"/sonHareketler.html\"></form></body></html>]]></update>" +
+            "<update id=\"j_id1:javax.faces.ViewState:0\"><![CDATA[123:456]]></update></changes></partial-response>"
+        val post = JsfForm.activitiesPageBody(answer, first = 20, rows = 10)!!
+        assertEquals("/sonHareketler.html", post.action)
+        val fields = (0 until post.body.size).associate { post.body.name(it) to post.body.value(it) }
+        assertEquals("true", fields["sorguSonuclari_pagination"])
+        assertEquals("20", fields["sorguSonuclari_first"])
+        assertEquals("10", fields["sorguSonuclari_rows"])
+        assertEquals("sorguSonuclari", fields["javax.faces.source"])
+        assertEquals("123:456", fields["javax.faces.ViewState"])
+        assertEquals("localeChangeForm", fields["localeChangeForm"])
+        assertNull(JsfForm.activitiesPageBody("<html></html>", 10, 10)) // no ViewState: nothing to send
+    }
 }

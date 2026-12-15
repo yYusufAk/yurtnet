@@ -50,4 +50,10 @@ interface PortalApi {
 
     /** The site only returns the last 10 records. Null when the response cannot be parsed or fetched. */
     suspend fun activities(): ActivityPage?
+
+    /**
+     * Page [page] (0 = the newest 10) of the activity list; the site pages server-side. Null when there is no such
+     * page or it could not be read. The default only knows the first page.
+     */
+    suspend fun activitiesPage(page: Int): ActivityPage? = if (page == 0) activities() else null
 }

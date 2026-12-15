@@ -94,7 +94,7 @@
     <string name="activity_show_empty">Veri kullanılmayan (0 MB) oturumları da göster</string>
     <string name="activity_open_session">Şu an açık</string>
     <string name="activity_empty">Gösterilecek hareket yok</string>
-    <string name="activity_footer">Site yalnızca son 10 kaydı gösterir; daha eskileri görünmez.</string>
+    <string name="activity_footer">Site eski kayıtları sayfa sayfa veriyor.</string>
     <string name="activity_loading">Yükleniyor</string>
     <string name="activity_transfer">%1$s indirildi · %2$s yüklendi</string>
 
@@ -329,7 +329,7 @@
     <string name="quality_hours_note">Yoğunluk doğrudan ölçülemez; gecikme ve kopmalardan çıkarılır. Şimdilik yalnızca bu telefonun ölçümleri gösteriliyor.</string>
     <string name="quality_best_hours">En rahat saatler: %1$s</string>
     <string name="quality_best_hours_none">En rahat saatler: henüz yeterli ölçüm yok</string>
-    <string name="activity_intro">GSB sitesinin son 10 oturumu. Bir oturum, telefonun ağa girdiği andan çıktığı ana kadar sürer.</string>
+    <string name="activity_intro">GSB sitesindeki oturum kayıtların, en yenisi üstte. Bir oturum, telefonun ağa girdiği andan çıktığı ana kadar sürer.</string>
     <string name="activity_total">Listedeki oturumlarda toplam: %1$s indirildi, %2$s yüklendi</string>
     <string name="activity_day_today">Bugün</string>
     <string name="activity_day_yesterday">Dün</string>
@@ -337,4 +337,6 @@
     <string name="activity_range_open">%1$s %2$s – şimdi</string>
     <string name="activity_duration_label">Süre %1$s</string>
     <string name="quality_coverage_low">Ölçülen saat sayısı: %1$d / 24. GSBWIFI\'a bağlı kaldıkça birkaç gün içinde en rahat ve en yoğun saatler netleşir.</string>
+    <string name="activity_more">Daha eski oturumları yükle (10 daha)</string>
+    <string name="activity_shown">Yüklenen kayıt: %1$d / %2$d</string>
 </resources>

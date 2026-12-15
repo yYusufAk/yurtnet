@@ -399,6 +399,7 @@ class MainActivity : ComponentActivity() {
                             state = activityState,
                             onRefresh = activityVm::refresh,
                             onShowEmptyChange = activityVm::setShowEmpty,
+                            onLoadMore = activityVm::loadMore,
                             onBack = onBack,
                         )
                     },

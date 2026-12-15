@@ -34,6 +34,8 @@ import io.github.yyusufak.yurtnet.core.formatDuration
 import io.github.yyusufak.yurtnet.core.formatMegabytes
 import io.github.yyusufak.yurtnet.ui.YurtIcons
 import io.github.yyusufak.yurtnet.ui.components.GroupCard
+import io.github.yyusufak.yurtnet.ui.components.PillButton
+import io.github.yyusufak.yurtnet.ui.components.PillKind
 import io.github.yyusufak.yurtnet.ui.components.RowDivider
 import io.github.yyusufak.yurtnet.ui.components.SubScreen
 import io.github.yyusufak.yurtnet.ui.components.YSwitch
@@ -50,6 +52,7 @@ fun ActivityScreen(
     onRefresh: () -> Unit,
     onShowEmptyChange: (Boolean) -> Unit,
     onBack: () -> Unit,
+    onLoadMore: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val colors = YurtNetTheme.colors
@@ -111,8 +114,22 @@ fun ActivityScreen(
                 }
             }
         }
+        if (state.hasMore) {
+            PillButton(
+                stringResource(if (state.loadingMore) R.string.activity_loading else R.string.activity_more),
+                onLoadMore,
+                Modifier.fillMaxWidth(),
+                kind = PillKind.OUTLINE,
+                enabled = !state.loadingMore && !state.loading,
+            )
+        }
+        val total = state.total
         Text(
-            stringResource(R.string.activity_footer),
+            if (total != null) {
+                stringResource(R.string.activity_shown, minOf(state.loadedPages * 10, total), total)
+            } else {
+                stringResource(R.string.activity_footer)
+            },
             Modifier.fillMaxWidth().padding(horizontal = 4.dp),
             style = MaterialTheme.typography.bodySmall,
             color = colors.text3,
@@ -170,7 +187,10 @@ private fun ActivityRowItem(row: ActivityRow, open: Boolean) {
     val range = if (open || row.durationSec == null) {
         stringResource(R.string.activity_range_open, day, start)
     } else {
-        stringResource(R.string.activity_range, day, start, timeFormat.format(row.loginTime.plusSeconds(row.durationSec!!)))
+        // An end on another calendar day says which ("14 Ara 05:31"), so "Dün 16:24 – 05:31" cannot be misread.
+        val end = row.loginTime.plusSeconds(row.durationSec!!)
+        val endText = if (end.toLocalDate() == date) timeFormat.format(end) else dateFormat.format(end.toLocalDate()) + " " + timeFormat.format(end)
+        stringResource(R.string.activity_range, day, start, endText)
     }
     val transfer = stringResource(
         R.string.activity_transfer,

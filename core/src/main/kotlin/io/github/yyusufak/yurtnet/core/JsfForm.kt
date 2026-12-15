@@ -53,6 +53,44 @@ internal object JsfForm {
         return AjaxPost(form.attr("action"), build(source, formId, render = formId, viewState = viewState))
     }
 
+    /** Id of the activities table (a PrimeFaces DataTable). */
+    private const val ACTIVITIES_TABLE = "sorguSonuclari"
+    private val CDATA = Regex("""<!\[CDATA\[(.*?)]]>""", RegexOption.DOT_MATCHES_ALL)
+    private val VIEW_STATE_UPDATE = Regex("""<update id="[^"]*javax\.faces\.ViewState[^"]*"[^>]*><!\[CDATA\[(.*?)]]></update>""", RegexOption.DOT_MATCHES_ALL)
+
+    /**
+     * The PrimeFaces paginator request for the activities table: rows [first] until [first] + [rows], built from the
+     * answer to the "Son Hareketler Listesi" button (its ViewState and the table's form). Null when either is missing.
+     */
+    fun activitiesPageBody(activitiesAnswer: String, first: Int, rows: Int): AjaxPost? {
+        val viewState = VIEW_STATE_UPDATE.find(activitiesAnswer)?.groupValues?.get(1)?.trim()
+            ?: Jsoup.parse(activitiesAnswer).selectFirst("input[name=javax.faces.ViewState]")?.attr("value")
+            ?: return null
+        val html = if (activitiesAnswer.contains("<partial-response")) {
+            CDATA.findAll(activitiesAnswer).map { it.groupValues[1] }.maxByOrNull { it.length } ?: activitiesAnswer
+        } else {
+            activitiesAnswer
+        }
+        // The table sits outside every form on this page: PrimeFaces then posts through the document's first form.
+        val doc = Jsoup.parse(html)
+        val form = doc.getElementById(ACTIVITIES_TABLE)?.closest("form") ?: doc.selectFirst("form") ?: return null
+        val formId = form.id().ifEmpty { return null }
+        val body = FormBody.Builder()
+            .add("javax.faces.partial.ajax", "true")
+            .add("javax.faces.source", ACTIVITIES_TABLE)
+            .add("javax.faces.partial.execute", ACTIVITIES_TABLE)
+            .add("javax.faces.partial.render", ACTIVITIES_TABLE)
+            .add(ACTIVITIES_TABLE, ACTIVITIES_TABLE)
+            .add("${ACTIVITIES_TABLE}_pagination", "true")
+            .add("${ACTIVITIES_TABLE}_first", first.toString())
+            .add("${ACTIVITIES_TABLE}_rows", rows.toString())
+            .add("${ACTIVITIES_TABLE}_encodeFeature", "true")
+            .add(formId, formId)
+            .add("javax.faces.ViewState", viewState)
+            .build()
+        return AjaxPost(form.attr("action"), body)
+    }
+
     private fun build(source: String, formId: String, render: String?, viewState: String): FormBody =
         FormBody.Builder()
             .add("javax.faces.partial.ajax", "true")

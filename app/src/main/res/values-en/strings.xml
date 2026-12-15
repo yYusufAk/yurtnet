@@ -94,7 +94,7 @@
     <string name="activity_show_empty">Also show sessions with no data (0 MB)</string>
     <string name="activity_open_session">Open now</string>
     <string name="activity_empty">No activity to show</string>
-    <string name="activity_footer">The site only shows the last 10 records; older ones are not visible.</string>
+    <string name="activity_footer">The site lists older records page by page.</string>
     <string name="activity_loading">Loading</string>
     <string name="activity_transfer">%1$s downloaded · %2$s uploaded</string>
 
@@ -329,7 +329,7 @@
     <string name="quality_hours_note">Congestion cannot be measured directly; it is inferred from latency and drops. For now only this phone\'s measurements are shown.</string>
     <string name="quality_best_hours">Calmest hours: %1$s</string>
     <string name="quality_best_hours_none">Calmest hours: not enough data yet</string>
-    <string name="activity_intro">The GSB site\'s last 10 sessions. A session lasts from the moment your phone joins the network until it leaves.</string>
+    <string name="activity_intro">Your session records on the GSB site, newest first. A session lasts from the moment your phone joins the network until it leaves.</string>
     <string name="activity_total">In the listed sessions: %1$s downloaded, %2$s uploaded</string>
     <string name="activity_day_today">Today</string>
     <string name="activity_day_yesterday">Yesterday</string>
@@ -337,4 +337,6 @@
     <string name="activity_range_open">%1$s %2$s – now</string>
     <string name="activity_duration_label">Lasted %1$s</string>
     <string name="quality_coverage_low">Hours measured: %1$d / 24. After a few days on GSBWIFI the calmest and busiest hours will become clear.</string>
+    <string name="activity_more">Load older sessions (10 more)</string>
+    <string name="activity_shown">Records loaded: %1$d of %2$d</string>
 </resources>

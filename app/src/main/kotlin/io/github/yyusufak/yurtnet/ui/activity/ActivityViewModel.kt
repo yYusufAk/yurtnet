@@ -31,7 +31,15 @@ data class ActivityUiState(
     /** A fetch finished at least once (successfully or not), so the empty state may be shown. */
     val loaded: Boolean = false,
     @StringRes val message: Int? = null,
+    /** Pages of 10 the site has, how many were loaded so far, and how many records it holds in all (null: unknown). */
+    val pageCount: Int = 1,
+    val loadedPages: Int = 0,
+    val total: Int? = null,
+    val loadingMore: Boolean = false,
 ) {
+    /** Older records are waiting on the site's next page. */
+    val hasMore: Boolean get() = loadedPages in 1 until pageCount
+
     /** "Nothing to show" only for a successful empty list, never next to an error banner. */
     val showEmptyState: Boolean get() = loaded && rows.isEmpty() && message == null
 }
@@ -74,7 +82,9 @@ class ActivityViewModel(
         generation++
         allRows = emptyList()
         lastFetchMs = null
-        _ui.update { it.copy(rows = emptyList(), openSessionTime = null, message = null, loaded = false) }
+        _ui.update {
+            it.copy(rows = emptyList(), openSessionTime = null, message = null, loaded = false, pageCount = 1, loadedPages = 0, total = null, loadingMore = false)
+        }
         onOpenSession(null)
     }
 
@@ -99,6 +109,46 @@ class ActivityViewModel(
                 _ui.update { it.copy(message = R.string.msg_activity_failed) }
             } finally {
                 _ui.update { it.copy(loading = false, loaded = it.loaded || started == generation) }
+            }
+        }
+        fetchJob = job
+        job.start()
+    }
+
+    /**
+     * Loads the next 10 older records (the site pages server-side) and appends them. User-initiated only: each load
+     * costs the portal a few requests, so nothing here runs by itself.
+     */
+    fun loadMore() {
+        val state = _ui.value
+        if (!state.hasMore || state.loading || state.loadingMore || fetchJob?.isActive == true) return
+        val started = generation
+        val next = state.loadedPages
+        _ui.update { it.copy(loadingMore = true) }
+        val job = viewModelScope.launch(start = CoroutineStart.LAZY) {
+            try {
+                val page = gate.withPortal { portal()?.activitiesPage(next) }
+                if (started != generation) return@launch // the session changed meanwhile: these rows belong to the old one
+                if (page == null) {
+                    _ui.update { it.copy(message = R.string.msg_activity_failed) }
+                } else {
+                    allRows = allRows + page.rows
+                    _ui.update {
+                        it.copy(
+                            rows = visibleActivities(allRows, it.showEmpty),
+                            loadedPages = next + 1,
+                            pageCount = page.pageCount,
+                            total = page.total ?: it.total,
+                            message = null,
+                        )
+                    }
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _ui.update { it.copy(message = R.string.msg_activity_failed) }
+            } finally {
+                _ui.update { it.copy(loadingMore = false) }
             }
         }
         fetchJob = job
@@ -135,6 +185,9 @@ class ActivityViewModel(
                 rows = visibleActivities(page.rows, it.showEmpty),
                 openSessionTime = open,
                 message = null,
+                pageCount = page.pageCount,
+                loadedPages = 1,
+                total = page.total,
             )
         }
         onOpenSession(open)

@@ -43,12 +43,18 @@ class ActivityViewModelTest {
         var wait: CompletableDeferred<Unit>? = null,
     ) : PortalApi {
         var activityCalls = 0
+        var later: Map<Int, ActivityPage?> = emptyMap()
+        val pagesAsked = mutableListOf<Int>()
         var gateBusyDuringCall = false
         override suspend fun state(): PortalState = PortalState.LoginRequired
         override suspend fun login(tc: String, password: String): LoginResult = LoginResult.Success
         override suspend fun logout(): Boolean = true
         override suspend fun takeOver(tc: String, password: String, confirmed: io.github.yyusufak.yurtnet.core.ActiveSession): io.github.yyusufak.yurtnet.core.TakeOverResult =
             io.github.yyusufak.yurtnet.core.TakeOverResult.EndFailed
+        override suspend fun activitiesPage(page: Int): ActivityPage? {
+            pagesAsked += page
+            return later[page]
+        }
         override suspend fun activities(): ActivityPage? {
             activityCalls++
             gateBusyDuringCall = gate?.busy?.value == true
@@ -241,5 +247,48 @@ class ActivityViewModelTest {
         assertFalse(ActivityUiState(loaded = true, message = R.string.msg_site_changed).showEmptyState)
         assertFalse(ActivityUiState(loaded = false).showEmptyState)
         assertFalse(ActivityUiState(loaded = true, rows = listOf(row(1, 1, 1, 1))).showEmptyState)
+    }
+
+    @Test fun loadMoreAppendsTheNextPageAndStopsAtTheLast() = runTest {
+        val older = row(5, 100, 10, 600)
+        val oldest = row(4, 50, 5, 300)
+        val api = FakePortal(page = ActivityPage(listOf(newest, oldest), 1, 3, 22))
+        api.later = mapOf(1 to ActivityPage(listOf(older), 2, 3, 22), 2 to ActivityPage(listOf(row(3, 1, 1, 60)), 3, 3, 22))
+        val vm = vm(api)
+        vm.onOpen(); advanceUntilIdle()
+        assertTrue(vm.ui.value.hasMore)
+        assertEquals(22, vm.ui.value.total)
+        vm.loadMore(); advanceUntilIdle()
+        assertEquals(listOf(newest, oldest, older), vm.ui.value.rows)
+        assertTrue(vm.ui.value.hasMore)
+        vm.loadMore(); advanceUntilIdle()
+        assertEquals(4, vm.ui.value.rows.size)
+        assertFalse(vm.ui.value.hasMore)
+        vm.loadMore(); advanceUntilIdle() // nothing left: no request
+        assertEquals(listOf(1, 2), api.pagesAsked)
+    }
+
+    @Test fun refreshStartsOverFromThePageOne() = runTest {
+        val api = FakePortal(page = ActivityPage(listOf(newest), 1, 2, 12))
+        api.later = mapOf(1 to ActivityPage(listOf(oldest), 2, 2, 12))
+        val vm = vm(api)
+        vm.onOpen(); advanceUntilIdle()
+        vm.loadMore(); advanceUntilIdle()
+        assertEquals(2, vm.ui.value.rows.size)
+        vm.refresh(); advanceUntilIdle()
+        assertEquals(listOf(newest), vm.ui.value.rows)
+        assertTrue(vm.ui.value.hasMore)
+    }
+
+    @Test fun failedLoadMoreKeepsWhatIsShownAndSaysSo() = runTest {
+        val api = FakePortal(page = ActivityPage(listOf(newest), 1, 2, 12))
+        api.later = mapOf(1 to null)
+        val vm = vm(api)
+        vm.onOpen(); advanceUntilIdle()
+        vm.loadMore(); advanceUntilIdle()
+        assertEquals(listOf(newest), vm.ui.value.rows)
+        assertEquals(R.string.msg_activity_failed, vm.ui.value.message)
+        assertFalse(vm.ui.value.loadingMore)
+        assertTrue(vm.ui.value.hasMore) // can be tried again
     }
 }

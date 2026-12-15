@@ -80,7 +80,7 @@ Yukarıdaki AJAX isteği "Son Hareketler Listesi" butonuyla yapılır; yanıtın
 
 - Tablo `#sorguSonuclari`; başlıklar: `Giriş Saati`, `Yurt Adı`, `İndirme(MB)`, `Yükleme(MB)`, `Süre(Sn)`, `Servis`. Satırlar `tbody#sorguSonuclari_data tr`.
 - Giriş saati biçimi `dd.MM.yyyy HH:mm:ss`. Süre boş olabilir (açık ya da kapanmamış oturum).
-- **Sunucu yalnızca son 10 kaydı döndürüyor** (`rowCount:10`, "(1 of 1)"). Sayfalama istemci tarafında; ek sayfa isteği yok.
+- **Sayfalama sunucu tarafında (2026-12-15 canlı doğrulandı):** ilk yanıt 10 satır + `rowCount:<toplam>` ve "(1 of N)" verir (örnek: 92 kayıt, 10 sayfa; 2026-12-11'deki "1 of 1" yalnızca o gün 10 kayıt olduğu içindi). Sonraki sayfa PrimeFaces paginator isteğiyle alınır, aynı web oturumunda ve ilk yanıttaki ViewState ile: `POST /sonHareketler.html`, `Faces-Request: partial/ajax`, gövde `javax.faces.partial.ajax=true`, `javax.faces.source=sorguSonuclari`, `javax.faces.partial.execute=sorguSonuclari`, `javax.faces.partial.render=sorguSonuclari`, `sorguSonuclari=sorguSonuclari`, `sorguSonuclari_pagination=true`, `sorguSonuclari_first=<10*sayfa>`, `sorguSonuclari_rows=10`, `sorguSonuclari_encodeFeature=true`, `<form>=<form>`, `javax.faces.ViewState`. Tablo hiçbir `<form>` içinde değildir; PrimeFaces gibi sayfadaki ilk form (`localeChangeForm`) kullanılır. Yanıt `<update id="sorguSonuclari">` içinde yalnızca `<tr>` satırlarıdır (başlık yok; sütun sırası ilk sayfayla aynı). Sayfa başına seçenekler 10/15/20.
 - Aynı dakikada 0/0/0 ya da 0/0/boş "eş" satırlar sitenin kendi verisinde var (bizim isteklerimizden bağımsız).
 - Geri dönüş: "Ana Sayfa" butonu `userUpdateForm` üzerinden AJAX POST `/sonHareketler.html`; istemcinin buna ihtiyacı yok.
 
