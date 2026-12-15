@@ -134,7 +134,7 @@ private fun Header(status: Status, busy: Boolean, onMenu: () -> Unit) {
     Column(
         Modifier
             .fillMaxWidth()
-            .background(colors.headerBrush)
+            .background(MaterialTheme.colorScheme.background)
             .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))
             .padding(horizontal = 16.dp, vertical = 10.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -143,10 +143,10 @@ private fun Header(status: Status, busy: Boolean, onMenu: () -> Unit) {
             Box(Modifier.weight(1f)) {
                 Text(
                     stringResource(R.string.app_name),
-                    Modifier.clip(RoundedCornerShape(50)).background(colors.headerScrim).padding(horizontal = 12.dp, vertical = 2.dp),
+                    Modifier.padding(vertical = 2.dp),
                     style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.Bold,
-                    color = colors.headerText,
+                    color = MaterialTheme.colorScheme.onBackground,
                 )
             }
             val menuDescription = stringResource(R.string.nav_menu_description)

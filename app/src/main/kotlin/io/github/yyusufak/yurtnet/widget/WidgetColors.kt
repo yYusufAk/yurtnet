@@ -5,18 +5,7 @@ import androidx.glance.color.ColorProvider
 import androidx.glance.unit.ColorProvider as GlanceColor
 import androidx.glance.color.ColorProviders
 import androidx.glance.color.colorProviders
-import io.github.yyusufak.yurtnet.ui.theme.BadDark
-import io.github.yyusufak.yurtnet.ui.theme.BadLight
-import io.github.yyusufak.yurtnet.ui.theme.DarkAccent
-import io.github.yyusufak.yurtnet.ui.theme.DarkBackground
-import io.github.yyusufak.yurtnet.ui.theme.DarkOnSurface
-import io.github.yyusufak.yurtnet.ui.theme.DarkSurface
-import io.github.yyusufak.yurtnet.ui.theme.LightAccent
-import io.github.yyusufak.yurtnet.ui.theme.LightBackground
-import io.github.yyusufak.yurtnet.ui.theme.LightOnSurface
-import io.github.yyusufak.yurtnet.ui.theme.LightSurface
-import io.github.yyusufak.yurtnet.ui.theme.OkDark
-import io.github.yyusufak.yurtnet.ui.theme.OkLight
+import io.github.yyusufak.yurtnet.ui.theme.*
 
 private fun day(light: Color, dark: Color) = ColorProvider(day = light, night = dark)
 
@@ -32,31 +21,31 @@ internal val TrackColor: GlanceColor = ColorProvider(
  * process cannot see).
  */
 internal val YurtNetGlanceColors: ColorProviders = colorProviders(
-    primary = day(LightAccent, DarkAccent),
-    onPrimary = day(LightOnSurface, DarkBackground),
-    primaryContainer = day(LightAccent, DarkAccent),
-    onPrimaryContainer = day(LightOnSurface, DarkBackground),
-    secondary = day(OkLight, OkDark),
-    onSecondary = day(LightSurface, DarkBackground),
+    primary = day(LightPrimary, DarkPrimary),
+    onPrimary = day(LightOnPrimary, DarkOnPrimary),
+    primaryContainer = day(LightPrimaryContainer, DarkPrimaryContainer),
+    onPrimaryContainer = day(LightOnPrimaryContainer, DarkOnPrimaryContainer),
+    secondary = day(LightPrimary, DarkPrimary),
+    onSecondary = day(LightOnPrimary, DarkOnPrimary),
     secondaryContainer = day(LightSurface, DarkSurface),
     onSecondaryContainer = day(LightOnSurface, DarkOnSurface),
-    tertiary = day(OkLight, OkDark),
-    onTertiary = day(LightSurface, DarkBackground),
+    tertiary = day(LightPrimary, DarkPrimary),
+    onTertiary = day(LightOnPrimary, DarkOnPrimary),
     tertiaryContainer = day(LightSurface, DarkSurface),
     onTertiaryContainer = day(LightOnSurface, DarkOnSurface),
-    error = day(BadLight, BadDark),
+    error = day(LightDanger, DarkDanger),
     errorContainer = day(LightSurface, DarkSurface),
-    onError = day(LightSurface, DarkBackground),
-    onErrorContainer = day(BadLight, BadDark),
+    onError = day(LightOnPrimary, DarkOnPrimary),
+    onErrorContainer = day(LightDanger, DarkDanger),
     background = day(LightBackground, DarkBackground),
     onBackground = day(LightOnSurface, DarkOnSurface),
     surface = day(LightSurface, DarkSurface),
     onSurface = day(LightOnSurface, DarkOnSurface),
-    surfaceVariant = day(LightAccent, DarkSurface),
+    surfaceVariant = day(LightSurface2, DarkSurface2),
     onSurfaceVariant = day(LightOnSurface, DarkOnSurface),
     outline = day(LightOnSurface, DarkOnSurface),
     inverseOnSurface = day(LightSurface, DarkBackground),
     inverseSurface = day(LightOnSurface, DarkOnSurface),
-    inversePrimary = day(DarkAccent, LightAccent),
+    inversePrimary = day(DarkPrimary, LightPrimary),
     widgetBackground = day(LightBackground, DarkBackground),
 )

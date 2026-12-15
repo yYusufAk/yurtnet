@@ -1,0 +1,457 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<title>YurtNet uygulaması</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
+<style>
+body{margin:0}
+a{color:inherit;text-decoration:none}
+button{font:inherit;color:inherit;cursor:pointer}
+.yn-scroll{scrollbar-width:none}
+.yn-scroll::-webkit-scrollbar{display:none}
+input{font:inherit}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; display: flex; flex-direction: column; background: {{t.bg}}; color: {{t.text}}; font-family: Inter, system-ui, sans-serif; overflow: hidden; box-sizing: border-box">
+
+<sc-if value="{{isSub}}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; align-items: center; gap: 4px; padding: 20px 12px 8px 8px; flex-shrink: 0">
+<button onClick="{{back}}" aria-label="Geri" style="width: 48px; height: 48px; border: none; background: transparent; border-radius: 24px; display: flex; align-items: center; justify-content: center; color: {{t.text}}"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></button>
+<h1 style="margin: 0; font-size: 20px; font-weight: 600; flex: 1">{{subTitle}}</h1>
+</div>
+</sc-if>
+
+<div class="yn-scroll" style="flex: 1; overflow-y: auto; padding: 0 16px 24px; box-sizing: border-box">
+
+<!-- ANA SAYFA -->
+<sc-if value="{{isHome}}" hint-placeholder-val="{{ true }}">
+<div style="display: flex; flex-direction: column; gap: 14px; padding-top: 20px">
+<div style="display: flex; align-items: center; justify-content: space-between; height: 48px">
+<h1 style="margin: 0; font-size: 22px; font-weight: 700; letter-spacing: -0.3px">YurtNet</h1>
+<button onClick="{{openProfiles}}" aria-label="Profil değiştir" style="display: flex; align-items: center; gap: 8px; height: 44px; padding: 0 10px 0 4px; border-radius: 22px; border: 1px solid {{t.line}}; background: {{t.surface}}">
+<span style="width: 34px; height: 34px; border-radius: 17px; background: {{t.pc}}; color: {{t.onPc}}; display: flex; align-items: center; justify-content: center; font-size: 14px; font-weight: 600">B</span>
+<span style="font-size: 15px; font-weight: 500">ben</span>
+<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="color: {{t.text2}}"><path d="M6 9l6 6 6-6"/></svg>
+</button>
+</div>
+
+<sc-if value="{{connected}}" hint-placeholder-val="{{ true }}">
+<section style="border-radius: 24px; padding: 20px; background: {{t.pc}}; display: flex; flex-direction: column; gap: 18px">
+<div style="display: flex; align-items: center; gap: 14px">
+<div style="width: 52px; height: 52px; border-radius: 26px; background: {{t.primary}}; color: {{t.onPrimary}}; display: flex; align-items: center; justify-content: center; flex-shrink: 0"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 9a15 15 0 0 1 20 0M5 12.5a10 10 0 0 1 14 0M8.5 16a5 5 0 0 1 7 0"/><circle cx="12" cy="19.5" r="1"/></svg></div>
+<div style="display: flex; flex-direction: column; gap: 2px">
+<div style="font-size: 22px; font-weight: 700; color: {{t.onPc}}">Bağlısın</div>
+<div style="font-size: 14px; color: {{t.onPc}}; opacity: 0.85">GSBWIFI · 16:04’ten beri bağlı</div>
+</div>
+</div>
+<div style="display: flex; gap: 10px">
+<button onClick="{{toggleConn}}" style="flex: 1; height: 48px; border-radius: 24px; border: 1px solid {{t.dangerLine}}; background: {{t.surface}}; color: {{t.danger}}; font-size: 15px; font-weight: 600">Bağlantıyı kes</button>
+<button onClick="{{openSpeed}}" style="flex: 1; height: 48px; border-radius: 24px; border: none; background: {{t.surface}}; color: {{t.text}}; font-size: 15px; font-weight: 600">Hız testi</button>
+</div>
+</section>
+</sc-if>
+<sc-if value="{{disconnected}}" hint-placeholder-val="{{ false }}">
+<section style="border-radius: 24px; padding: 20px; background: {{t.surface}}; border: 1px solid {{t.line}}; display: flex; flex-direction: column; gap: 18px">
+<div style="display: flex; align-items: center; gap: 14px">
+<div style="width: 52px; height: 52px; border-radius: 26px; background: {{t.surface2}}; color: {{t.text2}}; display: flex; align-items: center; justify-content: center; flex-shrink: 0"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 9a15 15 0 0 1 20 0M5 12.5a10 10 0 0 1 14 0M8.5 16a5 5 0 0 1 7 0M3 3l18 18"/></svg></div>
+<div style="display: flex; flex-direction: column; gap: 2px">
+<div style="font-size: 22px; font-weight: 700">Bağlı değilsin</div>
+<div style="font-size: 14px; color: {{t.text2}}">GSBWIFI menzilde · “ben” ile girilecek</div>
+</div>
+</div>
+<button onClick="{{toggleConn}}" style="height: 52px; border-radius: 26px; border: none; background: {{t.primary}}; color: {{t.onPrimary}}; font-size: 16px; font-weight: 600">Bağlan</button>
+</section>
+</sc-if>
+
+<section style="border-radius: 24px; padding: 18px 20px; background: {{t.surface}}; border: 1px solid {{t.line}}; display: flex; flex-direction: column; gap: 16px">
+<div style="display: flex; align-items: center; justify-content: space-between">
+<h2 style="margin: 0; font-size: 17px; font-weight: 600">Kota</h2>
+<button aria-label="Kotayı yenile" style="display: flex; align-items: center; gap: 6px; height: 36px; padding: 0 10px; border: none; border-radius: 18px; background: transparent; color: {{t.text2}}; font-size: 13px">Az önce<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.3-5.7M20 4v5h-5"/></svg></button>
+</div>
+<div style="display: flex; flex-direction: column; gap: 8px">
+<div style="display: flex; justify-content: space-between; align-items: baseline"><span style="font-size: 14px; color: {{t.text2}}">Toplam</span><span style="font-size: 15px"><b style="font-size: 20px; font-weight: 700">21,9 GB</b> <span style="color: {{t.text2}}">/ 32 GB kaldı</span></span></div>
+<div style="height: 8px; border-radius: 4px; background: {{t.track}}; overflow: hidden"><div style="width: 68%; height: 100%; border-radius: 4px; background: {{t.primary}}"></div></div>
+</div>
+<div style="display: flex; flex-direction: column; gap: 8px">
+<div style="display: flex; justify-content: space-between; align-items: baseline"><span style="font-size: 14px; color: {{t.text2}}">Sosyal medya</span><span style="font-size: 15px"><b style="font-size: 20px; font-weight: 700">5,0 GB</b> <span style="color: {{t.text2}}">/ 5 GB kaldı</span></span></div>
+<div style="height: 8px; border-radius: 4px; background: {{t.track}}; overflow: hidden"><div style="width: 100%; height: 100%; border-radius: 4px; background: {{t.social}}"></div></div>
+</div>
+<div style="display: flex; align-items: center; gap: 8px; padding-top: 12px; border-top: 1px solid {{t.line}}; font-size: 13px; color: {{t.text2}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/></svg>31 Aralık’ta yenilenir · 18 gün kaldı</div>
+</section>
+
+<button onClick="{{goYemek}}" style="width: 100%; box-sizing: border-box; text-align: left; border: none; border-radius: 24px; padding: 18px 20px; background: {{t.surface}}; border: 1px solid {{t.line}}; display: flex; align-items: center; gap: 14px">
+<div style="width: 44px; height: 44px; border-radius: 14px; background: {{t.warnCont}}; color: {{t.warn}}; display: flex; align-items: center; justify-content: center; flex-shrink: 0"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 3v8M5 3v5a2 2 0 0 0 4 0V3M7 11v10M17 3c-2 0-3 2-3 5v4h3v9"/></svg></div>
+<div style="flex: 1; display: flex; flex-direction: column; gap: 2px">
+<span style="font-size: 13px; color: {{t.text2}}">Bu akşam · Samsun</span>
+<span style="font-size: 15px; font-weight: 500">Bu ayın menüsü henüz eklenmedi</span>
+</div>
+<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="color: {{t.text3}}"><path d="M9 6l6 6-6 6"/></svg>
+</button>
+
+<div style="display: flex; gap: 10px">
+<button onClick="{{openQuality}}" style="width: 100%; box-sizing: border-box; text-align: left; border: none; flex: 1; border-radius: 20px; padding: 14px 16px; background: {{t.surface}}; border: 1px solid {{t.line}}; display: flex; flex-direction: column; gap: 4px"><span style="font-size: 13px; color: {{t.text2}}">Gecikme (24 sa)</span><span style="font-size: 18px; font-weight: 600">1590 ms</span></button>
+<button onClick="{{openHistory}}" style="width: 100%; box-sizing: border-box; text-align: left; border: none; flex: 1; border-radius: 20px; padding: 14px 16px; background: {{t.surface}}; border: 1px solid {{t.line}}; display: flex; flex-direction: column; gap: 4px"><span style="font-size: 13px; color: {{t.text2}}">Son hareketler</span><span style="font-size: 18px; font-weight: 600">Bugün 4 oturum</span></button>
+</div>
+</div>
+</sc-if>
+
+<!-- YEMEK -->
+<sc-if value="{{isYemek}}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; flex-direction: column; gap: 16px; padding-top: 20px">
+<div style="display: flex; align-items: center; justify-content: space-between; height: 48px">
+<h1 style="margin: 0; font-size: 22px; font-weight: 700">Yemek menüsü</h1>
+<button aria-label="Şehir seç" style="display: flex; align-items: center; gap: 6px; height: 40px; padding: 0 12px 0 14px; border-radius: 20px; border: 1px solid {{t.line}}; background: {{t.surface}}; font-size: 14px; font-weight: 500">Samsun<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
+</div>
+<div style="display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px">
+<sc-for list="{{days}}" as="d" hint-placeholder-count="7">
+<button onClick="{{d.pick}}" style="{{d.style}}"><span style="font-size: 12px; opacity: 0.8">{{d.d}}</span><span style="font-size: 17px; font-weight: 600">{{d.n}}</span></button>
+</sc-for>
+</div>
+<div style="display: flex; padding: 4px; border-radius: 24px; background: {{t.surface2}}">
+<button onClick="{{mealBreakfast}}" style="{{segBreakfast}}">Kahvaltı</button>
+<button onClick="{{mealDinner}}" style="{{segDinner}}">Akşam</button>
+</div>
+<sc-if value="{{menuEmpty}}" hint-placeholder-val="{{ true }}">
+<section style="border-radius: 24px; padding: 28px 22px; background: {{t.surface}}; border: 1px solid {{t.line}}; display: flex; flex-direction: column; align-items: center; text-align: center; gap: 10px">
+<div style="width: 56px; height: 56px; border-radius: 28px; background: {{t.surface2}}; color: {{t.text2}}; display: flex; align-items: center; justify-content: center"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/></svg></div>
+<div style="font-size: 17px; font-weight: 600">Bu ay için Samsun menüsü yok</div>
+<div style="font-size: 14px; line-height: 20px; color: {{t.text2}}">Menüyü sen de ekleyebilirsin. Nasıl yapılacağı projenin GitHub sayfasındaki menus/README.md dosyasında anlatılıyor.</div>
+<button style="margin-top: 6px; height: 44px; padding: 0 20px; border-radius: 22px; border: none; background: {{t.pc}}; color: {{t.onPc}}; font-size: 14px; font-weight: 600">Nasıl eklenir</button>
+</section>
+</sc-if>
+<sc-if value="{{menuFull}}" hint-placeholder-val="{{ false }}">
+<section style="border-radius: 24px; padding: 6px 20px; background: {{t.surface}}; border: 1px solid {{t.line}}; display: flex; flex-direction: column">
+<div style="display: flex; justify-content: space-between; align-items: center; padding: 12px 0 6px"><span style="font-size: 13px; color: {{t.text2}}">Örnek görünüm</span><span style="font-size: 12px; padding: 4px 10px; border-radius: 12px; background: {{t.surface2}}; color: {{t.text2}}">17:00–20:00</span></div>
+<sc-for list="{{dishes}}" as="m" hint-placeholder-count="4">
+<div style="display: flex; justify-content: space-between; align-items: center; padding: 14px 0; border-top: 1px solid {{t.line}}"><span style="font-size: 13px; color: {{t.text2}}; width: 110px">{{m.k}}</span><span style="font-size: 15px; font-weight: 500; flex: 1; text-align: right">{{m.v}}</span></div>
+</sc-for>
+</section>
+</sc-if>
+<p style="margin: 0; text-align: center; font-size: 12px; color: {{t.text3}}">Resmi değildir; yurduna göre değişebilir.</p>
+</div>
+</sc-if>
+
+<!-- ARAÇLAR -->
+<sc-if value="{{isAraclar}}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; flex-direction: column; gap: 10px; padding-top: 20px">
+<div style="display: flex; align-items: center; height: 48px"><h1 style="margin: 0; font-size: 22px; font-weight: 700">Araçlar</h1></div>
+<h2 style="margin: 8px 4px 0; font-size: 13px; font-weight: 600; color: {{t.text2}}">Bağlantın</h2>
+<div style="border-radius: 24px; background: {{t.surface}}; border: 1px solid {{t.line}}; overflow: hidden">
+<sc-for list="{{tools1}}" as="r" hint-placeholder-count="3">
+<button onClick="{{r.go}}" style="width: 100%; box-sizing: border-box; text-align: left; border: none; display: flex; align-items: center; gap: 14px; min-height: 68px; padding: 10px 16px; border-top: {{r.sep}}">
+<span style="width: 40px; height: 40px; border-radius: 12px; background: {{t.pc}}; color: {{t.onPc}}; display: flex; align-items: center; justify-content: center; flex-shrink: 0; font-size: 15px; font-weight: 700"><sc-if value="{{r.is_speed}}" hint-placeholder-val="{{ false }}"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 14l4-4M4 18a9 9 0 1 1 16 0"/></svg></sc-if><sc-if value="{{r.is_quality}}" hint-placeholder-val="{{ false }}"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12h4l3 7 4-14 3 7h4"/></svg></sc-if><sc-if value="{{r.is_history}}" hint-placeholder-val="{{ false }}"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></sc-if><sc-if value="{{r.is_dns}}" hint-placeholder-val="{{ false }}"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/></svg></sc-if><sc-if value="{{r.is_forgot}}" hint-placeholder-val="{{ false }}"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="15" r="4"/><path d="M11 12l9-9M17 6l3 3"/></svg></sc-if><sc-if value="{{r.is_change}}" hint-placeholder-val="{{ false }}"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></sc-if></span>
+<span style="flex: 1; display: flex; flex-direction: column; gap: 2px"><span style="font-size: 16px; font-weight: 500">{{r.title}}</span><span style="font-size: 13px; color: {{t.text2}}">{{r.sub}}</span></span>
+<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="color: {{t.text3}}"><path d="M9 6l6 6-6 6"/></svg>
+</button>
+</sc-for>
+</div>
+<h2 style="margin: 10px 4px 0; font-size: 13px; font-weight: 600; color: {{t.text2}}">Yurt ağı</h2>
+<div style="border-radius: 24px; background: {{t.surface}}; border: 1px solid {{t.line}}; overflow: hidden">
+<sc-for list="{{tools2}}" as="r" hint-placeholder-count="3">
+<button onClick="{{r.go}}" style="width: 100%; box-sizing: border-box; text-align: left; border: none; display: flex; align-items: center; gap: 14px; min-height: 68px; padding: 10px 16px; border-top: {{r.sep}}">
+<span style="width: 40px; height: 40px; border-radius: 12px; background: {{t.surface2}}; color: {{t.text2}}; display: flex; align-items: center; justify-content: center; flex-shrink: 0; font-size: 15px; font-weight: 700"><sc-if value="{{r.is_speed}}" hint-placeholder-val="{{ false }}"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 14l4-4M4 18a9 9 0 1 1 16 0"/></svg></sc-if><sc-if value="{{r.is_quality}}" hint-placeholder-val="{{ false }}"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12h4l3 7 4-14 3 7h4"/></svg></sc-if><sc-if value="{{r.is_history}}" hint-placeholder-val="{{ false }}"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></sc-if><sc-if value="{{r.is_dns}}" hint-placeholder-val="{{ false }}"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/></svg></sc-if><sc-if value="{{r.is_forgot}}" hint-placeholder-val="{{ false }}"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="15" r="4"/><path d="M11 12l9-9M17 6l3 3"/></svg></sc-if><sc-if value="{{r.is_change}}" hint-placeholder-val="{{ false }}"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></sc-if></span>
+<span style="flex: 1; display: flex; flex-direction: column; gap: 2px"><span style="font-size: 16px; font-weight: 500">{{r.title}}</span><span style="font-size: 13px; color: {{t.text2}}">{{r.sub}}</span></span>
+<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="color: {{t.text3}}"><path d="M9 6l6 6-6 6"/></svg>
+</button>
+</sc-for>
+</div>
+<p style="margin: 4px 4px 0; font-size: 12px; line-height: 18px; color: {{t.text3}}">Şifre sayfaları yalnızca GSBWIFI’a bağlıyken açılır.</p>
+</div>
+</sc-if>
+
+<!-- AYARLAR -->
+<sc-if value="{{isAyarlar}}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; flex-direction: column; gap: 10px; padding-top: 20px">
+<div style="display: flex; align-items: center; height: 48px"><h1 style="margin: 0; font-size: 22px; font-weight: 700">Ayarlar</h1></div>
+
+<h2 style="margin: 8px 4px 0; font-size: 13px; font-weight: 600; color: {{t.text2}}">Bağlantı</h2>
+<div style="border-radius: 24px; background: {{t.surface}}; border: 1px solid {{t.line}}; overflow: hidden">
+<div style="display: flex; align-items: center; gap: 14px; padding: 14px 16px">
+<div style="flex: 1; display: flex; flex-direction: column; gap: 2px"><span style="font-size: 16px; font-weight: 500">Düşünce otomatik bağlan</span><span style="font-size: 13px; line-height: 18px; color: {{t.text2}}">Oturum düşünce yeniden giriş yapar</span></div>
+<button onClick="{{tg.auto1.flip}}" aria-label="Düşünce otomatik bağlan" style="{{tg.auto1.track}}"><span style="{{tg.auto1.knob}}"></span></button>
+</div>
+<div style="display: flex; align-items: center; gap: 14px; padding: 14px 16px; border-top: 1px solid {{t.line}}">
+<div style="flex: 1; display: flex; flex-direction: column; gap: 2px"><span style="font-size: 16px; font-weight: 500">Uygulama kapalıyken de bağlan</span><span style="font-size: 13px; line-height: 18px; color: {{t.text2}}">GSBWIFI’a girince açmadan giriş yapar</span></div>
+<button onClick="{{tg.auto2.flip}}" aria-label="Uygulama kapalıyken de bağlan" style="{{tg.auto2.track}}"><span style="{{tg.auto2.knob}}"></span></button>
+</div>
+<button onClick="{{openBg}}" style="width: 100%; box-sizing: border-box; text-align: left; border: none; display: flex; align-items: center; gap: 14px; padding: 14px 16px; border-top: 1px solid {{t.line}}">
+<div style="flex: 1; display: flex; flex-direction: column; gap: 2px"><span style="font-size: 16px; font-weight: 500">Arka planda çalışma izni</span><span style="font-size: 13px; line-height: 18px; color: {{t.warn}}">Xiaomi, Redmi ve POCO’da gerekli</span></div>
+<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="color: {{t.text3}}"><path d="M9 6l6 6-6 6"/></svg>
+</button>
+</div>
+
+<h2 style="margin: 10px 4px 0; font-size: 13px; font-weight: 600; color: {{t.text2}}">Hesap ve bildirim</h2>
+<div style="border-radius: 24px; background: {{t.surface}}; border: 1px solid {{t.line}}; overflow: hidden">
+<button onClick="{{openProfiles}}" style="width: 100%; box-sizing: border-box; text-align: left; border: none; display: flex; align-items: center; gap: 14px; padding: 14px 16px">
+<div style="flex: 1; display: flex; flex-direction: column; gap: 2px"><span style="font-size: 16px; font-weight: 500">Profiller</span><span style="font-size: 13px; color: {{t.text2}}">1 profil · etkin: ben</span></div>
+<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="color: {{t.text3}}"><path d="M9 6l6 6-6 6"/></svg>
+</button>
+<div style="display: flex; align-items: center; gap: 14px; padding: 14px 16px; border-top: 1px solid {{t.line}}">
+<div style="flex: 1; display: flex; flex-direction: column; gap: 2px"><span style="font-size: 16px; font-weight: 500">Kota uyarıları</span><span style="font-size: 13px; color: {{t.text2}}">Kota azalınca bildirim gösterir</span></div>
+<button onClick="{{tg.warn.flip}}" aria-label="Kota uyarıları" style="{{tg.warn.track}}"><span style="{{tg.warn.knob}}"></span></button>
+</div>
+</div>
+
+<h2 style="margin: 10px 4px 0; font-size: 13px; font-weight: 600; color: {{t.text2}}">Görünüm</h2>
+<div style="border-radius: 24px; background: {{t.surface}}; border: 1px solid {{t.line}}; padding: 16px; display: flex; flex-direction: column; gap: 16px">
+<div style="display: flex; flex-direction: column; gap: 10px"><span style="font-size: 16px; font-weight: 500">Tema</span>
+<div style="display: flex; padding: 4px; border-radius: 24px; background: {{t.surface2}}">
+<button onClick="{{thSis}}" style="{{seg.sis}}">Sistem</button><button onClick="{{thAcik}}" style="{{seg.acik}}">Açık</button><button onClick="{{thKoyu}}" style="{{seg.koyu}}">Koyu</button>
+</div></div>
+<div style="display: flex; flex-direction: column; gap: 10px"><span style="font-size: 16px; font-weight: 500">Dil</span>
+<div style="display: flex; padding: 4px; border-radius: 24px; background: {{t.surface2}}">
+<button onClick="{{lgSis}}" style="{{lseg.sis}}">Sistem</button><button onClick="{{lgTr}}" style="{{lseg.tr}}">Türkçe</button><button onClick="{{lgEn}}" style="{{lseg.en}}">English</button>
+</div></div>
+</div>
+
+<h2 style="margin: 10px 4px 0; font-size: 13px; font-weight: 600; color: {{t.text2}}">Güncelleme</h2>
+<div style="border-radius: 24px; background: {{t.surface}}; border: 1px solid {{t.line}}; overflow: hidden">
+<div style="display: flex; align-items: center; gap: 14px; padding: 14px 16px">
+<div style="flex: 1; display: flex; flex-direction: column; gap: 2px"><span style="font-size: 16px; font-weight: 500">Otomatik güncelle</span><span style="font-size: 13px; color: {{t.text2}}">Yeni sürümü kendiliğinden arar</span></div>
+<button onClick="{{tg.upd.flip}}" aria-label="Otomatik güncelle" style="{{tg.upd.track}}"><span style="{{tg.upd.knob}}"></span></button>
+</div>
+<button style="width: 100%; text-align: left; display: flex; align-items: center; gap: 14px; padding: 14px 16px; border: none; border-top: 1px solid {{t.line}}; background: transparent">
+<span style="flex: 1; display: flex; flex-direction: column; gap: 2px"><span style="font-size: 16px; font-weight: 500; color: {{t.primaryText}}">Şimdi denetle</span><span style="font-size: 13px; line-height: 18px; color: {{t.text2}}">Yalnızca GitHub’a bağlanır, kişisel veri göndermez</span></span>
+</button>
+</div>
+</div>
+</sc-if>
+
+<!-- PROFİLLER -->
+<sc-if value="{{isProfiles}}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; flex-direction: column; gap: 14px; padding-top: 4px">
+<p style="margin: 0 4px; font-size: 14px; color: {{t.text2}}">Hangi profile dokunursan onunla giriş yapılır.</p>
+<div style="border-radius: 24px; background: {{t.surface}}; border: 2px solid {{t.primary}}; padding: 14px 8px 14px 16px; display: flex; align-items: center; gap: 14px">
+<span style="width: 44px; height: 44px; border-radius: 22px; background: {{t.pc}}; color: {{t.onPc}}; display: flex; align-items: center; justify-content: center; font-weight: 600">B</span>
+<span style="flex: 1; display: flex; flex-direction: column; gap: 3px"><span style="display: flex; align-items: center; gap: 8px; font-size: 16px; font-weight: 600">ben<span style="font-size: 12px; font-weight: 600; padding: 2px 8px; border-radius: 10px; background: {{t.pc}}; color: {{t.onPc}}">Etkin</span></span><span style="font-size: 13px; color: {{t.text2}}; letter-spacing: 1px">•••••••0000</span></span>
+<button aria-label="Profili düzenle" style="width: 44px; height: 44px; border: none; border-radius: 22px; background: transparent; color: {{t.text2}}; display: flex; align-items: center; justify-content: center"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg></button>
+<button aria-label="Profili sil" style="width: 44px; height: 44px; border: none; border-radius: 22px; background: transparent; color: {{t.danger}}; display: flex; align-items: center; justify-content: center"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg></button>
+</div>
+<sc-if value="{{addClosed}}" hint-placeholder-val="{{ true }}">
+<button onClick="{{toggleAdd}}" style="height: 52px; border-radius: 26px; border: 1px dashed {{t.text3}}; background: transparent; color: {{t.text}}; font-size: 15px; font-weight: 600; display: flex; align-items: center; justify-content: center; gap: 8px"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Yeni profil ekle</button>
+</sc-if>
+<sc-if value="{{addOpen}}" hint-placeholder-val="{{ false }}">
+<section style="border-radius: 24px; background: {{t.surface}}; border: 1px solid {{t.line}}; padding: 18px 16px; display: flex; flex-direction: column; gap: 14px">
+<h2 style="margin: 0; font-size: 17px; font-weight: 600">Yeni profil</h2>
+<label style="display: flex; flex-direction: column; gap: 6px; font-size: 13px; color: {{t.text2}}">Takma ad (isteğe bağlı)<input style="height: 50px; border-radius: 14px; border: 1px solid {{t.line2}}; background: {{t.bg}}; color: {{t.text}}; padding: 0 14px; font-size: 16px; box-sizing: border-box"></label>
+<label style="display: flex; flex-direction: column; gap: 6px; font-size: 13px; color: {{t.text2}}">TC kimlik no<input inputmode="numeric" style="height: 50px; border-radius: 14px; border: 1px solid {{t.line2}}; background: {{t.bg}}; color: {{t.text}}; padding: 0 14px; font-size: 16px; box-sizing: border-box"></label>
+<label style="display: flex; flex-direction: column; gap: 6px; font-size: 13px; color: {{t.text2}}">Şifre<input type="password" style="height: 50px; border-radius: 14px; border: 1px solid {{t.line2}}; background: {{t.bg}}; color: {{t.text}}; padding: 0 14px; font-size: 16px; box-sizing: border-box"></label>
+<div style="display: flex; gap: 10px; padding-top: 4px">
+<button onClick="{{toggleAdd}}" style="flex: 1; height: 48px; border-radius: 24px; border: 1px solid {{t.line2}}; background: transparent; font-size: 15px; font-weight: 600">Vazgeç</button>
+<button onClick="{{toggleAdd}}" style="flex: 1; height: 48px; border-radius: 24px; border: none; background: {{t.primary}}; color: {{t.onPrimary}}; font-size: 15px; font-weight: 600">Profili ekle</button>
+</div>
+</section>
+</sc-if>
+</div>
+</sc-if>
+
+<!-- SON HAREKETLER -->
+<sc-if value="{{isHistory}}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; flex-direction: column; gap: 12px; padding-top: 4px">
+<div style="display: flex; align-items: center; gap: 14px; padding: 4px 4px 4px 4px">
+<span style="flex: 1; font-size: 15px">Boş oturumları göster</span>
+<button onClick="{{tg.empty.flip}}" aria-label="Boş oturumları göster" style="{{tg.empty.track}}"><span style="{{tg.empty.knob}}"></span></button>
+</div>
+<div style="border-radius: 24px; background: {{t.surface}}; border: 1px solid {{t.line}}; overflow: hidden">
+<sc-for list="{{sessions}}" as="s" hint-placeholder-count="4">
+<div style="display: flex; align-items: center; gap: 12px; padding: 14px 16px; border-top: {{s.sep}}">
+<span style="flex: 1; display: flex; flex-direction: column; gap: 4px"><span style="font-size: 15px; font-weight: 600">{{s.when}}</span><span style="font-size: 13px; color: {{t.text2}}">↓ {{s.down}}   ↑ {{s.up}}</span></span>
+<span style="{{s.badge}}">{{s.dur}}</span>
+</div>
+</sc-for>
+</div>
+<p style="margin: 0 4px; font-size: 12px; color: {{t.text3}}">GSB sitesi yalnızca son 10 oturumu gösterir.</p>
+</div>
+</sc-if>
+
+<!-- BAĞLANTI KALİTESİ -->
+<sc-if value="{{isQuality}}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; flex-direction: column; gap: 12px; padding-top: 4px">
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px">
+<div style="border-radius: 20px; background: {{t.surface}}; border: 1px solid {{t.line}}; padding: 14px 16px; display: flex; flex-direction: column; gap: 4px"><span style="font-size: 13px; color: {{t.text2}}">Medyan gecikme</span><span style="font-size: 22px; font-weight: 700">1590 ms</span></div>
+<div style="border-radius: 20px; background: {{t.surface}}; border: 1px solid {{t.line}}; padding: 14px 16px; display: flex; flex-direction: column; gap: 4px"><span style="font-size: 13px; color: {{t.text2}}">Başarısız yoklama</span><span style="font-size: 22px; font-weight: 700">%0</span></div>
+</div>
+<section style="border-radius: 24px; background: {{t.surface}}; border: 1px solid {{t.line}}; padding: 16px; display: flex; flex-direction: column; gap: 10px">
+<h2 style="margin: 0; font-size: 15px; font-weight: 600">Son 24 saat</h2>
+<svg width="100%" height="150" viewBox="0 0 320 150" role="img" aria-label="Son 24 saatin gecikme grafiği; ölçümler son saatte başlıyor" style="color: {{t.text3}}">
+<path d="M0 20H320M0 70H320M0 120H320" stroke="currentColor" stroke-opacity="0.35" stroke-width="1"/>
+<path d="M292 118 L298 112 L304 116 L310 64 L316 70" fill="none" stroke="{{t.primary}}" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="0" y="145" font-size="11" fill="currentColor">18:00</text><text x="95" y="145" font-size="11" fill="currentColor">00:00</text><text x="190" y="145" font-size="11" fill="currentColor">06:00</text><text x="285" y="145" font-size="11" fill="currentColor">12:00</text>
+</svg>
+<p style="margin: 0; font-size: 12px; color: {{t.text2}}">Çizgi medyan gecikme; kırmızı çubuk başarısız yoklama.</p>
+</section>
+<section style="border-radius: 24px; background: {{t.surface}}; border: 1px solid {{t.line}}; overflow: hidden">
+<div style="display: flex; justify-content: space-between; padding: 14px 16px"><span style="font-size: 14px; color: {{t.text2}}">En yavaş saatler</span><span style="font-size: 15px; font-weight: 600">16:00, 15:00</span></div>
+<div style="display: flex; justify-content: space-between; padding: 14px 16px; border-top: 1px solid {{t.line}}"><span style="font-size: 14px; color: {{t.text2}}">Son 7 gün</span><span style="font-size: 15px; font-weight: 600">%0 başarısız</span></div>
+</section>
+<p style="margin: 0 4px; font-size: 12px; line-height: 18px; color: {{t.text3}}">Kayıtlar yalnızca bu telefonda tutulur, 7 gün sonra silinir.</p>
+<button style="align-self: flex-start; height: 44px; padding: 0 16px; border-radius: 22px; border: 1px solid {{t.dangerLine}}; background: transparent; color: {{t.danger}}; font-size: 14px; font-weight: 600">Geçmişi sil</button>
+</div>
+</sc-if>
+
+<!-- HIZ TESTİ -->
+<sc-if value="{{isSpeed}}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; flex-direction: column; gap: 14px; padding-top: 4px">
+<sc-if value="{{speedDone}}" hint-placeholder-val="{{ false }}">
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px">
+<div style="grid-column: span 2; border-radius: 24px; background: {{t.pc}}; color: {{t.onPc}}; padding: 18px 20px; display: flex; flex-direction: column; gap: 4px"><span style="font-size: 14px">İndirme</span><span style="font-size: 40px; font-weight: 700; letter-spacing: -1px">9,9 <span style="font-size: 18px; font-weight: 600">Mbps</span></span></div>
+<div style="border-radius: 20px; background: {{t.surface}}; border: 1px solid {{t.line}}; padding: 14px 16px; display: flex; flex-direction: column; gap: 4px"><span style="font-size: 13px; color: {{t.text2}}">Yükleme</span><span style="font-size: 20px; font-weight: 700">25,8 Mbps</span></div>
+<div style="border-radius: 20px; background: {{t.surface}}; border: 1px solid {{t.line}}; padding: 14px 16px; display: flex; flex-direction: column; gap: 4px"><span style="font-size: 13px; color: {{t.text2}}">Gecikme</span><span style="font-size: 20px; font-weight: 700">104 ms</span></div>
+</div>
+<p style="margin: 0 4px; font-size: 13px; color: {{t.text2}}">Bu testte 25,0 MB kota kullanıldı.</p>
+</sc-if>
+<sc-if value="{{speedIdle}}" hint-placeholder-val="{{ true }}">
+<section style="border-radius: 24px; background: {{t.surface}}; border: 1px solid {{t.line}}; padding: 24px 20px; display: flex; flex-direction: column; align-items: center; text-align: center; gap: 10px">
+<div style="width: 64px; height: 64px; border-radius: 32px; background: {{t.pc}}; color: {{t.onPc}}; display: flex; align-items: center; justify-content: center"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 14l4-4M4 18a9 9 0 1 1 16 0"/></svg></div>
+<div style="font-size: 17px; font-weight: 600">Bağlantı hızını ölç</div>
+<div style="font-size: 14px; line-height: 20px; color: {{t.text2}}">Ölçüm telefonun o anki bağlantısıyla yapılır.</div>
+<div style="font-size: 13px; padding: 6px 12px; border-radius: 14px; background: {{t.warnCont}}; color: {{t.warn}}; font-weight: 500">Yaklaşık 25 MB kotadan düşer</div>
+</section>
+</sc-if>
+<button onClick="{{runSpeed}}" style="height: 52px; border-radius: 26px; border: none; background: {{t.primary}}; color: {{t.onPrimary}}; font-size: 16px; font-weight: 600">{{speedLabel}}</button>
+</div>
+</sc-if>
+
+<!-- REKLAM ENGELLEME -->
+<sc-if value="{{isDns}}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; flex-direction: column; gap: 14px; padding-top: 4px">
+<p style="margin: 0 4px; font-size: 15px; line-height: 22px; color: {{t.text2}}">Telefonun Özel DNS ayarına bu adresi girersen reklamlar ve izleyiciler DNS düzeyinde engellenir.</p>
+<div style="border-radius: 20px; background: {{t.surface}}; border: 1px solid {{t.line}}; padding: 8px 8px 8px 18px; display: flex; align-items: center; gap: 8px">
+<span style="flex: 1; font-size: 16px; font-weight: 600; font-family: ui-monospace, Menlo, monospace">dns.adguard-dns.com</span>
+<button aria-label="Adresi kopyala" style="width: 44px; height: 44px; border-radius: 22px; border: none; background: {{t.pc}}; color: {{t.onPc}}; display: flex; align-items: center; justify-content: center"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a1 1 0 0 1 1-1h9"/></svg></button>
+</div>
+<section style="border-radius: 24px; background: {{t.surface}}; border: 1px solid {{t.line}}; padding: 16px; display: flex; flex-direction: column; gap: 12px">
+<h2 style="margin: 0; font-size: 15px; font-weight: 600">Nereye girilir</h2>
+<div style="display: flex; flex-wrap: wrap; gap: 6px; font-size: 13px">
+<span style="padding: 6px 10px; border-radius: 10px; background: {{t.surface2}}">Ağ ve internet</span><span style="padding: 6px 2px; color: {{t.text3}}">›</span><span style="padding: 6px 10px; border-radius: 10px; background: {{t.surface2}}">Özel DNS</span><span style="padding: 6px 2px; color: {{t.text3}}">›</span><span style="padding: 6px 10px; border-radius: 10px; background: {{t.surface2}}">Sağlayıcı ana makine adı</span>
+</div>
+</section>
+<button style="height: 52px; border-radius: 26px; border: none; background: {{t.primary}}; color: {{t.onPrimary}}; font-size: 16px; font-weight: 600">Ağ ayarlarını aç</button>
+</div>
+</sc-if>
+
+<!-- ARKA PLAN İZNİ -->
+<sc-if value="{{isBg}}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; flex-direction: column; gap: 14px; padding-top: 4px">
+<p style="margin: 0 4px; font-size: 15px; line-height: 22px; color: {{t.text2}}">Uygulama kapalıyken giriş yapabilmesi için sistemin onu arka planda kapatmaması gerekir. Xiaomi, Redmi ve POCO telefonlarda iki ayar var.</p>
+<section style="border-radius: 24px; background: {{t.surface}}; border: 1px solid {{t.line}}; padding: 16px; display: flex; gap: 14px">
+<span style="width: 32px; height: 32px; border-radius: 16px; background: {{t.pc}}; color: {{t.onPc}}; display: flex; align-items: center; justify-content: center; font-weight: 700; flex-shrink: 0">1</span>
+<div style="flex: 1; display: flex; flex-direction: column; gap: 10px"><span style="font-size: 16px; font-weight: 600">Otomatik başlatmayı aç</span><span style="font-size: 14px; line-height: 20px; color: {{t.text2}}">Uygulama bilgisinde Otomatik başlatma’yı aç, Pil tasarrufunda “Kısıtlama yok” seç.</span>
+<button style="align-self: flex-start; height: 44px; padding: 0 16px; border-radius: 22px; border: none; background: {{t.pc}}; color: {{t.onPc}}; font-size: 14px; font-weight: 600">Ayarı aç</button></div>
+</section>
+<section style="border-radius: 24px; background: {{t.surface}}; border: 1px solid {{t.line}}; padding: 16px; display: flex; gap: 14px">
+<span style="width: 32px; height: 32px; border-radius: 16px; background: {{t.pc}}; color: {{t.onPc}}; display: flex; align-items: center; justify-content: center; font-weight: 700; flex-shrink: 0">2</span>
+<div style="flex: 1; display: flex; flex-direction: column; gap: 10px"><span style="font-size: 16px; font-weight: 600">Pil optimizasyonundan çıkar</span><span style="font-size: 14px; line-height: 20px; color: {{t.text2}}">Açılan listede YurtNet için “Optimize etme” seç. İzin istemez, yalnızca ayar ekranını açar.</span>
+<button style="align-self: flex-start; height: 44px; padding: 0 16px; border-radius: 22px; border: none; background: {{t.pc}}; color: {{t.onPc}}; font-size: 14px; font-weight: 600">Ayarı aç</button></div>
+</section>
+</div>
+</sc-if>
+</div>
+
+<sc-if value="{{isTab}}" hint-placeholder-val="{{ true }}">
+<nav aria-label="Ana gezinme" style="flex-shrink: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); padding: 8px 8px 18px; background: {{t.nav}}; border-top: 1px solid {{t.line}}">
+<sc-for list="{{tabs}}" as="n" hint-placeholder-count="4">
+<button onClick="{{n.go}}" aria-label="{{n.label}}" style="border: none; background: transparent; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 4px 0; color: {{n.c}}">
+<span style="width: 60px; height: 32px; border-radius: 16px; display: flex; align-items: center; justify-content: center; background: {{n.bg}}">
+<sc-if value="{{n.isHome}}" hint-placeholder-val="{{ false }}"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg></sc-if>
+<sc-if value="{{n.isYemek}}" hint-placeholder-val="{{ false }}"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 3v8M5 3v5a2 2 0 0 0 4 0V3M7 11v10M17 3c-2 0-3 2-3 5v4h3v9"/></svg></sc-if>
+<sc-if value="{{n.isAraclar}}" hint-placeholder-val="{{ false }}"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="7" height="7" rx="2"/><rect x="13" y="4" width="7" height="7" rx="2"/><rect x="4" y="13" width="7" height="7" rx="2"/><rect x="13" y="13" width="7" height="7" rx="2"/></svg></sc-if>
+<sc-if value="{{n.isAyarlar}}" hint-placeholder-val="{{ false }}"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg></sc-if>
+</span>
+<span style="font-size: 12px; font-weight: {{n.w}}">{{n.label}}</span>
+</button>
+</sc-for>
+</nav>
+</sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"dark":{"editor":"boolean","default":false},"accent":{"editor":"color","default":"#0B7A62","options":["#0B7A62","#2F5FD0","#7A4FD6","#B4531B"]},"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  constructor(p) {
+    super(p);
+    this.state = { tab: 'home', sub: null, theme: 'sistem', lang: 'sistem', connected: true, meal: 'aksam', day: 6, addOpen: false, speed: false,
+      tog: { auto1: true, auto2: true, warn: true, upd: true, empty: false } };
+  }
+  renderVals() {
+    const s = this.state;
+    const sysDark = this.props.dark ?? false;
+    const dark = s.theme === 'koyu' || (s.theme === 'sistem' && sysDark);
+    const L = { bg: '#F4F6F7', surface: '#FFFFFF', surface2: '#E9EEF0', line: '#E1E6E9', line2: '#C9D1D6', text: '#0F1A1F', text2: '#4A5961', text3: '#5E6D75',
+      primary: '#0B7A62', onPrimary: '#FFFFFF', primaryText: '#0A6B56', pc: '#D6F0E7', onPc: '#073F33', social: '#2F5FD0', track: '#E1E8EB',
+      warn: '#8F4F00', warnCont: '#FBEBD3', danger: '#B42318', dangerLine: '#F1B9B3', nav: '#FFFFFF' };
+    const D = { bg: '#0C1013', surface: '#151B1F', surface2: '#1F272C', line: '#253037', line2: '#36434B', text: '#E6ECEF', text2: '#A9B5BC', text3: '#8C99A0',
+      primary: '#4DCFAE', onPrimary: '#03291F', primaryText: '#5FD9B9', pc: '#123A30', onPc: '#B4EEDD', social: '#7EA6FF', track: '#253037',
+      warn: '#F2B45A', warnCont: '#3A2A12', danger: '#FF8A80', dangerLine: '#5A2A26', nav: '#11171A' };
+    const t = dark ? D : L;
+    if (!dark && this.props.accent) { t.primary = this.props.accent; t.primaryText = this.props.accent; }
+    const go = (tab) => () => this.setState({ tab, sub: null });
+    const open = (sub) => () => this.setState({ sub, speed: false, addOpen: false });
+    const sub = s.sub;
+    const titles = { profiles: 'Profiller', history: 'Son hareketler', quality: 'Bağlantı kalitesi', speed: 'Hız testi', dns: 'Reklam engelleme', bg: 'Arka planda çalışma' };
+    const segBase = 'flex: 1; height: 40px; border: none; border-radius: 20px; font-size: 14px; font-weight: 600; ';
+    const segOn = segBase + 'background: ' + t.surface + '; color: ' + t.text + '; box-shadow: 0 1px 3px rgba(0,0,0,0.12)';
+    const segOff = segBase + 'background: transparent; color: ' + t.text2;
+    const tg = {};
+    Object.keys(s.tog).forEach((k) => {
+      const on = s.tog[k];
+      tg[k] = {
+        track: 'width: 52px; height: 32px; border-radius: 16px; padding: 0; position: relative; flex-shrink: 0; border: 2px solid ' + (on ? t.primary : t.line2) + '; background: ' + (on ? t.primary : t.surface2),
+        knob: 'position: absolute; top: ' + (on ? 4 : 6) + 'px; left: ' + (on ? 24 : 6) + 'px; width: ' + (on ? 20 : 16) + 'px; height: ' + (on ? 20 : 16) + 'px; border-radius: 12px; background: ' + (on ? t.onPrimary : t.text3),
+        flip: () => this.setState({ tog: { ...s.tog, [k]: !on } })
+      };
+    });
+    const dayNames = ['Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt', 'Paz'];
+    const days = dayNames.map((d, i) => ({ d, n: 7 + i, pick: () => this.setState({ day: i }),
+      style: 'height: 62px; border-radius: 18px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; ' +
+        (s.day === i ? 'border: none; background: ' + t.primary + '; color: ' + t.onPrimary : 'border: 1px solid ' + t.line + '; background: ' + t.surface + '; color: ' + t.text) }));
+    const sep = '1px solid ' + t.line;
+    const row = (title, subt, ic, fn, i) => ({ title, sub: subt, ['is_' + ic]: true, go: fn, sep: i ? sep : 'none' });
+    const tools1 = [row('Hız testi', 'Yaklaşık 25 MB kotadan düşer', 'speed', open('speed'), 0), row('Bağlantı kalitesi', 'Son 24 saat · medyan 1590 ms', 'quality', open('quality'), 1), row('Son hareketler', 'Son 10 oturum, giriş ve çıkışlar', 'history', open('history'), 2)];
+    const tools2 = [row('Reklam engelleme', 'AdGuard DNS ile reklamları kes', 'dns', open('dns'), 0), row('Şifremi unuttum', 'GSB sayfasını açar', 'forgot', null, 1), row('Şifre değiştir', 'GSB sayfasını açar', 'change', null, 2)];
+    const badge = (open) => 'font-size: 12px; font-weight: 600; padding: 5px 10px; border-radius: 12px; white-space: nowrap; ' + (open ? 'background: ' + t.pc + '; color: ' + t.onPc : 'color: ' + t.text2);
+    let sessions = [
+      { when: 'Bugün 16:04', down: '0 MB', up: '0 MB', dur: 'Açık oturum', open: true, empty: true },
+      { when: 'Bugün 16:01', down: '18 MB', up: '1 MB', dur: '11 dk 40 sn' },
+      { when: 'Bugün 15:47', down: '1,4 GB', up: '141 MB', dur: '14 sa 40 dk' },
+      { when: 'Bugün 00:10', down: '253 MB', up: '34 MB', dur: '10 sa 5 dk' }];
+    if (!s.tog.empty) sessions = sessions.filter((x) => !x.empty || x.open);
+    sessions = sessions.map((x, i) => ({ ...x, sep: i ? sep : 'none', badge: badge(x.open) }));
+    const tabDefs = [['home', 'Ana sayfa'], ['yemek', 'Yemek'], ['araclar', 'Araçlar'], ['ayarlar', 'Ayarlar']];
+    const tabs = tabDefs.map(([k, label]) => {
+      const on = s.tab === k;
+      return { label, go: go(k), c: on ? t.text : t.text2, bg: on ? t.pc : 'transparent', w: on ? 700 : 500,
+        isHome: k === 'home', isYemek: k === 'yemek', isAraclar: k === 'araclar', isAyarlar: k === 'ayarlar' };
+    });
+    const menuFull = s.day !== 6 && s.meal === 'aksam';
+    return {
+      t, tg, days, tools1, tools2, sessions, tabs,
+      isSub: !!sub, isTab: !sub, subTitle: sub ? titles[sub] : '',
+      isHome: !sub && s.tab === 'home', isYemek: !sub && s.tab === 'yemek', isAraclar: !sub && s.tab === 'araclar', isAyarlar: !sub && s.tab === 'ayarlar',
+      isProfiles: sub === 'profiles', isHistory: sub === 'history', isQuality: sub === 'quality', isSpeed: sub === 'speed', isDns: sub === 'dns', isBg: sub === 'bg',
+      connected: s.connected, disconnected: !s.connected,
+      toggleConn: () => this.setState({ connected: !s.connected }),
+      back: () => this.setState({ sub: null }),
+      goYemek: go('yemek'), openProfiles: open('profiles'), openSpeed: open('speed'), openQuality: open('quality'), openHistory: open('history'), openBg: open('bg'),
+      mealBreakfast: () => this.setState({ meal: 'kahvalti' }), mealDinner: () => this.setState({ meal: 'aksam' }),
+      segBreakfast: s.meal === 'kahvalti' ? segOn : segOff, segDinner: s.meal === 'aksam' ? segOn : segOff,
+      menuFull, menuEmpty: !menuFull,
+      dishes: [{ k: 'Çorba', v: '[Çorba]' }, { k: 'Ana yemek', v: '[Ana yemek]' }, { k: 'Yardımcı', v: '[Pilav / makarna]' }, { k: 'Tatlı / meyve', v: '[Tatlı]' }],
+      seg: { sis: s.theme === 'sistem' ? segOn : segOff, acik: s.theme === 'acik' ? segOn : segOff, koyu: s.theme === 'koyu' ? segOn : segOff },
+      thSis: () => this.setState({ theme: 'sistem' }), thAcik: () => this.setState({ theme: 'acik' }), thKoyu: () => this.setState({ theme: 'koyu' }),
+      lseg: { sis: s.lang === 'sistem' ? segOn : segOff, tr: s.lang === 'tr' ? segOn : segOff, en: s.lang === 'en' ? segOn : segOff },
+      lgSis: () => this.setState({ lang: 'sistem' }), lgTr: () => this.setState({ lang: 'tr' }), lgEn: () => this.setState({ lang: 'en' }),
+      addOpen: s.addOpen, addClosed: !s.addOpen, toggleAdd: () => this.setState({ addOpen: !s.addOpen }),
+      speedDone: s.speed, speedIdle: !s.speed, speedLabel: s.speed ? 'Yeniden ölç' : 'Testi başlat', runSpeed: () => this.setState({ speed: true })
+    };
+  }
+}
+</script>
+</body>
+</html>
