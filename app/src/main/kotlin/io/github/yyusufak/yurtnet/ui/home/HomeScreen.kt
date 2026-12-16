@@ -1,6 +1,11 @@
 package io.github.yyusufak.yurtnet.ui.home
 
+import android.content.Intent
+import android.provider.Settings
 import androidx.annotation.StringRes
+import androidx.compose.ui.platform.LocalContext
+import io.github.yyusufak.yurtnet.net.NetworkBlocker
+import io.github.yyusufak.yurtnet.ui.startSafely
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -26,6 +31,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
@@ -92,6 +98,8 @@ fun HomeScreen(
     connectedSince: LocalDateTime? = null,
     /** Median probe latency of the last 24 h, if any was recorded. */
     latencyMs: Int? = null,
+    /** Phone settings that may keep the login page from opening; shown while not connected. */
+    blockers: Set<NetworkBlocker> = emptySet(),
 ) {
     Column(
         modifier
@@ -109,6 +117,7 @@ fun HomeScreen(
         if (state.connectStage == ConnectStage.TIMED_OUT) {
             TextButton(onClick = onOpenWifiSettings) { Text(stringResource(R.string.action_open_wifi_settings)) }
         }
+        if (state.status != Status.CONNECTED) blockers.forEach { BlockerCard(it) }
         state.deviceLimit?.let { DeviceLimitCard(it, busy = state.busy, onEnd = onEndOtherSession) }
         if (state.profilesLoadFailed) {
             Text(stringResource(R.string.msg_profiles_load_failed), style = MaterialTheme.typography.bodySmall, color = YurtNetTheme.colors.warn)
@@ -121,7 +130,7 @@ fun HomeScreen(
             onSpeedTest = { onNavigate(Route.SPEED) },
         )
         QuotaCard(state.quotas, state.updatedAtMs, state.cacheLoaded, busy = state.busy, onRefresh = onRefresh)
-        MealRow(state.menuLines, onClick = { onNavigate(Route.MENU) })
+        MealRow(state.menuLines, state.menuFavorite, onClick = { onNavigate(Route.MENU) })
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             ShortcutTile(
                 label = stringResource(R.string.home_latency_label),
@@ -419,10 +428,24 @@ private fun rememberNowMs(): State<Long> = produceState(System.currentTimeMillis
 
 /** Today's dinner (first two items) or "Menü yok"; opens the meal tab. Keeps its height while the lookup runs. */
 @Composable
-private fun MealRow(lines: List<String>?, onClick: () -> Unit) {
+private fun MealRow(lines: List<String>?, favorite: Boolean, onClick: () -> Unit) {
     val colors = YurtNetTheme.colors
-    YCard(Modifier.fillMaxWidth()) {
+    // A favourite dish today: a bright frame and a small star in the corner, so the dishes keep their full width.
+    YCard(
+        Modifier.fillMaxWidth(),
+        borderColor = if (favorite) FavoriteYellow else colors.line,
+        borderWidth = if (favorite) 2.dp else 1.dp,
+    ) {
         Surface(onClick = onClick, color = MaterialTheme.colorScheme.surface) {
+          Box {
+            if (favorite) {
+                Icon(
+                    Icons.Filled.Star,
+                    contentDescription = stringResource(R.string.home_menu_favorite),
+                    Modifier.align(Alignment.TopStart).padding(start = 12.dp, top = 9.dp).size(17.dp),
+                    tint = FavoriteYellow,
+                )
+            }
             Row(
                 Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 18.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -443,9 +466,12 @@ private fun MealRow(lines: List<String>?, onClick: () -> Unit) {
                 }
                 Icon(YurtIcons.ChevronRight, contentDescription = null, Modifier.size(20.dp), tint = colors.text3)
             }
+          }
         }
     }
 }
+
+private val FavoriteYellow = Color(0xFFFFC400)
 
 @Composable
 private fun ShortcutTile(label: String, value: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
@@ -454,6 +480,44 @@ private fun ShortcutTile(label: String, value: String, modifier: Modifier = Modi
             Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(label, style = MaterialTheme.typography.bodySmall, color = YurtNetTheme.colors.text2)
                 Text(value, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+        }
+    }
+}
+
+/** "Private DNS / a VPN is on and may be why you cannot connect", with a way to the setting. */
+@Composable
+private fun BlockerCard(blocker: NetworkBlocker) {
+    val context = LocalContext.current
+    val dns = blocker == NetworkBlocker.PRIVATE_DNS
+    val colors = YurtNetTheme.colors
+    Surface(
+        shape = RoundedCornerShape(16.dp),
+        color = colors.warnContainer,
+        border = BorderStroke(1.dp, colors.warn),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(
+                stringResource(if (dns) R.string.blocker_dns_title else R.string.blocker_vpn_title),
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+            Text(
+                stringResource(if (dns) R.string.blocker_dns_text else R.string.blocker_vpn_text),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+            TextButton(
+                onClick = {
+                    // Private DNS has no public deep link; the network settings are where it lives.
+                    val action = if (dns) Settings.ACTION_WIRELESS_SETTINGS else Settings.ACTION_VPN_SETTINGS
+                    startSafely(context, listOf(Intent(action), Intent(Settings.ACTION_SETTINGS)), R.string.msg_no_app_settings)
+                },
+                modifier = Modifier.align(Alignment.End),
+            ) {
+                Text(stringResource(R.string.blocker_open_settings), color = colors.primaryText, fontWeight = FontWeight.SemiBold)
             }
         }
     }

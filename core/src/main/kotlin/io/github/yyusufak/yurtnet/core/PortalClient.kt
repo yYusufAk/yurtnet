@@ -289,11 +289,14 @@ class PortalClient(
         /** Cumulative moments (ms after the end request) at which [takeOver] logs in again. */
         val TAKE_OVER_SCHEDULE_MS: List<Long> = listOf(2_000, 5_000, 10_000, 20_000, 30_000)
 
-        /** Base client: connect 5 s, read 10 s, whole call 20 s. The Android app extends it with newBuilder(). */
+        /**
+         * Base client: connect 8 s, read 15 s, whole call 30 s (at busy hours the portal has needed 11 s for a TLS
+         * handshake alone). The Android app extends it with newBuilder().
+         */
         fun defaultHttp(): OkHttpClient = OkHttpClient.Builder()
-            .connectTimeout(5, TimeUnit.SECONDS)
-            .readTimeout(10, TimeUnit.SECONDS)
-            .callTimeout(20, TimeUnit.SECONDS)
+            .connectTimeout(8, TimeUnit.SECONDS)
+            .readTimeout(15, TimeUnit.SECONDS)
+            .callTimeout(30, TimeUnit.SECONDS)
             .followRedirects(true)
             .followSslRedirects(true)
             .build()

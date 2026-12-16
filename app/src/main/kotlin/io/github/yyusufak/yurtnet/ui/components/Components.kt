@@ -137,13 +137,14 @@ fun YCard(
     radius: Dp = 24.dp,
     color: Color = MaterialTheme.colorScheme.surface,
     borderColor: Color = YurtNetTheme.colors.line,
+    borderWidth: Dp = 1.dp,
     content: @Composable () -> Unit,
 ) {
     Surface(
         modifier,
         shape = RoundedCornerShape(radius),
         color = color,
-        border = BorderStroke(1.dp, borderColor),
+        border = BorderStroke(borderWidth, borderColor),
         content = content,
     )
 }
@@ -271,6 +272,12 @@ fun NavRow(
 /** Pill-shaped single choice (Sistem / Açık / Koyu): the chosen one is a white pill on the grey track. */
 @Composable
 fun <T> SegmentedChoice(options: List<Pair<T, Int>>, selected: T, onSelect: (T) -> Unit, modifier: Modifier = Modifier) {
+    SegmentedTextChoice(options.map { (value, label) -> value to stringResource(label) }, selected, onSelect, modifier)
+}
+
+/** [SegmentedChoice] for labels that are already text, such as one carrying a count. */
+@Composable
+fun <T> SegmentedTextChoice(options: List<Pair<T, String>>, selected: T, onSelect: (T) -> Unit, modifier: Modifier = Modifier) {
     val colors = YurtNetTheme.colors
     Surface(shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surfaceVariant, modifier = modifier.fillMaxWidth()) {
         Row(Modifier.padding(4.dp), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -284,7 +291,7 @@ fun <T> SegmentedChoice(options: List<Pair<T, Int>>, selected: T, onSelect: (T) 
                     modifier = Modifier.weight(1f).selectable(selected = on, role = Role.RadioButton, onClick = { onSelect(value) }),
                 ) {
                     Box(Modifier.heightIn(min = 40.dp), contentAlignment = Alignment.Center) {
-                        Text(stringResource(label), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
+                        Text(label, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
                     }
                 }
             }

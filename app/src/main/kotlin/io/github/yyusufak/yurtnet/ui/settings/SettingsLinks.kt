@@ -8,6 +8,4 @@ object SettingsLinks {
     const val CHANGE_PASSWORD = "https://wifi.gsb.gov.tr/"
     const val GITHUB = "https://github.com/yYusufAk/yurtnet"
 
-    /** Host name for the phone's Private DNS setting (AdGuard DNS, default filtering). */
-    const val ADGUARD_DNS_HOST = "dns.adguard-dns.com"
 }

@@ -11,7 +11,7 @@
 <br>
 
 <img src="docs/screenshots/ana-sayfa.png" width="23%" alt="Ana sayfa: bağlantı durumu, kalan kota ve bugünün yemeği">
-<img src="docs/screenshots/yemek.png" width="23%" alt="Yemek menüsü ve favori yemek yıldızı">
+<img src="docs/screenshots/yemek.png" width="23%" alt="Yemek menüsü ve favori yemek ekleme düğmesi">
 <img src="docs/screenshots/ayarlar.png" width="23%" alt="Ayarlar: yemek bildirimi saatleri">
 <img src="docs/screenshots/araclar.png" width="23%" alt="Araçlar: hız testi, yoğunluk saatleri, son hareketler">
 
@@ -36,7 +36,8 @@
 **🍽️ Yemek**
 - İlindeki yurtların kahvaltı ve akşam yemeği menüsü
 - Akşam yemeğinden önce bildirim (saatini sen seçersin, kahvaltı için de açabilirsin)
-- Sevdiğin yemeği ⭐ ile işaretle, çıktığı gün sana söylesin
+- Menünün altındaki **⭐ Favori yemeğini ekle** ile sevdiklerini yıldızla. Çıktıkları gün bildirimde yazar, ana sayfadaki menü de sarı çerçeveyle belli olur
+- Favorilerini aynı yerdeki **Favorilerim** sekmesinde görür, istediğini kaldırırsın
 
 **🧰 Diğer**
 - Hız testi
@@ -148,6 +149,8 @@ export ANDROID_HOME=/yol/android-sdk
 ```
 
 İmzalı release için `app/keystore.properties.example` dosyasını `app/keystore.properties` olarak kopyalayıp doldur. Dosya yoksa `:app:assembleRelease` imzasız APK üretir.
+
+Menü betiği (`scripts/fetch_menus.py`) kaynak adreslerini `MENU_SOURCE_1` ve `MENU_SOURCE_2` ortam değişkenlerinden okur (yerelde git'e girmeyen `scripts/sources.local`, GitHub Actions'ta repository secret). Uygulamayı derlemek için gerekmez.
 
 Fork'ta `UpdateChecker.kt` içindeki `REPO` sabitini kendi deponla değiştir; yoksa güncelleyici buraya bakar.
 

@@ -25,6 +25,13 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.setValue
+import io.github.yyusufak.yurtnet.net.NetworkBlocker
+import io.github.yyusufak.yurtnet.net.networkBlockers
+import androidx.compose.runtime.remember
+import io.github.yyusufak.yurtnet.data.MealKind
+import io.github.yyusufak.yurtnet.notify.MealReminders
 import androidx.lifecycle.Lifecycle
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.LifecycleEventEffect
@@ -50,7 +57,6 @@ import io.github.yyusufak.yurtnet.ui.profiles.ProfilesViewModel
 import io.github.yyusufak.yurtnet.ui.settings.SettingsScreen
 import io.github.yyusufak.yurtnet.ui.settings.SettingsViewModel
 import io.github.yyusufak.yurtnet.ui.tools.BackgroundScreen
-import io.github.yyusufak.yurtnet.ui.tools.DnsScreen
 import io.github.yyusufak.yurtnet.ui.tools.SpeedScreen
 import io.github.yyusufak.yurtnet.ui.tools.ToolsScreen
 import io.github.yyusufak.yurtnet.ui.theme.ThemeMode
@@ -99,6 +105,7 @@ class MainActivity : ComponentActivity() {
                     onDisclaimerDismissed = c.appSettings::dismissDisclaimer,
                     // Files only, on IO, and only after Home asked for it (see reloadMenuPreview): not part of the cold start.
                     menuPreview = { withContext(Dispatchers.IO) { c.todayDinnerPreview() } },
+                    menuFavorite = { withContext(Dispatchers.IO) { c.todayDinnerHasFavorite() } },
                 )
             }
         }
@@ -158,8 +165,8 @@ class MainActivity : ComponentActivity() {
                         val wifi = c.wifi.current() ?: throw java.io.IOException("not on Wi-Fi")
                         SpeedTest(c.wifi.httpFor(wifi)).run(onPhase)
                     },
-                    checkUpdate = {
-                        UpdateWorker.runNow(applicationContext).also { outcome ->
+                    checkUpdate = { onDownloading ->
+                        UpdateWorker.runNow(applicationContext, onDownloading).also { outcome ->
                             // The button was pressed in the foreground: go straight to the permission screen.
                             if (outcome == UpdateOutcome.PERMISSION_NEEDED) {
                                 try {
@@ -206,6 +213,15 @@ class MainActivity : ComponentActivity() {
     /** The answer does not matter: without the permission the service still runs, only its notification is hidden. */
     private val notificationPermission =
         registerForActivityResult(ActivityResultContracts.RequestPermission()) { }
+
+    /** The user just switched a notification on: ask for the permission if it is missing. */
+    private fun askNotificationPermission() {
+        if (Build.VERSION.SDK_INT >= 33 &&
+            ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+        ) {
+            notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
+    }
 
     /** Asks for POST_NOTIFICATIONS (API 33+) at the first Connect, once ever, so denial is not nagged. */
     private fun askNotificationPermissionOnce() {
@@ -315,6 +331,11 @@ class MainActivity : ComponentActivity() {
             delay(1_000)
             container.startClosedAppAutoLoginSync()
         }
+        // Meal reminder alarms: set (again) on every start; cheap, and it repairs whatever a ROM dropped.
+        lifecycleScope.launch(Dispatchers.IO) {
+            delay(2_000)
+            MealReminders.sync(applicationContext, container)
+        }
         // The daily update check follows the "Otomatik güncelle" switch. WorkManager starts here, off the main
         // thread and a little after the first frame, so the cold start does not pay for it.
         lifecycleScope.launch(Dispatchers.IO) {
@@ -358,7 +379,16 @@ class MainActivity : ComponentActivity() {
                                 }
                             }
                         }
+                        // Looked at again on every return to the app: the user may just have switched it off.
+                        var resumed by remember { mutableIntStateOf(0) }
+                        LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { resumed++ }
+                        val blockers by produceState(emptySet<NetworkBlocker>(), state.status, resumed) {
+                            value = withContext(Dispatchers.IO) {
+                                networkBlockers(getSystemService(ConnectivityManager::class.java))
+                            }
+                        }
                         HomeScreen(
+                            blockers = blockers,
                             state = state,
                             onConnect = {
                                 askNotificationPermissionOnce()
@@ -406,7 +436,28 @@ class MainActivity : ComponentActivity() {
                     settings = { navigate ->
                         val settingsVm = settings
                         val settingsState by settingsVm.ui.collectAsStateWithLifecycle()
+                        val mealPrefs = container.mealPrefs
+                        val dinner by remember { mealPrefs.reminder(MealKind.DINNER) }.collectAsStateWithLifecycle(null)
+                        val breakfast by remember { mealPrefs.reminder(MealKind.BREAKFAST) }.collectAsStateWithLifecycle(null)
+                        val reminders = buildMap {
+                            dinner?.let { put(MealKind.DINNER, it) }
+                            breakfast?.let { put(MealKind.BREAKFAST, it) }
+                        }
                         SettingsScreen(
+                            reminders = reminders,
+                            onReminderEnabled = { kind, on ->
+                                if (on) askNotificationPermission()
+                                lifecycleScope.launch(Dispatchers.IO) {
+                                    mealPrefs.setEnabled(kind, on)
+                                    MealReminders.sync(applicationContext, container)
+                                }
+                            },
+                            onReminderTime = { kind, time ->
+                                lifecycleScope.launch(Dispatchers.IO) {
+                                    mealPrefs.setTime(kind, time)
+                                    MealReminders.sync(applicationContext, container)
+                                }
+                            },
                             state = settingsState,
                             onAutoReconnect = settingsVm::setAutoReconnect,
                             onAutoConnectWhenClosed = settingsVm::setAutoConnectWhenClosed,
@@ -422,7 +473,6 @@ class MainActivity : ComponentActivity() {
                         val settingsState by settingsVm.ui.collectAsStateWithLifecycle()
                         SpeedScreen(settingsState.speed, settingsVm::startSpeedTest, settingsVm::cancelSpeedTest, onBack)
                     },
-                    dns = { onBack -> DnsScreen(onBack) },
                     background = { onBack -> BackgroundScreen(onBack) },
                     quality = { onBack ->
                         val qualityVm = quality
@@ -437,7 +487,10 @@ class MainActivity : ComponentActivity() {
                         // On entering and on every return from the background: "today" may have moved on (midnight),
                         // and a refresh that failed earlier (offline, not logged in to GSBWIFI yet) is tried again.
                         LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { menuVm.onOpen() }
+                        val favorites by remember { container.mealPrefs.favorites }.collectAsStateWithLifecycle(emptySet())
                         MenuScreen(
+                            favorites = favorites,
+                            onToggleFavorite = { dish -> lifecycleScope.launch(Dispatchers.IO) { container.mealPrefs.toggleFavorite(dish) } },
                             state = menuState,
                             onPickDay = menuVm::pickDay,
                             onNextDay = menuVm::nextDay,

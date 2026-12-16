@@ -48,6 +48,8 @@ fun BackgroundScreen(onBack: () -> Unit) {
                 startSafely(
                     context,
                     listOf(
+                        // MIUI / HyperOS keep the switch in a list of their own, not in the app info.
+                        Intent().setClassName("com.miui.securitycenter", "com.miui.permcenter.autostart.AutoStartManagementActivity"),
                         Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, "package:${context.packageName}".toUri()),
                         Intent(Settings.ACTION_SETTINGS),
                     ),

@@ -20,9 +20,6 @@ class SettingsLinksTest {
         assertEquals("https://github.com/yYusufAk/yurtnet", SettingsLinks.GITHUB)
     }
 
-    @Test fun dnsHostIsAdGuard() {
-        assertEquals("dns.adguard-dns.com", SettingsLinks.ADGUARD_DNS_HOST)
-    }
 
     @Test fun languageTagsMapAndUnknownMeansSystem() {
         assertEquals(AppLanguage.TURKISH, AppLanguage.fromTag("tr"))

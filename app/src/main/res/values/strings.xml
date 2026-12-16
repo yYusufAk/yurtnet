@@ -123,7 +123,7 @@
     <string name="settings_auto_connect_closed_desc">Uygulamayı açmasan da GSBWIFI\'a girince giriş yapar</string>
     <string name="settings_bg_restricted">Arka plan kısıtlı: 15 dk\'da bir kontrol</string>
     <string name="closed_text">Telefon GSBWIFI\'a girince uygulamayı açmadan giriş yapılabilmesi için sistemin uygulamayı arka planda kapatmaması gerekir.</string>
-    <string name="autostart_text">Xiaomi, Redmi ve POCO telefonlarda “Otomatik başlatma” izni kapalıysa sistem uygulamayı durdurur. Uygulama bilgisinde Otomatik başlatma\'yı aç, sonra Pil tasarrufu için “Kısıtlama yok” seç.</string>
+    <string name="autostart_text">Xiaomi, Redmi ve POCO telefonlarda “Otomatik başlatma” izni kapalıysa sistem uygulamayı durdurur. Aşağıdaki düğme “Arka planda otomatik başlatma” listesini açar; listede YurtNet\'i bulup aç.</string>
     <string name="battery_open">Pil optimizasyonundan çıkar</string>
     <string name="battery_hint">Açılan listede YurtNet için “Optimize etme” seç. İzin istemez, sadece ayar ekranını açar.</string>
     <string name="settings_quota_alerts">Kota uyarıları</string>
@@ -171,12 +171,6 @@
     <string name="speed_note">Ölçüm telefonun o anki bağlantısı üzerinden yapılır</string>
     <string name="speed_failed">Hız testi tamamlanamadı, bağlantını kontrol edip tekrar dene</string>
 
-    <!-- DNS rehberi -->
-    <string name="dns_text">Telefonun Özel DNS ayarına aşağıdaki adresi gir; reklamlar ve izleyiciler DNS düzeyinde engellenir.</string>
-    <string name="dns_steps">Ağ ve internet › Özel DNS › Özel DNS sağlayıcı ana makine adı</string>
-    <string name="dns_copy">Kopyala</string>
-    <string name="dns_copied">Kopyalandı</string>
-    <string name="dns_open_settings">Ağ ayarlarını aç</string>
 
     <!-- Site kısayolları -->
     <string name="link_forgot_password">Şifremi unuttum</string>
@@ -233,7 +227,7 @@
     <string name="menu_meal_none">Bu öğün için menü yok</string>
     <string name="menu_day_none">Bu gün için menü yok</string>
     <string name="menu_empty">Bu ay için %1$s menüsü henüz eklenmedi</string>
-    <string name="menu_contribute">Menüler haftada bir github.com/yYusufAk/yurtnet adresinden güncellenir. Bazı iller için henüz kaynak yok.</string>
+    <string name="menu_contribute">Bu il için henüz bir kaynağımız yok. Yurdundaki yemek listesinin fotoğrafını gönderirsen ekleriz.</string>
     <string name="menu_cell_with_menu">%1$s, menü var</string>
     <string name="menu_cell_without_menu">%1$s, menü yok</string>
     <string name="menu_city_title">İlini seç</string>
@@ -270,14 +264,12 @@
     <string name="msg_gsb_join_timeout">GSBWIFI\'a bağlanılamadı</string>
     <string name="action_open_wifi_settings">Wi-Fi ayarlarını aç</string>
 
-    <string name="nav_dns">Reklam engelleme</string>
     <string name="nav_bg">Arka planda çalışma</string>
     <string name="tools_group_connection">Bağlantın</string>
     <string name="tools_group_network">Yurt ağı</string>
     <string name="tool_speed_caption">Yaklaşık 25 MB kotadan düşer</string>
     <string name="tool_quality_caption">GSBWIFI hangi saatte daha iyi çekiyor</string>
     <string name="tool_activity_caption">Son 10 oturum, giriş ve çıkışlar</string>
-    <string name="tool_dns_caption">AdGuard DNS ile reklamları kes</string>
     <string name="tool_link_caption">GSB sayfasını açar</string>
     <string name="speed_idle_title">Bağlantı hızını ölç</string>
     <string name="speed_start">Testi başlat</string>
@@ -285,7 +277,6 @@
     <string name="speed_label_down">İndirme</string>
     <string name="speed_label_up">Yükleme</string>
     <string name="speed_label_ping">Gecikme</string>
-    <string name="dns_where">Nereye girilir</string>
     <string name="bg_step_autostart">Otomatik başlatmayı aç</string>
     <string name="bg_step_battery">Pil optimizasyonundan çıkar</string>
     <string name="bg_open">Ayarı aç</string>
@@ -339,4 +330,32 @@
     <string name="quality_coverage_low">Ölçülen saat sayısı: %1$d / 24. GSBWIFI\'a bağlı kaldıkça birkaç gün içinde en rahat ve en yoğun saatler netleşir.</string>
     <string name="activity_more">Daha eski oturumları yükle (10 daha)</string>
     <string name="activity_shown">Yüklenen kayıt: %1$d / %2$d</string>
+    <!-- Yemek bildirimleri ve favoriler -->
+    <string name="settings_group_meals">Yemek bildirimi</string>
+    <string name="settings_meal_dinner">Akşam yemeğinde ne var</string>
+    <string name="settings_meal_breakfast">Kahvaltıda ne var</string>
+    <string name="settings_meal_time">Bildirim saati</string>
+    <string name="notif_channel_meals">Yemek menüsü</string>
+    <string name="notif_channel_meals_desc">Seçtiğin saatte günün kahvaltısını ya da akşam yemeğini bildirir</string>
+    <string name="notif_meal_dinner">Bu akşam yemekte</string>
+    <string name="notif_meal_breakfast">Bugün kahvaltıda</string>
+    <string name="notif_meal_favorite">⭐ Favorin var: %1$s</string>
+    <string name="home_menu_favorite">Bugün favori yemeğin var</string>
+    <string name="menu_favorite_add">%1$s: favorilere ekle</string>
+    <string name="menu_favorite_remove">%1$s: favorilerden çıkar</string>
+    <string name="menu_contribute_button">Menüyü sen gönder</string>
+    <string name="update_check_downloading">Yeni sürüm bulundu, indiriliyor…</string>
+    <!-- Bağlanmayı engelleyebilecek ayarlar -->
+    <string name="blocker_dns_title">Özel DNS açık</string>
+    <string name="blocker_dns_text">Yurdun giriş sayfası bu yüzden açılmıyor olabilir. Özel DNS\'i “Otomatik” ya da “Kapalı” yap.</string>
+    <string name="blocker_vpn_title">VPN açık</string>
+    <string name="blocker_vpn_text">Yurdun giriş sayfası bu yüzden açılmıyor olabilir. Bağlanana kadar VPN\'i kapat.</string>
+    <string name="blocker_open_settings">Ayarları aç</string>
+    <string name="menu_favorite_button">⭐ Favori yemeğini ekle</string>
+    <string name="menu_favorite_sheet_title">Favori yemeklerin</string>
+    <string name="menu_favorite_sheet_hint">Sevdiklerini yıldızla, çıktığı gün sana haber verelim.</string>
+    <string name="menu_favorite_tab_dishes">Yemekler</string>
+    <string name="menu_favorite_tab_saved">Favorilerim</string>
+    <string name="menu_favorite_tab_saved_count">Favorilerim (%1$d)</string>
+    <string name="menu_favorite_empty">Henüz favorin yok. Yemekler sekmesinden yıldızlayabilirsin.</string>
 </resources>

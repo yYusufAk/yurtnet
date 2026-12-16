@@ -73,6 +73,11 @@ class UpdateChecker(
     private val allowedHosts: Set<String> = ALLOWED_HOSTS,
     private val httpsOnly: Boolean = true,
     private val maxApkBytes: Long = MAX_APK_BYTES,
+    /**
+     * Where the latest release's files are reachable without the GitHub API, which allows 60 requests an hour per IP
+     * address (a whole dorm shares one). Null: ask the API only.
+     */
+    private val webBase: String? = null,
 ) : UpdateSource {
 
     private val client: OkHttpClient = http.newBuilder()
@@ -84,6 +89,9 @@ class UpdateChecker(
         .build()
 
     override suspend fun check(localVersion: String): CheckResult = withContext(Dispatchers.IO) {
+        if (webBase != null) {
+            checkWithoutApi(webBase, localVersion)?.let { return@withContext it }
+        }
         try {
             val json = open("$apiBase/repos/$REPO/releases/latest".toHttpUrl(), JSON_ACCEPT).use { r ->
                 when {
@@ -108,6 +116,23 @@ class UpdateChecker(
         } catch (e: IllegalArgumentException) {
             CheckResult.Failed(IOException("Bad URL", e)) // an unparseable URL in the release JSON
         }
+    }
+
+    /**
+     * The latest release's `SHA256SUMS` names its APK (`yurtnet-1.2.3.apk`), so that one small file gives the version
+     * and the digest. Null when it cannot be read or understood: the caller then asks the API.
+     */
+    private suspend fun checkWithoutApi(base: String, localVersion: String): CheckResult? = try {
+        open("$base/$REPO/releases/latest/download/${ReleaseParser.SUMS_ASSET}".toHttpUrl(), null).use { r ->
+            if (!r.isSuccessful) return null
+            val match = SUMS_LINE.find(r.readText(MAX_TEXT_BYTES)) ?: return null
+            val (digest, version) = match.destructured
+            if (!isNewer(version, runningVersion(localVersion))) return CheckResult.UpToDate
+            val tag = "v$version"
+            CheckResult.Available(Release(tag, "$base/$REPO/releases/download/$tag/${ReleaseParser.apkName(tag)}", digest.lowercase()))
+        }
+    } catch (e: IOException) {
+        null
     }
 
     override suspend fun download(release: Release, dest: File): DownloadResult = withContext(Dispatchers.IO) {
@@ -185,6 +210,8 @@ class UpdateChecker(
     companion object {
         const val REPO = "yYusufAk/yurtnet"
         const val API_BASE = "https://api.github.com"
+        const val WEB_BASE = "https://github.com"
+        private val SUMS_LINE = Regex("""(?m)^([0-9a-fA-F]{64})[ \t]+\*?yurtnet-(\d+(?:\.\d+){1,3})\.apk\s*$""")
         const val USER_AGENT = "YurtNet-Updater"
         const val MAX_APK_BYTES = 50L * 1024 * 1024
         val ALLOWED_HOSTS = setOf("api.github.com", "github.com", "release-assets.githubusercontent.com")
@@ -266,6 +293,9 @@ class UpdateRunner(
     private val rememberFailure: (tag: String) -> Unit = {},
     private val install: (apk: File, release: Release) -> Unit,
 ) {
+    /** Called right before the APK download starts: a newer release was found. */
+    var onDownloading: suspend () -> Unit = {}
+
     suspend fun run(): UpdateOutcome = lock.withLock {
         // Half downloads of a run that was killed; safe to remove here, nobody else is running.
         pruneOldFiles()
@@ -293,6 +323,7 @@ class UpdateRunner(
         dir.mkdirs()
         // Only the file about to be used survives: old versions and half downloads would just waste cache space.
         dir.listFiles()?.filter { it.name != dest.name }?.forEach { it.delete() }
+        onDownloading()
         val file = try {
             when (val d = source.download(release, dest)) {
                 is DownloadResult.Ready -> d.file

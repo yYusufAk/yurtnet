@@ -21,7 +21,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import android.app.TimePickerDialog
 import android.os.Build
+import androidx.annotation.StringRes
+import androidx.compose.foundation.shape.RoundedCornerShape
+import io.github.yyusufak.yurtnet.data.MealKind
+import io.github.yyusufak.yurtnet.data.Reminder
+import java.time.LocalTime
 import io.github.yyusufak.yurtnet.BuildConfig
 import io.github.yyusufak.yurtnet.R
 import io.github.yyusufak.yurtnet.ui.Route
@@ -49,6 +55,9 @@ fun SettingsScreen(
     onTheme: (ThemeMode) -> Unit,
     onNavigate: (Route) -> Unit,
     modifier: Modifier = Modifier,
+    reminders: Map<MealKind, Reminder> = emptyMap(),
+    onReminderEnabled: (MealKind, Boolean) -> Unit = { _, _ -> },
+    onReminderTime: (MealKind, LocalTime) -> Unit = { _, _ -> },
 ) {
     val colors = YurtNetTheme.colors
     TabScreen(R.string.nav_settings, modifier) {
@@ -74,6 +83,15 @@ fun SettingsScreen(
             NavRow(R.string.settings_profiles_row, onClick = { onNavigate(Route.PROFILES) })
             RowDivider()
             SwitchRow(R.string.settings_quota_alerts, R.string.settings_quota_alerts_desc, state.quotaAlerts, onQuotaAlerts)
+        }
+
+        if (reminders.isNotEmpty()) {
+            SectionLabel(stringResource(R.string.settings_group_meals))
+            GroupCard {
+                ReminderRows(MealKind.DINNER, R.string.settings_meal_dinner, reminders, onReminderEnabled, onReminderTime)
+                RowDivider()
+                ReminderRows(MealKind.BREAKFAST, R.string.settings_meal_breakfast, reminders, onReminderEnabled, onReminderTime)
+            }
         }
 
         SectionLabel(stringResource(R.string.settings_group_appearance))
@@ -113,6 +131,43 @@ fun SettingsScreen(
     }
 }
 
+/** One meal's switch and, while it is on, the row that opens the clock to pick its time. */
+@Composable
+private fun ReminderRows(
+    kind: MealKind,
+    @StringRes title: Int,
+    reminders: Map<MealKind, Reminder>,
+    onEnabled: (MealKind, Boolean) -> Unit,
+    onTime: (MealKind, LocalTime) -> Unit,
+) {
+    val reminder = reminders[kind] ?: return
+    SwitchRow(title, null, reminder.enabled, { onEnabled(kind, it) })
+    if (!reminder.enabled) return
+    val context = LocalContext.current
+    Surface(
+        onClick = {
+            TimePickerDialog(context, { _, h, m -> onTime(kind, LocalTime.of(h, m)) }, reminder.time.hour, reminder.time.minute, true).show()
+        },
+        color = MaterialTheme.colorScheme.surface,
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Row(
+            Modifier.heightIn(min = 48.dp).padding(start = 16.dp, end = 16.dp, bottom = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(stringResource(R.string.settings_meal_time), Modifier.weight(1f), style = MaterialTheme.typography.bodySmall, color = YurtNetTheme.colors.text2)
+            Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.surfaceVariant) {
+                Text(
+                    "%02d:%02d".format(reminder.time.hour, reminder.time.minute),
+                    Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+                    style = MaterialTheme.typography.titleSmall,
+                    color = YurtNetTheme.colors.primaryText,
+                )
+            }
+        }
+    }
+}
+
 @Composable
 private fun LanguageChoice() {
     val context = LocalContext.current
@@ -141,7 +196,7 @@ private fun UpdateRow(update: UpdateUiState, onCheck: () -> Unit) {
     val colors = YurtNetTheme.colors
     Surface(
         onClick = onCheck,
-        enabled = update != UpdateUiState.Running,
+        enabled = update != UpdateUiState.Running && update != UpdateUiState.Downloading,
         color = MaterialTheme.colorScheme.surface,
         modifier = Modifier.fillMaxWidth(),
     ) {
@@ -152,7 +207,13 @@ private fun UpdateRow(update: UpdateUiState, onCheck: () -> Unit) {
         ) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(
-                    stringResource(if (update == UpdateUiState.Running) R.string.update_check_running else R.string.update_check_now),
+                    stringResource(
+                        when (update) {
+                            UpdateUiState.Running -> R.string.update_check_running
+                            UpdateUiState.Downloading -> R.string.update_check_downloading
+                            else -> R.string.update_check_now
+                        },
+                    ),
                     style = MaterialTheme.typography.titleSmall,
                     color = colors.primaryText,
                 )
@@ -160,7 +221,7 @@ private fun UpdateRow(update: UpdateUiState, onCheck: () -> Unit) {
                     Text(stringResource(update.message), style = MaterialTheme.typography.bodySmall, color = colors.text2)
                 }
             }
-            if (update == UpdateUiState.Running) {
+            if (update == UpdateUiState.Running || update == UpdateUiState.Downloading) {
                 CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 3.dp, color = MaterialTheme.colorScheme.primary)
             }
         }

@@ -1,0 +1,38 @@
+name: "🍽️ Yemek menüsü gönder"
+description: İlinin menüsü uygulamada yoksa, yurttaki listenin fotoğrafını buradan gönder.
+title: "Menü: "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Teşekkürler! Üç şey yeterli: **il**, **ay** ve **listenin fotoğrafı**. Gerisini biz yazıya çevirip ekleriz.
+
+        ⚠️ Bu sayfa herkese açık. Fotoğrafta adın, TC numaran, oda numaran ya da bir insan yüzü olmasın.
+  - type: input
+    id: city
+    attributes:
+      label: Hangi il?
+      placeholder: "Örn. Van"
+    validations:
+      required: true
+  - type: input
+    id: month
+    attributes:
+      label: Hangi ay?
+      placeholder: "Örn. Ocak 2027"
+    validations:
+      required: true
+  - type: textarea
+    id: photo
+    attributes:
+      label: Listenin fotoğrafı
+      description: Fotoğrafı bu kutuya sürükle ya da ataç simgesine basıp seç. Birden fazla olabilir. Yazılar okunacak kadar net olsun.
+    validations:
+      required: true
+  - type: textarea
+    id: note
+    attributes:
+      label: Eklemek istediğin bir şey var mı?
+      placeholder: "Örn. sadece akşam yemeği listesi asılı"
+    validations:
+      required: false

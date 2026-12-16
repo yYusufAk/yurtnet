@@ -29,6 +29,8 @@ jobs:
       - name: Menüleri çek
         env:
           CITIES: ${{ inputs.cities }}
+          MENU_SOURCE_1: ${{ secrets.MENU_SOURCE_1 }}
+          MENU_SOURCE_2: ${{ secrets.MENU_SOURCE_2 }}
         run: python -u scripts/fetch_menus.py menus --cities "$CITIES"
       - name: Değişiklik varsa gönder
         if: always()

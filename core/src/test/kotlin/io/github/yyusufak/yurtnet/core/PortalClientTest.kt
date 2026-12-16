@@ -259,14 +259,14 @@ class PortalClientTest {
 
     @Test
     fun timeoutIsError() {
-        server.enqueue(html("home_tr.html").setHeadersDelay(11, TimeUnit.SECONDS))
+        server.enqueue(html("home_tr.html").setHeadersDelay(17, TimeUnit.SECONDS))
         val started = System.nanoTime()
 
         val result = runBlocking { portal.login("12345678901", "pw") }
 
         assertTrue(result.toString(), result is LoginResult.Error)
         val seconds = (System.nanoTime() - started) / 1_000_000_000
-        assertTrue("took ${seconds}s", seconds < 15)
+        assertTrue("took ${seconds}s", seconds < 22)
     }
 
     @Test

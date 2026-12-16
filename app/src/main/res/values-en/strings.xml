@@ -123,7 +123,7 @@
     <string name="settings_auto_connect_closed_desc">Logs in when you join GSBWIFI, even if you haven\'t opened the app</string>
     <string name="settings_bg_restricted">Background restricted: checks every 15 min</string>
     <string name="closed_text">To log in when your phone joins GSBWIFI while the app is closed, the system must not stop the app in the background.</string>
-    <string name="autostart_text">On Xiaomi, Redmi and POCO phones the system stops the app if the “Autostart” permission is off. In the app info, turn on Autostart, then choose “No restrictions” under Battery saver.</string>
+    <string name="autostart_text">On Xiaomi, Redmi and POCO phones the system stops the app if the “Autostart” permission is off. The button below opens the Autostart list; find YurtNet in it and switch it on.</string>
     <string name="battery_open">Remove from battery optimization</string>
     <string name="battery_hint">In the list that opens, choose “Don\'t optimize” for YurtNet. This doesn\'t request a permission; it only opens the settings screen.</string>
     <string name="settings_quota_alerts">Quota alerts</string>
@@ -171,12 +171,6 @@
     <string name="speed_note">The test runs over your phone\'s current connection</string>
     <string name="speed_failed">The speed test didn\'t finish, check your connection and try again</string>
 
-    <!-- DNS guide -->
-    <string name="dns_text">Enter the address below in your phone\'s Private DNS setting to block ads and trackers at the DNS level.</string>
-    <string name="dns_steps">Network &amp; internet › Private DNS › Private DNS provider hostname</string>
-    <string name="dns_copy">Copy</string>
-    <string name="dns_copied">Copied</string>
-    <string name="dns_open_settings">Open network settings</string>
 
     <!-- Site shortcuts -->
     <string name="link_forgot_password">Forgot my password</string>
@@ -233,7 +227,7 @@
     <string name="menu_meal_none">No menu for this meal</string>
     <string name="menu_day_none">No menu for this day</string>
     <string name="menu_empty">The %1$s menu for this month hasn\'t been added yet</string>
-    <string name="menu_contribute">Menus are updated weekly from github.com/yYusufAk/yurtnet. Some provinces have no source yet.</string>
+    <string name="menu_contribute">There is no source for this province yet. Send us a photo of the menu in your dorm and we will add it.</string>
     <string name="menu_cell_with_menu">%1$s, has a menu</string>
     <string name="menu_cell_without_menu">%1$s, no menu</string>
     <string name="menu_city_title">Choose your province</string>
@@ -270,14 +264,12 @@
     <string name="msg_gsb_join_timeout">Couldn\'t connect to GSBWIFI</string>
     <string name="action_open_wifi_settings">Open Wi-Fi settings</string>
 
-    <string name="nav_dns">Ad blocking</string>
     <string name="nav_bg">Background running</string>
     <string name="tools_group_connection">Your connection</string>
     <string name="tools_group_network">Dorm network</string>
     <string name="tool_speed_caption">Uses about 25 MB of quota</string>
     <string name="tool_quality_caption">When GSBWIFI works best</string>
     <string name="tool_activity_caption">Last 10 sessions, logins and logouts</string>
-    <string name="tool_dns_caption">Block ads with AdGuard DNS</string>
     <string name="tool_link_caption">Opens the GSB page</string>
     <string name="speed_idle_title">Measure your speed</string>
     <string name="speed_start">Start test</string>
@@ -285,7 +277,6 @@
     <string name="speed_label_down">Download</string>
     <string name="speed_label_up">Upload</string>
     <string name="speed_label_ping">Latency</string>
-    <string name="dns_where">Where to enter it</string>
     <string name="bg_step_autostart">Turn on autostart</string>
     <string name="bg_step_battery">Exclude from battery optimization</string>
     <string name="bg_open">Open setting</string>
@@ -339,4 +330,32 @@
     <string name="quality_coverage_low">Hours measured: %1$d / 24. After a few days on GSBWIFI the calmest and busiest hours will become clear.</string>
     <string name="activity_more">Load older sessions (10 more)</string>
     <string name="activity_shown">Records loaded: %1$d of %2$d</string>
+    <!-- Meal reminders and favourites -->
+    <string name="settings_group_meals">Meal reminders</string>
+    <string name="settings_meal_dinner">What is for dinner</string>
+    <string name="settings_meal_breakfast">What is for breakfast</string>
+    <string name="settings_meal_time">Reminder time</string>
+    <string name="notif_channel_meals">Meal menu</string>
+    <string name="notif_channel_meals_desc">Today\'s breakfast or dinner, at the time you pick</string>
+    <string name="notif_meal_dinner">Dinner tonight</string>
+    <string name="notif_meal_breakfast">Breakfast today</string>
+    <string name="notif_meal_favorite">⭐ A favourite of yours: %1$s</string>
+    <string name="home_menu_favorite">One of your favourites is served today</string>
+    <string name="menu_favorite_add">%1$s: add to favourites</string>
+    <string name="menu_favorite_remove">%1$s: remove from favourites</string>
+    <string name="menu_contribute_button">Send the menu</string>
+    <string name="update_check_downloading">New version found, downloading…</string>
+    <!-- Settings that can keep the portal from opening -->
+    <string name="blocker_dns_title">Private DNS is on</string>
+    <string name="blocker_dns_text">This may be why the dorm\'s login page does not open. Set Private DNS to “Automatic” or “Off”.</string>
+    <string name="blocker_vpn_title">A VPN is on</string>
+    <string name="blocker_vpn_text">This may be why the dorm\'s login page does not open. Turn the VPN off until you are connected.</string>
+    <string name="blocker_open_settings">Open settings</string>
+    <string name="menu_favorite_button">⭐ Add a favourite dish</string>
+    <string name="menu_favorite_sheet_title">Your favourite dishes</string>
+    <string name="menu_favorite_sheet_hint">Star what you like and we will tell you when it is served.</string>
+    <string name="menu_favorite_tab_dishes">Dishes</string>
+    <string name="menu_favorite_tab_saved">Favourites</string>
+    <string name="menu_favorite_tab_saved_count">Favourites (%1$d)</string>
+    <string name="menu_favorite_empty">No favourites yet. Star some from the Dishes tab.</string>
 </resources>

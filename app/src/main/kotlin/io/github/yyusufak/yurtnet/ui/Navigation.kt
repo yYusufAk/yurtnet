@@ -46,7 +46,7 @@ enum class Route(@StringRes val title: Int, val icon: ImageVector? = null) {
     ACTIVITY(R.string.nav_activity),
     QUALITY(R.string.nav_quality),
     SPEED(R.string.speed_title),
-    DNS(R.string.nav_dns),
+
     BG(R.string.nav_bg),
     ;
 
@@ -70,7 +70,7 @@ fun YurtNetNavHost(
     activity: @Composable (onBack: () -> Unit) -> Unit,
     quality: @Composable (onBack: () -> Unit) -> Unit,
     speed: @Composable (onBack: () -> Unit) -> Unit,
-    dns: @Composable (onBack: () -> Unit) -> Unit,
+
     background: @Composable (onBack: () -> Unit) -> Unit,
     onNavigated: (Route) -> Unit = {},
 ) {
@@ -96,7 +96,7 @@ fun YurtNetNavHost(
         Route.ACTIVITY -> activity(closeSub)
         Route.QUALITY -> quality(closeSub)
         Route.SPEED -> speed(closeSub)
-        Route.DNS -> dns(closeSub)
+
         Route.BG -> background(closeSub)
         else -> Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
             // The bar below takes the navigation-bar inset; the screen must not pad for it a second time.

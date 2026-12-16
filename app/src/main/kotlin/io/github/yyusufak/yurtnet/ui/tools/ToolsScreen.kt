@@ -46,8 +46,6 @@ fun ToolsScreen(onNavigate: (Route) -> Unit, modifier: Modifier = Modifier) {
         }
         SectionLabel(stringResource(R.string.tools_group_network))
         GroupCard {
-            ToolRow(YurtIcons.Shield, R.string.nav_dns, R.string.tool_dns_caption) { onNavigate(Route.DNS) }
-            RowDivider()
             ToolRow(YurtIcons.Key, R.string.link_forgot_password, R.string.tool_link_caption) { openUrl(context, SettingsLinks.FORGOT_PASSWORD) }
             RowDivider()
             ToolRow(YurtIcons.Lock, R.string.link_change_password, R.string.tool_link_caption) { openUrl(context, SettingsLinks.CHANGE_PASSWORD) }

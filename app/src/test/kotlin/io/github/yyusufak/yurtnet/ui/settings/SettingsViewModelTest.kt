@@ -40,7 +40,7 @@ class SettingsViewModelTest {
     private fun vm(
         update: suspend () -> UpdateOutcome = { UpdateOutcome.UP_TO_DATE },
         speed: suspend ((SpeedPhase) -> Unit) -> SpeedResult = { result },
-    ) = SettingsViewModel(AppSettings(store), ThemeSettings(store), speed, update)
+    ) = SettingsViewModel(AppSettings(store), ThemeSettings(store), speed, { _ -> update() })
 
     private fun TestScope.settle() = advanceUntilIdle()
 

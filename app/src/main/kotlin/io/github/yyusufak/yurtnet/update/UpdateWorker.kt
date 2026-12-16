@@ -41,7 +41,7 @@ class UpdateWorker(context: Context, params: WorkerParameters) : CoroutineWorker
 
         val memory = PrefsUpdateMemory.of(applicationContext)
         val runner = UpdateRunner(
-            source = UpdateChecker(PortalClient.defaultHttp()),
+            source = UpdateChecker(PortalClient.defaultHttp(), webBase = UpdateChecker.WEB_BASE),
             localVersion = BuildConfig.VERSION_NAME,
             dir = File(applicationContext.cacheDir, CACHE_DIR),
             manual = manual,
@@ -49,6 +49,7 @@ class UpdateWorker(context: Context, params: WorkerParameters) : CoroutineWorker
             rememberFailure = { memory.recordFailure(FailedUpdate(it, PackageInstaller.STATUS_FAILURE_INVALID)) },
             install = UpdateInstaller(applicationContext, memory)::install,
         )
+        runner.onDownloading = { setProgress(workDataOf(KEY_DOWNLOADING to true)) }
         val outcome = runner.run()
         // The button sends the user to the settings screen itself; the daily run can only leave a notification.
         if (outcome == UpdateOutcome.PERMISSION_NEEDED && !manual) UpdateNotification.showNeedsPermission(applicationContext)
@@ -76,10 +77,15 @@ class UpdateWorker(context: Context, params: WorkerParameters) : CoroutineWorker
         const val CACHE_DIR = "update"
         const val KEY_MANUAL = "manual"
         const val KEY_OUTCOME = "outcome"
+        const val KEY_DOWNLOADING = "downloading"
         private const val DAILY_NAME = "update-daily"
         private const val NOW_NAME = "update-now"
         private const val MAX_ATTEMPTS = 5
-        private val RUN_NOW_TIMEOUT_MS = TimeUnit.SECONDS.toMillis(90)
+        /** How long the button waits for "is there a new version?". */
+        private val CHECK_TIMEOUT_MS = TimeUnit.SECONDS.toMillis(90)
+
+        /** How long it then waits for the APK on a slow network. The work itself is not cancelled after this. */
+        private val DOWNLOAD_TIMEOUT_MS = TimeUnit.MINUTES.toMillis(10)
 
         // CONNECTED: the phone has a working internet connection. A GSB Wi-Fi without login is not one.
         private val connected = Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()
@@ -98,8 +104,11 @@ class UpdateWorker(context: Context, params: WorkerParameters) : CoroutineWorker
             wm.enqueueUniquePeriodicWork(DAILY_NAME, ExistingPeriodicWorkPolicy.KEEP, request)
         }
 
-        /** The Settings button: one expedited run, ignoring the switch; waits for the outcome (90 s at most). */
-        suspend fun runNow(context: Context): UpdateOutcome {
+        /**
+         * The Settings button: one expedited run, ignoring the switch; waits for the outcome. Only the check itself has
+         * a short limit: once a newer version was found ([onDownloading]), a slow download gets the long one.
+         */
+        suspend fun runNow(context: Context, onDownloading: () -> Unit = {}): UpdateOutcome {
             val wm = WorkManager.getInstance(context)
             val request = OneTimeWorkRequestBuilder<UpdateWorker>()
                 .setConstraints(connected)
@@ -107,12 +116,22 @@ class UpdateWorker(context: Context, params: WorkerParameters) : CoroutineWorker
                 .setExpedited(OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST)
                 .build()
             wm.enqueueUniqueWork(NOW_NAME, ExistingWorkPolicy.REPLACE, request)
-            val info = withTimeoutOrNull(RUN_NOW_TIMEOUT_MS) {
-                wm.getWorkInfoByIdFlow(request.id).first { it != null && it.state.isFinished }
+            val answered = withTimeoutOrNull(CHECK_TIMEOUT_MS) {
+                wm.getWorkInfoByIdFlow(request.id).first {
+                    it != null && (it.state.isFinished || it.progress.getBoolean(KEY_DOWNLOADING, false))
+                }
             }
-            if (info == null) {
+            if (answered == null) {
                 wm.cancelWorkById(request.id) // still waiting for a network
                 return UpdateOutcome.NETWORK_ERROR
+            }
+            val info = if (answered.state.isFinished) {
+                answered
+            } else {
+                onDownloading()
+                withTimeoutOrNull(DOWNLOAD_TIMEOUT_MS) {
+                    wm.getWorkInfoByIdFlow(request.id).first { it != null && it.state.isFinished }
+                } ?: return UpdateOutcome.NETWORK_ERROR
             }
             return when (info.state) {
                 WorkInfo.State.SUCCEEDED, WorkInfo.State.FAILED -> UpdateOutcome.parse(info.outputData.getString(KEY_OUTCOME))

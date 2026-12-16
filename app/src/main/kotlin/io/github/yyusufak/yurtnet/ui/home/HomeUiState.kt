@@ -50,6 +50,8 @@ data class HomeUiState(
     val showDisclaimer: Boolean = false,
     /** Today's first two dinner items (home card); null until the menu was looked up, empty when there is none. */
     val menuLines: List<String>? = null,
+    /** Today's dinner has a dish the user starred. */
+    val menuFavorite: Boolean = false,
     val connectStage: ConnectStage = ConnectStage.IDLE,
     /** Instruction shown while [connectStage] is WAITING_FOR_GSB (what the user has to do in the Wi-Fi screen). */
     @StringRes val joinHint: Int? = null,

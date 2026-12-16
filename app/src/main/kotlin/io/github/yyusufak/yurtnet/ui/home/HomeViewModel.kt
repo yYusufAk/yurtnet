@@ -96,6 +96,8 @@ class HomeViewModel(
     private val onDisclaimerDismissed: suspend () -> Unit = {},
     /** Today's first two dinner items for the home card; reads files only (no network). Empty when there is none. */
     private val menuPreview: suspend () -> List<String> = { emptyList() },
+    /** Whether today's dinner has a favourite dish; same source and timing as [menuPreview]. */
+    private val menuFavorite: suspend () -> Boolean = { false },
     /** Told what the portal reads and logins reveal about the connection (the app-wide [ConnState], for the widget). */
     private val onConnState: (ConnState) -> Unit = {},
     /** The portal refused a login for another reason than a wrong password: automatic logins stop for that profile. */
@@ -318,7 +320,14 @@ class HomeViewModel(
             } catch (e: Exception) {
                 emptyList()
             }
-            _ui.update { it.copy(menuLines = lines) }
+            val favorite = try {
+                lines.isNotEmpty() && menuFavorite()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                false
+            }
+            _ui.update { it.copy(menuLines = lines, menuFavorite = favorite) }
         }
     }
 

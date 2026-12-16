@@ -24,6 +24,15 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.ui.unit.sp
+import io.github.yyusufak.yurtnet.core.DayMenu
+import io.github.yyusufak.yurtnet.core.Favorites
+import io.github.yyusufak.yurtnet.ui.components.PillKind
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -42,6 +51,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -55,8 +65,11 @@ import androidx.compose.ui.unit.dp
 import io.github.yyusufak.yurtnet.R
 import io.github.yyusufak.yurtnet.core.Cities
 import io.github.yyusufak.yurtnet.core.Meal
+import io.github.yyusufak.yurtnet.ui.components.PillButton
+import io.github.yyusufak.yurtnet.ui.openUrl
 import io.github.yyusufak.yurtnet.ui.YurtIcons
 import io.github.yyusufak.yurtnet.ui.components.SegmentedChoice
+import io.github.yyusufak.yurtnet.ui.components.SegmentedTextChoice
 import io.github.yyusufak.yurtnet.ui.components.YCard
 import io.github.yyusufak.yurtnet.ui.currentLocale
 import io.github.yyusufak.yurtnet.ui.theme.YurtNetTheme
@@ -79,6 +92,10 @@ private val SwipeDistance = 72.dp
 
 private enum class MealTab { BREAKFAST, DINNER }
 
+/** The issue form students use to send their province's menu (.github/ISSUE_TEMPLATE/menu.yml). */
+private const val MENU_CONTRIBUTE_URL = "https://github.com/yYusufAk/yurtnet/issues/new?template=menu.yml"
+
+
 /**
  * The "Yemek" tab: city, a week strip, Kahvaltı / Akşam. Swiping sideways moves a day, the arrows beside the month a
  * week. (The monthly calendar of the view model is not shown for now: monthly data is not guaranteed.)
@@ -95,6 +112,8 @@ fun MenuScreen(
     onCancelChangeCity: () -> Unit,
     onDismissMessage: () -> Unit,
     modifier: Modifier = Modifier,
+    favorites: Set<String> = emptySet(),
+    onToggleFavorite: (String) -> Unit = {},
 ) {
     // Back steps out of the picker when it was opened over a chosen city.
     BackHandler(enabled = state.changingCity) { onCancelChangeCity() }
@@ -111,7 +130,7 @@ fun MenuScreen(
                 message = state.message,
                 onDismissMessage = onDismissMessage,
             )
-            else -> DayView(state, onPickDay, onPreviousDay, onNextDay, onToday, onChangeCity)
+            else -> DayView(state, favorites, onToggleFavorite, onPickDay, onPreviousDay, onNextDay, onToday, onChangeCity)
         }
     }
 }
@@ -119,6 +138,8 @@ fun MenuScreen(
 @Composable
 private fun DayView(
     state: MenuUiState,
+    favorites: Set<String>,
+    onToggleFavorite: (String) -> Unit,
     onPickDay: (LocalDate) -> Unit,
     onPreviousDay: () -> Unit,
     onNextDay: () -> Unit,
@@ -168,7 +189,7 @@ private fun DayView(
                 monthTitle(locale).format(state.selected).replaceFirstChar { it.titlecase(locale) },
                 Modifier.weight(1f),
                 textAlign = TextAlign.Center,
-                style = MaterialTheme.typography.labelMedium,
+                style = MaterialTheme.typography.labelMedium.copy(fontSize = 15.sp),
                 color = colors.text2,
             )
             WeekArrow(true, stringResource(R.string.menu_next_week)) { onPickDay(state.selected.plusWeeks(1)) }
@@ -189,7 +210,17 @@ private fun DayView(
         val day = state.day
         when {
             state.monthEmpty -> EmptyMonth(state.city?.name.orEmpty())
-            day != null -> MealCard(meal = if (meal == MealTab.BREAKFAST) day.breakfast else day.dinner)
+            day != null -> {
+                MealCard(if (meal == MealTab.BREAKFAST) day.breakfast else day.dinner)
+                val knownDishes = remember(state.months) {
+                    state.months.values.filterNotNull().flatMap { month ->
+                        month.days.values.flatMap { d ->
+                            listOfNotNull(d.breakfast, d.dinner).flatMap { it.items.flatten() }
+                        }
+                    }
+                }
+                FavoritePicker(day, knownDishes, favorites, onToggleFavorite)
+            }
             state.months.containsKey(YearMonth.from(state.selected)) -> {
                 Text(
                     stringResource(R.string.menu_day_none),
@@ -208,6 +239,109 @@ private fun DayView(
         )
     }
 }
+
+/** The button under the menu and the sheet it opens: one tab to star the day's dishes, one for what is starred. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun FavoritePicker(day: DayMenu, knownDishes: List<String>, favorites: Set<String>, onToggle: (String) -> Unit) {
+    var open by rememberSaveable { mutableStateOf(false) }
+    PillButton(
+        stringResource(R.string.menu_favorite_button),
+        onClick = { open = true },
+        modifier = Modifier.fillMaxWidth(),
+        kind = PillKind.TONAL,
+    )
+    if (!open) return
+    val colors = YurtNetTheme.colors
+    var showSaved by rememberSaveable { mutableStateOf(false) }
+    // A favourite kept by an older version is a bare key: borrow its spelling from the menu.
+    val saved = favorites
+        .map { fav -> if (fav == Favorites.key(fav)) knownDishes.firstOrNull { Favorites.key(it) == fav } ?: fav else fav }
+        .sorted()
+    ModalBottomSheet(
+        onDismissRequest = { open = false },
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        containerColor = MaterialTheme.colorScheme.surface,
+    ) {
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .padding(start = 24.dp, end = 10.dp, bottom = 24.dp),
+        ) {
+            Text(
+                stringResource(R.string.menu_favorite_sheet_title),
+                Modifier.semantics { heading() },
+                style = MaterialTheme.typography.titleMedium,
+            )
+            Text(
+                stringResource(R.string.menu_favorite_sheet_hint),
+                Modifier.padding(top = 4.dp, end = 14.dp),
+                style = MaterialTheme.typography.bodySmall,
+                color = colors.text2,
+            )
+            SegmentedTextChoice(
+                options = listOf(
+                    false to stringResource(R.string.menu_favorite_tab_dishes),
+                    true to if (saved.isEmpty()) stringResource(R.string.menu_favorite_tab_saved)
+                    else stringResource(R.string.menu_favorite_tab_saved_count, saved.size),
+                ),
+                selected = showSaved,
+                onSelect = { showSaved = it },
+                modifier = Modifier.padding(top = 16.dp, end = 14.dp, bottom = 4.dp),
+            )
+            if (showSaved) {
+                if (saved.isEmpty()) {
+                    Text(
+                        stringResource(R.string.menu_favorite_empty),
+                        Modifier.fillMaxWidth().padding(top = 28.dp, bottom = 28.dp, end = 14.dp),
+                        textAlign = TextAlign.Center,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = colors.text2,
+                    )
+                }
+                saved.forEach { dish -> DishStarRow(dish, starred = true, onToggle) }
+            } else {
+                for ((title, meal) in listOf(R.string.menu_dinner to day.dinner, R.string.menu_breakfast to day.breakfast)) {
+                    val dishes = meal?.items.orEmpty().flatten().distinct()
+                    if (dishes.isEmpty()) continue
+                    Text(
+                        stringResource(title),
+                        Modifier.padding(top = 14.dp, bottom = 4.dp).semantics { heading() },
+                        style = MaterialTheme.typography.labelMedium,
+                        color = colors.text2,
+                    )
+                    dishes.forEach { dish -> DishStarRow(dish, Favorites.matches(dish, favorites), onToggle) }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun DishStarRow(dish: String, starred: Boolean, onToggle: (String) -> Unit) {
+    val action = stringResource(if (starred) R.string.menu_favorite_remove else R.string.menu_favorite_add, dish)
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .heightIn(min = 48.dp)
+            .clickable(role = Role.Checkbox, onClickLabel = action) { onToggle(dish) }
+            .semantics { contentDescription = action },
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(dish, Modifier.weight(1f).padding(vertical = 8.dp), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+        Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
+            Icon(
+                Icons.Filled.Star,
+                contentDescription = null,
+                Modifier.size(26.dp),
+                tint = if (starred) FavoriteYellow else YurtNetTheme.colors.line2,
+            )
+        }
+    }
+}
+
+private val FavoriteYellow = Color(0xFFFFC400)
 
 @Composable
 private fun CityButton(cityName: String, onChangeCity: () -> Unit) {
@@ -303,6 +437,8 @@ private fun EmptyMonth(cityName: String) {
             }
             Text(stringResource(R.string.menu_empty, cityName), style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
             Text(stringResource(R.string.menu_contribute), style = MaterialTheme.typography.bodyMedium, color = colors.text2, textAlign = TextAlign.Center)
+            val context = LocalContext.current
+            PillButton(stringResource(R.string.menu_contribute_button), onClick = { openUrl(context, MENU_CONTRIBUTE_URL) })
         }
     }
 }

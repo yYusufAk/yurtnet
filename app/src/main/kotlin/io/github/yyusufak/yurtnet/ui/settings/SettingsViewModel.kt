@@ -29,6 +29,8 @@ sealed interface SpeedUiState {
 sealed interface UpdateUiState {
     data object Idle : UpdateUiState
     data object Running : UpdateUiState
+    /** A newer version was found and its APK is on its way. */
+    data object Downloading : UpdateUiState
     data class Done(@StringRes val message: Int) : UpdateUiState
 }
 
@@ -58,7 +60,7 @@ class SettingsViewModel(
     private val appSettings: AppSettings,
     private val themeSettings: ThemeSettings,
     private val speedTest: suspend (onPhase: (SpeedPhase) -> Unit) -> SpeedResult,
-    private val checkUpdate: suspend () -> UpdateOutcome,
+    private val checkUpdate: suspend (onDownloading: () -> Unit) -> UpdateOutcome,
 ) : ViewModel() {
 
     private val _ui = MutableStateFlow(SettingsUiState())
@@ -137,7 +139,7 @@ class SettingsViewModel(
         _ui.update { it.copy(update = UpdateUiState.Running) }
         updateJob = viewModelScope.launch {
             val message = try {
-                when (checkUpdate()) {
+                when (checkUpdate { _ui.update { it.copy(update = UpdateUiState.Downloading) } }) {
                     UpdateOutcome.UP_TO_DATE -> R.string.update_check_up_to_date
                     UpdateOutcome.INSTALLING -> R.string.update_check_installing
                     UpdateOutcome.REJECTED -> R.string.update_check_rejected
