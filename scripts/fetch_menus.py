@@ -113,8 +113,10 @@ def full_day(city: str, date: str, archived: dict) -> dict:
 def months_to_check(today: datetime.date) -> list:
     first = today.replace(day=1)
     previous = (first - datetime.timedelta(days=1)).replace(day=1)
-    following = (first + datetime.timedelta(days=32)).replace(day=1)
-    return [(previous, False), (first, True), (following, True)]
+    months = [(previous, False), (first, True)]
+    if today.day >= 20:  # next month is not published earlier; asking would waste the rate limit
+        months.append(((first + datetime.timedelta(days=32)).replace(day=1), True))
+    return months
 
 
 def read_days(path: Path) -> dict:
@@ -212,7 +214,9 @@ def main() -> None:
             listed &= {c.strip() for c in args.cities.split(",")}
         if not listed:
             sys.exit("no cities to fetch (sitemap changed, or --cities matches nothing)")
-        cities = sorted(listed)
+        # Cities with the fewest days this month first: if the site cuts us off, the next run continues with the rest.
+        month = f"{today:%Y-%m}"
+        cities = sorted(listed, key=lambda c: (len(read_days(args.dir / month / f"{c}.json")), c))
         errors = archives(args.dir, cities, today)
         if len(errors) > len(cities) // 2:
             sys.exit("most requests failed:\n" + "\n".join(errors[:10]))
