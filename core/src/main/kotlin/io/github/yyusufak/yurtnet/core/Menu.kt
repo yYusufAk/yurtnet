@@ -1,6 +1,7 @@
 package io.github.yyusufak.yurtnet.core
 
 import java.time.LocalDate
+import java.time.LocalTime
 import java.time.YearMonth
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
@@ -28,8 +29,18 @@ data class MonthMenu(
 )
 
 /** The first two dinner items of [date] as display lines (the home card), or nothing when there is no dinner. */
-fun dinnerPreview(menu: MonthMenu?, date: LocalDate): List<String> =
-    menu?.days?.get(date)?.dinner?.labels()?.take(2).orEmpty()
+/** Breakfast service is over at this time; from then on the home card shows dinner. */
+val BREAKFAST_ENDS: LocalTime = LocalTime.of(12, 30)
+
+/** The meal the home card shows: [meal] is null when the day has nothing to show. */
+data class HomeMeal(val meal: Meal?, val breakfast: Boolean)
+
+/** Breakfast until [BREAKFAST_ENDS], dinner from then on. A day without a breakfast menu shows dinner all day. */
+fun homeMeal(menu: MonthMenu?, date: LocalDate, time: LocalTime): HomeMeal {
+    val day = menu?.days?.get(date)
+    val breakfast = day?.breakfast?.takeIf { time < BREAKFAST_ENDS && it.labels().isNotEmpty() }
+    return if (breakfast != null) HomeMeal(breakfast, true) else HomeMeal(day?.dinner, false)
+}
 
 /**
  * Reads one month file of a city (`menus/<yyyy-MM>/<city>.json`, see menus/README.md). Uses kotlinx-serialization's

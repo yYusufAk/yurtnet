@@ -238,6 +238,7 @@
     <string name="menu_city_cancel">Cancel</string>
     <string name="msg_menu_city_failed">Couldn\'t save the province, try again</string>
     <string name="home_menu_title">Meal menu · Dinner</string>
+    <string name="home_menu_title_breakfast">Meal menu · Breakfast</string>
     <string name="home_menu_none">No menu</string>
 
     <!-- Home screen widget -->
@@ -246,7 +247,6 @@
     <string name="widget_label_social">Social</string>
     <string name="widget_label_other">Other</string>
     <string name="widget_empty">No data yet. Tap to open</string>
-    <string name="widget_connected">● Connected</string>
     <string name="widget_connecting">Connecting…</string>
     <string name="widget_not_on_gsb">No GSBWIFI</string>
     <string name="widget_failed">Failed</string>

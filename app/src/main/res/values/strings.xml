@@ -238,6 +238,7 @@
     <string name="menu_city_cancel">Vazgeç</string>
     <string name="msg_menu_city_failed">İl kaydedilemedi, tekrar dene</string>
     <string name="home_menu_title">Yemek menüsü · Akşam</string>
+    <string name="home_menu_title_breakfast">Yemek menüsü · Kahvaltı</string>
     <string name="home_menu_none">Menü yok</string>
 
     <!-- Ana ekran widget'ı -->
@@ -246,7 +247,6 @@
     <string name="widget_label_social">Sosyal</string>
     <string name="widget_label_other">Diğer</string>
     <string name="widget_empty">Henüz veri yok — açmak için dokun</string>
-    <string name="widget_connected">● Bağlı</string>
     <string name="widget_connecting">Bağlanıyor…</string>
     <string name="widget_not_on_gsb">GSBWIFI yok</string>
     <string name="widget_failed">Bağlanamadı</string>

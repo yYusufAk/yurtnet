@@ -20,7 +20,9 @@ import io.github.yyusufak.yurtnet.data.KeystoreCrypto
 import io.github.yyusufak.yurtnet.data.MenuSettings
 import io.github.yyusufak.yurtnet.data.MealPrefs
 import io.github.yyusufak.yurtnet.core.Favorites
-import io.github.yyusufak.yurtnet.core.dinnerPreview
+import io.github.yyusufak.yurtnet.core.homeMeal
+import io.github.yyusufak.yurtnet.ui.home.HomeMenu
+import java.time.LocalDateTime
 import io.github.yyusufak.yurtnet.menu.MenuRepository
 import java.time.LocalDate
 import java.time.YearMonth
@@ -104,14 +106,6 @@ class AppContainer(context: Context) {
     val menuSettings: MenuSettings by lazy { MenuSettings(dataStore) }
     val mealPrefs: MealPrefs by lazy { MealPrefs(dataStore) }
 
-    /** Whether today's dinner has a dish the user starred (the home card's star); files only. */
-    suspend fun todayDinnerHasFavorite(): Boolean {
-        val city = menuSettings.city.first() ?: return false
-        val today = LocalDate.now(ZoneId.systemDefault())
-        val dinner = menuRepository.local(city, YearMonth.from(today))?.days?.get(today)?.dinner
-        return Favorites.inMeal(dinner, mealPrefs.favorites.first()).isNotEmpty()
-    }
-
     /** Month menus: files in `filesDir/menus`, the copy bundled in the APK, and the daily top-up from GitHub. */
     val menuRepository: MenuRepository by lazy {
         MenuRepository(
@@ -130,11 +124,15 @@ class AppContainer(context: Context) {
         )
     }
 
-    /** First two items of today's dinner for the home card, from files only (no network); empty when there is none. */
-    suspend fun todayDinnerPreview(): List<String> {
-        val city = menuSettings.city.first() ?: return emptyList()
-        val today = LocalDate.now(ZoneId.systemDefault())
-        return dinnerPreview(menuRepository.local(city, YearMonth.from(today)), today)
+    /** What the home card shows: today's breakfast until 12.30, today's dinner after. Files only (no network). */
+    suspend fun todayHomeMenu(): HomeMenu {
+        val city = menuSettings.city.first() ?: return HomeMenu()
+        val now = LocalDateTime.now(ZoneId.systemDefault())
+        val today = now.toLocalDate()
+        val shown = homeMeal(menuRepository.local(city, YearMonth.from(today)), today, now.toLocalTime())
+        val lines = shown.meal?.labels()?.take(2).orEmpty()
+        val favorite = lines.isNotEmpty() && Favorites.inMeal(shown.meal, mealPrefs.favorites.first()).isNotEmpty()
+        return HomeMenu(lines, shown.breakfast, favorite)
     }
 
     /** When the last automatic login ran and how many failed in a row; shared by the service and the closed-app worker. */

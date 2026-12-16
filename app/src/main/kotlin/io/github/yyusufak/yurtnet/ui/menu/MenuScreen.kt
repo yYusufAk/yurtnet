@@ -30,6 +30,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.ui.unit.sp
+import io.github.yyusufak.yurtnet.core.BREAKFAST_ENDS
 import io.github.yyusufak.yurtnet.core.DayMenu
 import io.github.yyusufak.yurtnet.core.Favorites
 import io.github.yyusufak.yurtnet.ui.components.PillKind
@@ -75,6 +76,7 @@ import io.github.yyusufak.yurtnet.ui.currentLocale
 import io.github.yyusufak.yurtnet.ui.theme.YurtNetTheme
 import java.time.DayOfWeek
 import java.time.LocalDate
+import java.time.LocalTime
 import java.time.YearMonth
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
@@ -151,7 +153,8 @@ private fun DayView(
     val previous by rememberUpdatedState(onPreviousDay)
     val next by rememberUpdatedState(onNextDay)
     val threshold = with(LocalDensity.current) { SwipeDistance.toPx() }
-    var meal by rememberSaveable { mutableStateOf(MealTab.DINNER) }
+    // Opens on the same meal the home card shows: breakfast until it ends, dinner after.
+    var meal by rememberSaveable { mutableStateOf(if (LocalTime.now() < BREAKFAST_ENDS) MealTab.BREAKFAST else MealTab.DINNER) }
     Column(
         Modifier
             .fillMaxSize()

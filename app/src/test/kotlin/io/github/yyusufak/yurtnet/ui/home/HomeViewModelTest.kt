@@ -160,7 +160,7 @@ class HomeViewModelTest {
         lockedIds = lockedIds,
         disclaimerDismissed = disclaimerDismissed,
         onDisclaimerDismissed = onDisclaimerDismissed,
-        menuPreview = menuPreview,
+        menuPreview = { HomeMenu(menuPreview()) },
         onConnState = onConnState,
         onLoginRefused = onLoginRefused,
     )

@@ -71,6 +71,9 @@ import kotlinx.coroutines.launch
  * for the GSB network to show up and logs in as usual. Tapping again, or leaving the screen ([cancelWait]),
  * cancels the wait. Without a [wifiAssist] the tap just reports "not on GSBWIFI".
  */
+/** What the home screen's meal card shows. */
+data class HomeMenu(val lines: List<String> = emptyList(), val breakfast: Boolean = false, val favorite: Boolean = false)
+
 class HomeViewModel(
     private val portal: suspend () -> PortalApi?,
     private val profiles: suspend () -> ProfileSource,
@@ -94,10 +97,8 @@ class HomeViewModel(
     /** True once the user dismissed the first-run "not official" notice (default: nothing to show). */
     disclaimerDismissed: Flow<Boolean> = flowOf(true),
     private val onDisclaimerDismissed: suspend () -> Unit = {},
-    /** Today's first two dinner items for the home card; reads files only (no network). Empty when there is none. */
-    private val menuPreview: suspend () -> List<String> = { emptyList() },
-    /** Whether today's dinner has a favourite dish; same source and timing as [menuPreview]. */
-    private val menuFavorite: suspend () -> Boolean = { false },
+    /** The meal for the home card; reads files only (no network). */
+    private val menuPreview: suspend () -> HomeMenu = { HomeMenu() },
     /** Told what the portal reads and logins reveal about the connection (the app-wide [ConnState], for the widget). */
     private val onConnState: (ConnState) -> Unit = {},
     /** The portal refused a login for another reason than a wrong password: automatic logins stop for that profile. */
@@ -309,25 +310,18 @@ class HomeViewModel(
 
     private var menuJob: Job? = null
 
-    /** Looks today's dinner up again (Home entered or the app came back); lazily, never part of the cold start. */
+    /** Looks today's menu up again (Home entered or the app came back); lazily, never part of the cold start. */
     fun reloadMenuPreview() {
         menuJob?.cancel()
         menuJob = viewModelScope.launch {
-            val lines = try {
+            val menu = try {
                 menuPreview()
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                emptyList()
+                HomeMenu()
             }
-            val favorite = try {
-                lines.isNotEmpty() && menuFavorite()
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                false
-            }
-            _ui.update { it.copy(menuLines = lines, menuFavorite = favorite) }
+            _ui.update { it.copy(menuLines = menu.lines, menuBreakfast = menu.breakfast, menuFavorite = menu.favorite) }
         }
     }
 

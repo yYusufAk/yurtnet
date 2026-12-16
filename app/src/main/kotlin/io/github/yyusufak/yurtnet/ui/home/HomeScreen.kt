@@ -130,7 +130,7 @@ fun HomeScreen(
             onSpeedTest = { onNavigate(Route.SPEED) },
         )
         QuotaCard(state.quotas, state.updatedAtMs, state.cacheLoaded, busy = state.busy, onRefresh = onRefresh)
-        MealRow(state.menuLines, state.menuFavorite, onClick = { onNavigate(Route.MENU) })
+        MealRow(state.menuLines, state.menuBreakfast, state.menuFavorite, onClick = { onNavigate(Route.MENU) })
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             ShortcutTile(
                 label = stringResource(R.string.home_latency_label),
@@ -426,9 +426,9 @@ private fun rememberNowMs(): State<Long> = produceState(System.currentTimeMillis
     }
 }
 
-/** Today's dinner (first two items) or "Menü yok"; opens the meal tab. Keeps its height while the lookup runs. */
+/** Today's breakfast or dinner (first two items) or "Menü yok"; opens the meal tab. Keeps its height while the lookup runs. */
 @Composable
-private fun MealRow(lines: List<String>?, favorite: Boolean, onClick: () -> Unit) {
+private fun MealRow(lines: List<String>?, breakfast: Boolean, favorite: Boolean, onClick: () -> Unit) {
     val colors = YurtNetTheme.colors
     // A favourite dish today: a bright frame and a small star in the corner, so the dishes keep their full width.
     YCard(
@@ -455,7 +455,7 @@ private fun MealRow(lines: List<String>?, favorite: Boolean, onClick: () -> Unit
                     Icon(YurtIcons.Restaurant, contentDescription = null, Modifier.padding(11.dp))
                 }
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text(stringResource(R.string.home_menu_title), style = MaterialTheme.typography.bodySmall, color = colors.text2)
+                    Text(stringResource(if (breakfast) R.string.home_menu_title_breakfast else R.string.home_menu_title), style = MaterialTheme.typography.bodySmall, color = colors.text2)
                     when {
                         lines == null -> Text(" ", style = MaterialTheme.typography.bodyMedium)
                         lines.isEmpty() -> Text(stringResource(R.string.home_menu_none), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)

@@ -1,6 +1,7 @@
 package io.github.yyusufak.yurtnet.core
 
 import java.time.LocalDate
+import java.time.LocalTime
 import java.time.YearMonth
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -126,16 +127,20 @@ class MenuParserTest {
         assertEquals("Örnek Tatlı", dinner.labels()[3])
     }
 
-    @Test fun previewShowsFirstTwoDinnerItemsOrNothing() {
-        val menu = MenuParser.parse(fixture())!!
-        assertEquals(
-            listOf("Örnek Çorba A / Örnek Çorba B", "Örnek Ana Yemek A / Örnek Ana Yemek B / Örnek Ana Yemek C"),
-            dinnerPreview(menu, LocalDate.of(2026, 12, 13)),
-        )
-        assertTrue(dinnerPreview(menu, LocalDate.of(2026, 12, 15)).isEmpty()) // no dinner that day
-        assertTrue(dinnerPreview(menu, LocalDate.of(2026, 12, 20)).isEmpty())
-        assertTrue(dinnerPreview(null, LocalDate.of(2026, 12, 13)).isEmpty())
-        assertFalse(dinnerPreview(menu, LocalDate.of(2026, 12, 14)).isEmpty())
+    @Test fun homeShowsBreakfastUntilHalfPastTwelveThenDinner() {
+        val menu = MenuParser.parse(
+            """{"city":"ankara","month":"2026-12","updated":"2026-12-11","days":{
+                "2026-12-13":{"breakfast":["Simit"],"dinner":["Çorba"]},
+                "2026-12-14":{"dinner":["Pilav"]}}}""",
+        )!!
+        fun at(day: Int, h: Int, m: Int) = homeMeal(menu, LocalDate.of(2026, 12, day), LocalTime.of(h, m))
+        assertTrue(at(13, 7, 0).breakfast)
+        assertEquals(listOf("Simit"), at(13, 12, 29).meal!!.labels())
+        assertFalse(at(13, 12, 30).breakfast)
+        assertEquals(listOf("Çorba"), at(13, 19, 0).meal!!.labels())
+        assertFalse(at(14, 8, 0).breakfast) // no breakfast that day: dinner all day
+        assertEquals(listOf("Pilav"), at(14, 8, 0).meal!!.labels())
+        assertNull(at(20, 8, 0).meal)
     }
 }
 

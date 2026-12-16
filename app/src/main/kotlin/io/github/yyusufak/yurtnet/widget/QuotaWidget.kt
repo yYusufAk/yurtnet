@@ -60,12 +60,11 @@ import java.util.Date
  * widget whose Glance session is still alive follows every change by itself; [AppContainer] only calls
  * `updateAll` so that a widget whose session ended is drawn again.
  *
- * Sizes: 2x1 (110 x 40 dp minimum, text only, no progress bar: general package value, Bağlan chip, time of the
- * fetch; about 44 dp of content, a real 1-cell launcher row is 57 dp or more) and 4x1 (250 dp and wider: both
- * packages with a progress bar each, chip and time on the right).
+ * Sizes: 4x1 (250 x 40 dp minimum: status with the time of the fetch, both packages as text, chip on the right)
+ * and, from about two rows up, the same with a progress bar under each package.
  */
 class QuotaWidget : GlanceAppWidget() {
-    override val sizeMode = SizeMode.Responsive(setOf(SMALL, WIDE, WIDE_TALL))
+    override val sizeMode = SizeMode.Responsive(setOf(WIDE, WIDE_TALL))
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         val app = context.applicationContext as YurtNetApp
@@ -102,22 +101,20 @@ class QuotaWidget : GlanceAppWidget() {
         provideContent {
             val ui by live.collectAsState(first)
             GlanceTheme(colors = YurtNetGlanceColors) {
-                WidgetContent(ui, wide = LocalSize.current.width >= WIDE_MIN, tall = LocalSize.current.height >= TALL_MIN)
+                WidgetContent(ui, tall = LocalSize.current.height >= TALL_MIN)
             }
         }
     }
 
     companion object {
-        private val SMALL = DpSize(110.dp, 40.dp)
         private val WIDE = DpSize(250.dp, 40.dp)
         private val WIDE_TALL = DpSize(250.dp, 110.dp)
-        private val WIDE_MIN = 250.dp
         private val TALL_MIN = 100.dp
     }
 }
 
 @Composable
-private fun WidgetContent(ui: WidgetUi, wide: Boolean, tall: Boolean) {
+private fun WidgetContent(ui: WidgetUi, tall: Boolean) {
     val openApp = openApp()
     Box(
         GlanceModifier.fillMaxSize()
@@ -134,7 +131,7 @@ private fun WidgetContent(ui: WidgetUi, wide: Boolean, tall: Boolean) {
                 GlanceModifier.fillMaxWidth(),
                 style = TextStyle(color = GlanceTheme.colors.onBackground, fontSize = 13.sp, textAlign = TextAlign.Center),
             )
-            is WidgetUi.Quota -> if (wide) WideBody(ui, tall) else SmallBody(ui)
+            is WidgetUi.Quota -> WideBody(ui, tall)
         }
     }
 }
@@ -146,38 +143,6 @@ private fun hint(status: WidgetStatus): String? = when (status) {
     WidgetStatus.DEVICE_LIMIT -> str(R.string.widget_device_limit)
     WidgetStatus.FAILED -> str(R.string.widget_failed)
     WidgetStatus.IDLE, WidgetStatus.CONNECTING -> null
-}
-
-@Composable
-private fun SmallBody(ui: WidgetUi.Quota) {
-    val hint = hint(ui.status)
-    Column(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        // No progress bar here: it would not fit the 40 dp minimum height.
-        val first = ui.lines.firstOrNull()
-        Text(
-            hint ?: first?.value.orEmpty(),
-            GlanceModifier.fillMaxWidth().semantics { first?.let { contentDescription = it.description } },
-            style = TextStyle(
-                color = if (hint != null) GlanceTheme.colors.error else GlanceTheme.colors.onBackground,
-                fontSize = 12.sp,
-                fontWeight = FontWeight.Bold,
-            ),
-            maxLines = 1,
-        )
-        Spacer(GlanceModifier.height(2.dp))
-        Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            ConnectArea(ui)
-            if (!ui.locked) {
-                Spacer(GlanceModifier.width(6.dp))
-                Text(
-                    ui.updated,
-                    GlanceModifier.defaultWeight(),
-                    style = TextStyle(color = GlanceTheme.colors.onSurfaceVariant, fontSize = 11.sp),
-                    maxLines = 1,
-                )
-            }
-        }
-    }
 }
 
 @Composable
@@ -210,7 +175,7 @@ private fun WideBody(ui: WidgetUi.Quota, tall: Boolean) {
             }
         }
         Spacer(GlanceModifier.width(10.dp))
-        ConnectArea(ui, wide = true)
+        ConnectArea(ui)
     }
 }
 
@@ -235,13 +200,13 @@ private fun QuotaLine(line: WidgetUi.Line, bar: Boolean) {
 
 /**
  * The tap target. Compact text chip instead of the Glance Button (which has a large minimum size):
- * Bağlan; "● Bağlı" while connected and recently confirmed (tapping it runs the same action as Bağlan, which
+ * Bağlan; "Yenile" while connected and recently confirmed (tapping it runs the same action as Bağlan, which
  * sends no login when already logged in and so just re-checks the truth); "Bağlanıyor…"
  * (not tappable) while a run is going; or, when the profile's password was refused, a text that opens the app,
  * because no button may log in with a locked profile. The mapping is [widgetChip].
  */
 @Composable
-private fun ConnectArea(ui: WidgetUi.Quota, wide: Boolean = false) {
+private fun ConnectArea(ui: WidgetUi.Quota) {
     val colors = GlanceTheme.colors
     when (ui.chip) {
         WidgetChip.UPDATE_PASSWORD -> Text(
@@ -256,30 +221,21 @@ private fun ConnectArea(ui: WidgetUi.Quota, wide: Boolean = false) {
             style = TextStyle(color = colors.onBackground, fontSize = 12.sp, fontWeight = FontWeight.Bold),
             maxLines = 1,
         )
-        WidgetChip.CONNECTED -> if (wide) {
-            // Same action as Bağlan (it sends no login when already logged in: it only re-checks), so it says "Yenile".
-            Text(
-                str(R.string.widget_refresh),
-                GlanceModifier.background(colors.primaryContainer).cornerRadius(20.dp)
-                    .padding(horizontal = 16.dp, vertical = 9.dp)
-                    .clickable(actionRunCallback<ConnectAction>()),
-                style = TextStyle(color = colors.onPrimaryContainer, fontSize = 14.sp, fontWeight = FontWeight.Bold),
-                maxLines = 1,
-            )
-        } else {
-            Text(
-                str(R.string.widget_connected),
-                GlanceModifier.padding(vertical = 3.dp).clickable(actionRunCallback<ConnectAction>()),
-                style = TextStyle(color = colors.secondary, fontSize = 12.sp, fontWeight = FontWeight.Bold),
-                maxLines = 1,
-            )
-        }
+        // Same action as Bağlan (it sends no login when already logged in: it only re-checks), so it says "Yenile".
+        WidgetChip.CONNECTED -> Text(
+            str(R.string.widget_refresh),
+            GlanceModifier.background(colors.primaryContainer).cornerRadius(20.dp)
+                .padding(horizontal = 16.dp, vertical = 9.dp)
+                .clickable(actionRunCallback<ConnectAction>()),
+            style = TextStyle(color = colors.onPrimaryContainer, fontSize = 14.sp, fontWeight = FontWeight.Bold),
+            maxLines = 1,
+        )
         WidgetChip.CONNECT -> Text(
             str(R.string.action_connect),
-            GlanceModifier.background(colors.primary).cornerRadius(if (wide) 20.dp else 14.dp)
-                .padding(horizontal = if (wide) 16.dp else 10.dp, vertical = if (wide) 9.dp else 3.dp)
+            GlanceModifier.background(colors.primary).cornerRadius(20.dp)
+                .padding(horizontal = 16.dp, vertical = 9.dp)
                 .clickable(actionRunCallback<ConnectAction>()),
-            style = TextStyle(color = colors.onPrimary, fontSize = if (wide) 14.sp else 12.sp, fontWeight = FontWeight.Bold),
+            style = TextStyle(color = colors.onPrimary, fontSize = 14.sp, fontWeight = FontWeight.Bold),
             maxLines = 1,
         )
     }
