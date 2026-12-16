@@ -233,7 +233,7 @@
     <string name="menu_meal_none">Bu öğün için menü yok</string>
     <string name="menu_day_none">Bu gün için menü yok</string>
     <string name="menu_empty">Bu ay için %1$s menüsü henüz eklenmedi</string>
-    <string name="menu_contribute">Menüleri depoya sen de ekleyebilirsin: github.com/yYusufAk/yurtnet adresindeki menus/README.md dosyası nasıl yapılacağını anlatır.</string>
+    <string name="menu_contribute">Menüler haftada bir github.com/yYusufAk/yurtnet-menus adresinden güncellenir. Bazı iller için henüz kaynak yok.</string>
     <string name="menu_cell_with_menu">%1$s, menü var</string>
     <string name="menu_cell_without_menu">%1$s, menü yok</string>
     <string name="menu_city_title">İlini seç</string>

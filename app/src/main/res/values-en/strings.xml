@@ -233,7 +233,7 @@
     <string name="menu_meal_none">No menu for this meal</string>
     <string name="menu_day_none">No menu for this day</string>
     <string name="menu_empty">The %1$s menu for this month hasn\'t been added yet</string>
-    <string name="menu_contribute">You can add menus to the repository too: menus/README.md at github.com/yYusufAk/yurtnet explains how.</string>
+    <string name="menu_contribute">Menus are updated weekly from github.com/yYusufAk/yurtnet-menus. Some provinces have no source yet.</string>
     <string name="menu_cell_with_menu">%1$s, has a menu</string>
     <string name="menu_cell_without_menu">%1$s, no menu</string>
     <string name="menu_city_title">Choose your province</string>

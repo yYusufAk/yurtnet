@@ -253,7 +253,7 @@ class MenuRepository(
 
     companion object {
         const val HOST = "raw.githubusercontent.com"
-        const val BASE_URL = "https://raw.githubusercontent.com/yYusufAk/yurtnet/main/menus/"
+        const val BASE_URL = "https://raw.githubusercontent.com/yYusufAk/yurtnet-menus/main/menus/"
         const val USER_AGENT = "YurtNet"
         const val MAX_BYTES = 256L * 1024
 

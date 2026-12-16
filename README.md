@@ -59,7 +59,7 @@ Uygulamanın istek gönderdiği adreslerin tamamı bunlardır:
 
 ## Yemek menüsü
 
-Menülerin resmî bir kaynağı yok; veri gayriresmî kykyurtmenu.com sitesinden alınır ya da elle eklenir. Nasıl yapıldığı [menus/README.md](menus/README.md) dosyasında anlatılıyor.
+Menülerin resmî bir kaynağı yok. Uygulama menüleri [yurtnet-menus](https://github.com/yYusufAk/yurtnet-menus) deposundan okur; o depo veriyi haftada bir gayriresmî kykyurtmenu.com sitesinden günceller. APK içinde ayrıca Samsun'un bir kopyası vardır (`app/src/main/assets/menus/`).
 
 ## Kaynaktan derleme
 
