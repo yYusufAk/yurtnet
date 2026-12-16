@@ -207,7 +207,7 @@ class MenuRepositoryTest {
         assertFalse(repo(host = "example.com").refresh("ankara", dec))
         assertEquals(0, server.requestCount)
         assertEquals("raw.githubusercontent.com", MenuRepository.HOST)
-        assertTrue(MenuRepository.BASE_URL.startsWith("https://raw.githubusercontent.com/yYusufAk/yurtnet-menus/main/menus/"))
+        assertTrue(MenuRepository.BASE_URL.startsWith("https://raw.githubusercontent.com/yYusufAk/yurtnet/main/menus/"))
     }
 
     @Test fun unsafeCityKeysTouchNothing() = runTest {
