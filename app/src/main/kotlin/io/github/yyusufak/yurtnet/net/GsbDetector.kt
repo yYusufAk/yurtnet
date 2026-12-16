@@ -23,7 +23,9 @@ class GsbDetector(private val wifi: WifiNetworks) {
     private var lastDetected: Network? = null
 
     /**
-     * The Wi-Fi network on which https://wifi.gsb.gov.tr/ answers (any HTTP response) within 3 s, else null.
+     * The Wi-Fi network on which https://wifi.gsb.gov.tr/ answers (any HTTP response), else null. The TCP connect
+     * must succeed within 3 s; the answer itself may take up to 15 s, because at busy hours the portal needs
+     * 3 to 11 s for the TLS handshake and the page while the phone is very much on GSBWIFI.
      * The detected network is remembered until it disappears or [invalidate] is called, so the probe and the
      * portal client always use the same network.
      */
@@ -57,7 +59,9 @@ class GsbDetector(private val wifi: WifiNetworks) {
         val client = wifi.httpFor(network).newBuilder()
             .followRedirects(false)
             .followSslRedirects(false)
-            .callTimeout(3, TimeUnit.SECONDS)
+            .connectTimeout(3, TimeUnit.SECONDS)
+            .readTimeout(12, TimeUnit.SECONDS)
+            .callTimeout(15, TimeUnit.SECONDS)
             .build()
         return try {
             client.newCall(Request.Builder().url(PORTAL).get().build()).await().close()
