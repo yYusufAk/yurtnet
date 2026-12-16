@@ -71,6 +71,13 @@
 2. Dosyayı aç. Android *"bu kaynaktan yüklemeye izin ver"* diye sorarsa izin ver.
 3. YurtNet'i aç, GSBWIFI kullanıcı adın ve şifrenle bir profil ekle.
 
+> [!TIP]
+> **"Play Protect" uyarısı çıkarsa korkma.** Android bunu Play Store'dan gelmeyen, henüz tanımadığı uygulamalarda gösterebilir.
+> - **"Uygulamayı tara"** diyorsa taramasını bekle, sonra yükle.
+> - **"Engellendi"** diyorsa *Diğer ayrıntılar* → *Yine de yükle*.
+>
+> Yazılar telefondan telefona biraz değişebilir. Bunu yalnızca dosyayı bu sayfadan indirdiysen yap.
+
 Hepsi bu. Yeni sürüm çıkınca uygulama kendisi bulur.
 
 ### Xiaomi, Redmi ya da POCO kullanıyorsan

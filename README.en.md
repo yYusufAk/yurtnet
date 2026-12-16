@@ -71,6 +71,13 @@ No more login page. See your quota, know what's for dinner.
 2. Open the file. If Android asks you to *allow installs from this source*, allow it.
 3. Open YurtNet and add a profile with your GSBWIFI username and password.
 
+> [!TIP]
+> **Don't worry if you see a "Play Protect" warning.** Android can show it for apps that don't come from the Play Store and that it hasn't seen before.
+> - If it says **"Scan app"**, let it scan, then install.
+> - If it says **"Blocked"**, tap *More details* → *Install anyway*.
+>
+> The wording differs a bit between phones. Only do this if you downloaded the file from this page.
+
 That's it. When a new version comes out, the app finds it itself.
 
 ### If you use a Xiaomi, Redmi or POCO
