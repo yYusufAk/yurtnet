@@ -15,7 +15,7 @@
 
 <br>
 
-<a href="https://github.com/yYusufAk/yurtnet/releases/latest"><img src="https://img.shields.io/github/v/release/yYusufAk/yurtnet?style=flat-square&color=2FA98C&label=sürüm" alt="sürüm"></a>
+<a href="https://github.com/yYusufAk/yurtnet/releases/latest"><img src="https://img.shields.io/github/v/release/yYusufAk/yurtnet?style=flat-square&color=2FA98C&label=s%C3%BCr%C3%BCm" alt="sürüm"></a>
 <a href="https://github.com/yYusufAk/yurtnet/releases"><img src="https://img.shields.io/github/downloads/yYusufAk/yurtnet/total?style=flat-square&color=2FA98C&label=indirme" alt="indirme"></a>
 <img src="https://img.shields.io/badge/Android-8%2B-2FA98C?style=flat-square&logo=android&logoColor=white" alt="Android 8+">
 <a href="LICENSE"><img src="https://img.shields.io/badge/lisans-MIT-2FA98C?style=flat-square" alt="MIT"></a>
