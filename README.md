@@ -38,7 +38,7 @@
 
 ## ⚡ Neden YurtNet?
 
-<img align="right" src="docs/screenshots/baglanma.gif" width="300" alt="Bağlan düğmesine basılıyor ve 1,7 saniyede GSBWIFI'a bağlanılıyor">
+<img align="right" src="docs/screenshots/baglanma.webp" width="300" alt="Bağlan düğmesine basılıyor ve 1,4 saniyede GSBWIFI'a bağlanılıyor">
 
 Normalde her seferinde: tarayıcıyı aç, giriş sayfasının gelmesini bekle, TC'ni yaz, şifreni yaz, giriş yap.
 
