@@ -1,6 +1,6 @@
-<div align="center">
+<sub><a href="README.md">Türkçe</a> · <b>English</b></sub>
 
-[Türkçe](README.md) &nbsp;|&nbsp; **English**
+<div align="center">
 
 # YurtNet
 
@@ -12,10 +12,10 @@ No more login page. See your quota, know what's for dinner.
 
 <br>
 
-<img src="docs/screenshots/ana-sayfa.png" width="23%" alt="Home: connection status, remaining quota and today's meal">
-<img src="docs/screenshots/yemek.png" width="23%" alt="Meal menu and the button for adding a favourite dish">
-<img src="docs/screenshots/ayarlar.png" width="23%" alt="Settings: meal reminder times">
-<img src="docs/screenshots/araclar.png" width="23%" alt="Tools: speed test, busy hours, recent activity">
+<img src="docs/screenshots/en/home.png" width="23%" alt="Home: connection status, remaining quota and today's meal">
+<img src="docs/screenshots/en/meals.png" width="23%" alt="Meal menu and the button for adding a favourite dish">
+<img src="docs/screenshots/en/settings.png" width="23%" alt="Settings: meal reminder times">
+<img src="docs/screenshots/en/tools.png" width="23%" alt="Tools: speed test, busy hours, recent activity">
 
 </div>
 

@@ -1,6 +1,6 @@
-<div align="center">
+<sub><b>Türkçe</b> · <a href="README.en.md">English</a></sub>
 
-**Türkçe** &nbsp;|&nbsp; [English](README.en.md)
+<div align="center">
 
 # YurtNet
 
