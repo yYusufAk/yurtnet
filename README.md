@@ -26,7 +26,6 @@
   <a href="#ozellikler">Özellikler</a> ·
   <a href="#kurulum">Kurulum</a> ·
   <a href="#sss">Sık sorulanlar</a> ·
-  <a href="#gizlilik">Gizlilik</a> ·
   <a href="#derleme">Derleme</a>
 </p>
 

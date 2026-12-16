@@ -26,7 +26,6 @@ No more login page. See your quota, know what's for dinner.
   <a href="#features">Features</a> ·
   <a href="#installation">Installation</a> ·
   <a href="#faq">FAQ</a> ·
-  <a href="#privacy">Privacy</a> ·
   <a href="#building">Building</a>
 </p>
 
