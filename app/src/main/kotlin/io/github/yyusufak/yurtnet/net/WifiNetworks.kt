@@ -26,14 +26,9 @@ import kotlin.coroutines.resumeWithException
 class WifiNetworks(private val cm: ConnectivityManager) {
 
     /** Every connected Wi-Fi network (normally zero or one). */
-    // VPNs running over Wi-Fi also report TRANSPORT_WIFI, hence NOT_VPN. INTERNET/VALIDATED are deliberately not
-    // required: a captive Wi-Fi is exactly the case we care about.
     @Suppress("DEPRECATION") // allNetworks is the only way to list non-default networks without CHANGE_NETWORK_STATE.
     fun all(): List<Network> = cm.allNetworks.filter { network ->
-        cm.getNetworkCapabilities(network)?.let {
-            it.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) &&
-                it.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_VPN)
-        } == true
+        cm.getNetworkCapabilities(network)?.let { isWifiUplink(it::hasTransport, it::hasCapability) } == true
     }
 
     fun current(): Network? = all().firstOrNull()
@@ -89,3 +84,14 @@ internal suspend fun Call.await(): Response = suspendCancellableCoroutine { cont
         }
     })
 }
+
+/**
+ * Whether a network with these transports and capabilities is a Wi-Fi the phone is connected to.
+ * VPNs running over Wi-Fi also report TRANSPORT_WIFI, hence NOT_VPN. So does the phone's own hotspot, which has no
+ * DNS and no way out, hence INTERNET (a captive Wi-Fi has it too). VALIDATED is deliberately not required: a Wi-Fi
+ * still waiting for its portal login is exactly the case we care about.
+ */
+internal fun isWifiUplink(hasTransport: (Int) -> Boolean, hasCapability: (Int) -> Boolean): Boolean =
+    hasTransport(NetworkCapabilities.TRANSPORT_WIFI) &&
+        hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_VPN) &&
+        hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
