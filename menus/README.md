@@ -6,7 +6,7 @@ YurtNet'in "Yemek menüsü" ekranı bu klasördeki dosyaları okur. Menülerin r
 python scripts/fetch_menu.py samsun 2026-12 menus app/src/main/assets/menus
 ```
 
-Site ayı parça parça yayınlar, yeni günler için komutu tekrar çalıştır. Arşivde her kalemin yalnızca ilk seçeneği vardır. **Uygulama ya da bu veri herkese açık dağıtılmadan önce site sahibinden izin alınmalıdır.** Bir ilin dosyası yurt panosundan elle de girilebilir (aşağıdaki biçimde).
+Site ayı parça parça yayınlar; komut haftada bir tekrar çalıştırılır (herkese açık menü deposu kurulunca GitHub Actions ile) ve yalnızca yeni günleri indirir. Seçenekler (`A / B`) sitenin gün sayfalarından alınır; site bu sayfaları (`?date=`) robots.txt'de tarayıcılara kapatmıştır. **Uygulama ya da bu veri herkese açık dağıtılmadan önce site sahibinden izin alınmalıdır.** Bir ilin dosyası yurt panosundan elle de girilebilir (aşağıdaki biçimde).
 
 Uygulama menüleri yalnızca şu adreslerden çeker (başka hiçbir yere istek göndermez, kişisel veri göndermez):
 

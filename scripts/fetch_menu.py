@@ -4,10 +4,15 @@
 Usage: python scripts/fetch_menu.py samsun 2026-12 menus app/src/main/assets/menus
 
 Writes <dir>/<yyyy-MM>/<city>.json and adds the month to <dir>/index.json, for every <dir> given.
-One request: the month's archive page. The site's robots.txt closes `?date=` and `/api/`, so those are
-not used; the archive shows only the first choice of each item. The site publishes a month in parts, so
-run this again later: days already in the file are kept and new ones are added. Nothing is written when
-no day could be read or a day has an empty meal.
+The month's archive page says which days are published, but shows only the first choice of each item.
+The choices ("Düğün Çorba / Mahluta Çorba") are on the day pages, so every published day that is not
+already marked "full" in the output file costs two more requests, a second apart. A day whose pages
+cannot be read keeps its archive version and is tried again on the next run. The site's robots.txt
+asks crawlers to stay off `?date=` pages: keep the runs small and infrequent (weekly), and ask the
+site owner before distributing the app.
+
+The site publishes a month in parts, so run this again later. Nothing is written when no day could be
+read or a day has an empty meal.
 """
 
 import calendar
@@ -16,6 +21,7 @@ import html
 import json
 import re
 import sys
+import time
 import urllib.request
 from pathlib import Path
 
@@ -39,22 +45,66 @@ def parse(page: str, month: str) -> dict:
     return days
 
 
+def get(url: str) -> str:
+    request = urllib.request.Request(url, headers={"User-Agent": "YurtNet menu fetcher"})
+    with urllib.request.urlopen(request, timeout=30) as response:
+        return response.read().decode("utf-8")
+
+
+def parse_meal(page: str, date: str, meal_type: int) -> list:
+    """Items of one meal from a day page; an item with several choices becomes a list."""
+    match = re.search(r'\\"item\\":(\{.*?\})', page)
+    if not match:
+        raise ValueError("no menu item in the page")
+    item = json.loads(json.loads('"' + match.group(1) + '"'))
+    if item.get("date") != date or item.get("mealType") != meal_type:
+        raise ValueError(f"page is for {item.get('date')} / meal {item.get('mealType')}")
+    meal = []
+    for key in ("first", "second", "third", "fourth", "fifth", "sixth"):
+        choices = [c.strip() for c in re.split(r"\s+/\s+", item.get(key) or "") if c.strip()]
+        if choices:
+            meal.append(choices[0] if len(choices) == 1 else choices)
+    if not meal:
+        raise ValueError("menu item is empty")
+    return meal
+
+
+def full_day(city: str, date: str) -> dict:
+    day = {}
+    for key, slug, meal_type in (("breakfast", "kahvalti", 0), ("dinner", "aksam", 1)):
+        time.sleep(1)
+        day[key] = parse_meal(get(f"https://kykyurtmenu.com/{city}/{slug}?date={date}"), date, meal_type)
+    day["full"] = True
+    return day
+
+
 def main() -> None:
     if len(sys.argv) < 4 or not re.fullmatch(r"[a-z]+", sys.argv[1]) or not re.fullmatch(r"\d{4}-\d{2}", sys.argv[2]):
         sys.exit(__doc__)
     city, month, out_dirs = sys.argv[1], sys.argv[2], [Path(p) for p in sys.argv[3:]]
     year, number = int(month[:4]), int(month[5:])
     url = f"https://kykyurtmenu.com/{city}/arsiv/{MONTHS[number - 1]}-{year}"
-    request = urllib.request.Request(url, headers={"User-Agent": "YurtNet menu fetcher"})
-    with urllib.request.urlopen(request, timeout=30) as response:
-        page = response.read().decode("utf-8")
-
-    days = parse(page, month)
+    days = parse(get(url), month)
     expected = {f"{month}-{d:02d}" for d in range(1, calendar.monthrange(year, number)[1] + 1)}
     missing = sorted(expected - days.keys())
     empty = sorted(d for d, m in days.items() if not m["breakfast"] or not m["dinner"])
     if not days or empty:
         sys.exit(f"{url}: nothing written. days read: {len(days)}; days with an empty meal: {empty}")
+
+    known = {}
+    for root in out_dirs:
+        path = root / month / f"{city}.json"
+        if path.exists():
+            saved = json.loads(path.read_text(encoding="utf-8"))["days"]
+            known.update({d: m for d, m in saved.items() if m.get("full")})
+    for date in sorted(days):
+        if date in known:
+            days[date] = known[date]
+            continue
+        try:
+            days[date] = full_day(city, date)
+        except (OSError, ValueError) as error:
+            print(f"{date}: only first choices ({error})", file=sys.stderr)
 
     for root in out_dirs:
         path = root / month / f"{city}.json"
