@@ -1,96 +1,175 @@
+<div align="center">
+
 # YurtNet
 
-Yurt Wi-Fi ağının (GSBWIFI) giriş sayfasına arka planda kendisi giriş yapan bir Android uygulaması.
+**KYK yurdundaki GSBWIFI'a senin yerine giriş yapan Android uygulaması.**
 
-**Resmi değildir. GSB/KYK ile bağlantısı yoktur.**
+Şifre yazma ekranıyla uğraşma, kotanı gör, akşam ne yemek var bil.
 
-## Ne yapar
+[**📥 İndir (APK)**](https://github.com/yYusufAk/yurtnet/releases/latest) &nbsp;·&nbsp; Android 8 ve üstü &nbsp;·&nbsp; Ücretsiz, reklamsız
 
-- Yurt Wi-Fi'ına bağlandığında portala otomatik giriş yapar.
-- Kalan kotayı gösterir (en sık 5 dakikada bir yeniler).
-- Oturum düşerse ya da portal seni attıysa yeniden bağlanır. Yanlış şifreyle hesap kilitlenmesin diye, şifre reddedilirse otomatik bağlanma durur ve sana bildirilir.
-- Birden fazla profil tutar; profil değiştirirken önce eski oturumu kapatır.
-- "Son Hareketler" listesini portalın dağınık çıktısından temizleyerek gösterir.
-- Hız testi yapar.
-- Ana ekran widget'ı sunar (durum ve kota, önbellekten çizilir).
-- Yemek menüsünü gösterir.
-- Bağlantı kalitesi geçmişini tutar.
-- Kota için uyarı bildirimleri verir.
-- Arayüz Türkçe ve İngilizce.
+<br>
 
-Uygulama portala yalnızca Wi-Fi ağı üzerinden istek atar; mobil veriye düşmez. GSBWIFI'a bağlı değilken "GSBWIFI'a bağlı değilsin" der.
+<img src="docs/screenshots/ana-sayfa.png" width="23%" alt="Ana sayfa: bağlantı durumu, kalan kota ve bugünün yemeği">
+<img src="docs/screenshots/yemek.png" width="23%" alt="Yemek menüsü ve favori yemek yıldızı">
+<img src="docs/screenshots/ayarlar.png" width="23%" alt="Ayarlar: yemek bildirimi saatleri">
+<img src="docs/screenshots/araclar.png" width="23%" alt="Araçlar: hız testi, yoğunluk saatleri, son hareketler">
 
-## Kimlik bilgileri nasıl saklanır
+</div>
 
-TC kimlik numarası ve şifre telefonda, Android Keystore'daki anahtarla şifrelenerek tutulur. Başka bir yere yazılmaz, yedeğe alınmaz (`allowBackup=false`). Yalnızca `https://wifi.gsb.gov.tr/` adresine, giriş yapmak için gönderilir.
+> [!NOTE]
+> YurtNet resmî bir uygulama değildir. GSB ya da KYK ile bir bağlantısı yoktur.
 
-Analitik, çökme raporu ve reklam SDK'sı yoktur.
+## ✨ Neler yapıyor?
 
-## Ağ hedefleri
+**📶 İnternet**
+- GSBWIFI'a girince kendiliğinden giriş yapar
+- Oturum düşerse tekrar bağlanır
+- Tek dokunuşla bağlan, tek dokunuşla kes
+- Birden fazla hesap ekleyebilirsin
 
-Uygulamanın istek gönderdiği adreslerin tamamı bunlardır:
+**📊 Kota**
+- Kalan internetin ve sosyal medya kotan ana sayfada
+- Kotan azalınca haber verir
+- Uygulamayı açmadan görmek istersen ana ekran widget'ı var
+
+**🍽️ Yemek**
+- İlindeki yurtların kahvaltı ve akşam yemeği menüsü
+- Akşam yemeğinden önce bildirim (saatini sen seçersin, kahvaltı için de açabilirsin)
+- Sevdiğin yemeği ⭐ ile işaretle, çıktığı gün sana söylesin
+
+**🧰 Diğer**
+- Hız testi
+- GSBWIFI günün hangi saatlerinde daha iyi çekiyor
+- Geçmiş oturumların
+- Açık ve koyu tema, Türkçe ve İngilizce
+
+## 📲 Nasıl kurulur?
+
+1. **[Son sürüm sayfasından](https://github.com/yYusufAk/yurtnet/releases/latest)** `.apk` ile biten dosyayı telefonuna indir.
+2. Dosyayı aç. Android *"bu kaynaktan yüklemeye izin ver"* diye sorarsa izin ver.
+3. YurtNet'i aç, GSBWIFI kullanıcı adın ve şifrenle bir profil ekle.
+
+Hepsi bu. Yeni sürüm çıkınca uygulama kendisi bulur.
+
+### Xiaomi, Redmi ya da POCO kullanıyorsan
+
+Bu telefonlar arka plandaki uygulamaları kapatmayı sever. İki ayar yeterli, ikisi de uygulamanın içinde **Ayarlar → Arka planda çalışma izni** altında:
+
+1. **Otomatik başlatma:** *Ayarı aç* düğmesi "Arka planda otomatik başlatma" listesini açar. Listede YurtNet'i bul ve aç.
+2. **Pil:** YurtNet için *Kısıtlama yok* seç.
+
+## 🙋 Sık sorulanlar
+
+<details>
+<summary><b>"Bağlanılamadı" diyor ya da hiç bağlanmıyor</b></summary>
+
+<br>
+
+En sık iki sebep:
+
+- **Özel DNS açık.** Yurdun giriş sayfasının adresini yalnızca yurdun kendi DNS'i bilir. Telefonun ayarlarında *Özel DNS*'i ara ve **Otomatik** ya da **Kapalı** yap.
+- **VPN açık.** Bağlanana kadar kapat.
+
+İkisinden biri açıksa YurtNet ana sayfada seni uyarır.
+
+</details>
+
+<details>
+<summary><b>Şifrem güvende mi?</b></summary>
+
+<br>
+
+Evet. TC numaran ve şifren yalnızca telefonunda, Android Keystore ile şifrelenmiş olarak durur ve yalnızca `wifi.gsb.gov.tr` adresine, giriş yapmak için gönderilir. Bizim bir sunucumuz yok. Analitik, reklam ya da takip kodu da yok. Kodun tamamı bu sayfada, isteyen bakabilir.
+
+</details>
+
+<details>
+<summary><b>Yanlış şifre girersem hesabım kilitlenir mi?</b></summary>
+
+<br>
+
+Şifre reddedilirse uygulama denemeyi bırakır ve sana haber verir. Arka arkaya yanlış şifre göndermez.
+
+</details>
+
+<details>
+<summary><b>İlimin yemek menüsü yok</b></summary>
+
+<br>
+
+Yurdundaki listenin fotoğrafını **[buradan gönder](https://github.com/yYusufAk/yurtnet/issues/new?template=menu.yml)**, ekleyelim. Anlatımı [menus/README.md](menus/README.md) dosyasında.
+
+</details>
+
+<details>
+<summary><b>Menü yurdumdakiyle aynı değil</b></summary>
+
+<br>
+
+Menülerin resmî bir kaynağı yok, herkese açık kaynaklardan derleniyor. Yurttan yurda ya da son dakikada değişebilir.
+
+</details>
+
+<details>
+<summary><b>iPhone'da var mı?</b></summary>
+
+<br>
+
+Hayır, şimdilik yalnızca Android.
+
+</details>
+
+## 🔒 Uygulama nerelere bağlanıyor?
 
 | Adres | Ne için |
 | --- | --- |
-| `https://wifi.gsb.gov.tr/` | Giriş, çıkış, kota, Son Hareketler (TC ve şifre yalnızca buraya gider) |
-| `connectivitycheck.gstatic.com` | İnternet erişimi yoklaması (düz HTTP; giriş sayfası yakalamayı algılamak için bilerek böyle, uygulamadaki tek açık metin istisnası) |
-| `speed.cloudflare.com` | Hız testi |
-| `api.github.com`, `github.com`, `release-assets.githubusercontent.com` | Güncelleme kontrolü ve APK indirme (GitHub indirmeyi son adrese yönlendirir) |
-| `raw.githubusercontent.com` | Yalnızca yemek menüsü JSON dosyaları |
+| `wifi.gsb.gov.tr` | Giriş, çıkış, kota, geçmiş oturumlar. TC ve şifre **yalnızca** buraya gider |
+| `connectivitycheck.gstatic.com` | "İnternet var mı?" kontrolü |
+| `speed.cloudflare.com` | Hız testi, sadece sen başlatınca |
+| `github.com` ve GitHub'ın dosya adresleri | Yeni sürüm var mı diye bakmak, APK ve yemek menüsü indirmek |
 
-## İzinler
+Konum, rehber, kamera, mikrofon ya da depolama izni **istemez**.
 
-İstediği izinler:
+## 🛠️ Geliştiriciler için
 
-- `INTERNET`, `ACCESS_NETWORK_STATE`: portala ve yukarıdaki adreslere istek için.
-- `FOREGROUND_SERVICE` (+ `SPECIAL_USE`, `DATA_SYNC`): yeniden bağlanma servisi ve "şimdi kontrol et" işi için.
-- `POST_NOTIFICATIONS`: durum ve uyarı bildirimleri için. Verilmezse uygulama çalışır, bildirim görünmez.
-- `WAKE_LOCK`: arka plan işleri için (WorkManager ekler).
-- `RECEIVE_BOOT_COMPLETED`: telefon açılınca Wi-Fi izlemesini yeniden kurmak için.
-- `REQUEST_INSTALL_PACKAGES`: uygulamanın kendi güncellemesini kurmak için.
+<details>
+<summary><b>Kaynaktan derleme</b></summary>
 
-İstemediği izinler: konum, kişiler, depolama, mikrofon, kamera. VPN kurmaz.
+<br>
 
-## Kurulum
+JDK 17 ve Android SDK (platform 36) gerekir.
 
-1. [Releases](https://github.com/yYusufAk/yurtnet/releases) sayfasından son sürümün APK dosyasını indir.
-2. Telefonda "bilinmeyen kaynaklardan yüklemeye izin ver" ayarını, APK'yı açacağın uygulama (tarayıcı ya da dosya yöneticisi) için aç.
-3. APK'yı aç ve kur. Sonraki güncellemeleri uygulama kendisi kontrol eder.
-
-## Yemek menüsü
-
-Menülerin resmî bir kaynağı yok. Uygulama menüleri bu deponun [menus/](menus/) klasöründen okur; `scripts/fetch_menus.py` onları GitHub Actions ile gayriresmî [kykyemek.net](https://kykyemek.net) ve [kykyurtmenu.com](https://kykyurtmenu.com) sitelerinden günceller. Sitenin sahibiyseniz ve verinin burada durmasını istemiyorsanız bir issue açın, kaldırılır. APK içinde ayrıca Samsun'un bir kopyası vardır (`app/src/main/assets/menus/`).
-
-## Kaynaktan derleme
-
-Gerekenler: JDK 17 ve Android SDK (platform 36).
-
-```
+```sh
 export JAVA_HOME=/yol/jdk-17
 export ANDROID_HOME=/yol/android-sdk
 ./gradlew :core:test :app:testDebugUnitTest :app:lintDebug
 ./gradlew :app:assembleDebug
 ```
 
-İmzalı release için `app/keystore.properties.example` dosyasını `app/keystore.properties` olarak kopyalayıp kendi anahtarının bilgileriyle doldur (bu dosya ve `.jks` git'e girmez). Windows'ta bile `storeFile` yolunda `/` kullan; `\` .properties dosyasında kaçış karakteridir. Dosya yoksa `:app:assembleRelease` imzasız APK üretir.
+İmzalı release için `app/keystore.properties.example` dosyasını `app/keystore.properties` olarak kopyalayıp doldur. Dosya yoksa `:app:assembleRelease` imzasız APK üretir.
 
-Fork'layıp kendi anahtarınla derlersen, güncelleyici hâlâ `yYusufAk/yurtnet` deposuna bakar ve imza farklı olduğu için oradaki güncellemeler kurulmaz. Fork'ta `UpdateChecker.kt` içindeki `REPO` sabitini kendi deponla değiştir.
+Fork'ta `UpdateChecker.kt` içindeki `REPO` sabitini kendi deponla değiştir; yoksa güncelleyici buraya bakar.
 
-## Yayın kontrol listesi (Releasing)
+</details>
 
-1. `app/build.gradle.kts` içinde `versionCode` değerini her yayında artır (uygulamanın güncelleyicisi `versionCode` karşılaştırır), `versionName`'i güncelle.
-2. Her sürümde aynı imza anahtarını kullan: güncelleme eski APK'nın üzerine kurulur, farklı anahtar "güncelleme kurulamadı" demektir. `release.jks` ve `keystore.properties` dosyalarını (parola dahil) depo dışında yedekle.
-3. Testleri çalıştır: `./gradlew :core:test :app:testDebugUnitTest :app:lintDebug`.
-4. İmzalı release paketini hazırla: `./gradlew :app:packageGithubRelease`. Bu görev release'i derler, imzayı `apksigner` ile doğrular (imzasızsa hata verir) ve `app/build/dist/` içine güncelleyicinin beklediği iki dosyayı yazar: `yurtnet-<versionName>.apk` ve `SHA256SUMS` (`<sha256>  yurtnet-<versionName>.apk` satırı). Dosyaları elle yeniden adlandırma ve özet üretme.
-5. `app/build/outputs/mapping/release/mapping.txt` dosyasını sürümle birlikte sakla (yoksa release hata izleri okunmaz).
-6. `vX.Y.Z` etiketini at (`X.Y.Z`, `versionName` ile aynı olmalı).
-7. GitHub'da bu etiketle bir Release oluştur: taslak (draft) ya da ön sürüm (pre-release) **olmasın**, güncelleyici onları yok sayar. `app/build/dist/` içindeki **iki dosyayı da** (`yurtnet-X.Y.Z.apk` ve `SHA256SUMS`) ekle. Güncelleyici `yYusufAk/yurtnet` deposunun son sürümüne bakar; biri eksikse ya da adı farklıysa kimse güncelleme almaz.
-8. Android 12+ cihazlarda sessiz güncelleme, uygulamanın daha önce kendi kurduğu bir sürümün üzerine gelen güncellemede çalışır (`UPDATE_PACKAGES_WITHOUT_USER_ACTION`); ilk kurulumdan sonraki ilk güncellemede bir onay istenebilir.
+<details>
+<summary><b>Sürüm yayınlama</b></summary>
 
-## Lisans
+<br>
 
-MIT, bkz. [LICENSE](LICENSE).
+1. `app/build.gradle.kts` içinde `versionCode` ve `versionName` değerlerini artır.
+2. `./gradlew :core:test :app:testDebugUnitTest :app:lintRelease`
+3. `./gradlew :app:packageGithubRelease` → `app/build/dist/` içine `yurtnet-X.Y.Z.apk` ve `SHA256SUMS` yazar.
+4. `vX.Y.Z` etiketiyle bir GitHub Release oluştur ve **iki dosyayı da** ekle. Draft ya da pre-release olmasın, güncelleyici onları görmez.
+5. İmza anahtarı her sürümde aynı olmalı.
 
-## English
+</details>
 
-YurtNet is an unofficial Android app that logs into the Turkish KYK dormitory Wi-Fi captive portal (GSBWIFI) in the background, shows your remaining quota, and reconnects when the session drops. Credentials stay on the device, encrypted with the Android Keystore, and are only sent to `https://wifi.gsb.gov.tr/`. There is no analytics, crash reporting or ads. The UI is available in Turkish and English. Not affiliated with GSB/KYK.
+## 🌍 English
+
+YurtNet is an unofficial Android app for students in Turkish KYK dormitories. It logs into the GSBWIFI captive portal for you, reconnects when the session drops, shows your remaining quota and the dorm's meal menu. Your credentials stay on your phone, encrypted, and are only sent to `wifi.gsb.gov.tr`. No ads, no analytics. Not affiliated with GSB or KYK.
+
+## 📄 Lisans
+
+[MIT](LICENSE)
