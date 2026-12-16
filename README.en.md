@@ -1,0 +1,176 @@
+<div align="center">
+
+[Türkçe](README.md) &nbsp;|&nbsp; **English**
+
+# YurtNet
+
+**An Android app that logs into GSBWIFI, the Wi-Fi in Turkish KYK dormitories, for you.**
+
+No more login page. See your quota, know what's for dinner.
+
+[**📥 Download (APK)**](https://github.com/yYusufAk/yurtnet/releases/latest) &nbsp;·&nbsp; Android 8 and up &nbsp;·&nbsp; Free, no ads
+
+<br>
+
+<img src="docs/screenshots/ana-sayfa.png" width="23%" alt="Home: connection status, remaining quota and today's meal">
+<img src="docs/screenshots/yemek.png" width="23%" alt="Meal menu and the button for adding a favourite dish">
+<img src="docs/screenshots/ayarlar.png" width="23%" alt="Settings: meal reminder times">
+<img src="docs/screenshots/araclar.png" width="23%" alt="Tools: speed test, busy hours, recent activity">
+
+</div>
+
+> [!NOTE]
+> YurtNet is not an official app. It is not affiliated with GSB (the Ministry of Youth and Sports) or KYK.
+
+## ✨ What does it do?
+
+**📶 Internet**
+- Logs in by itself when your phone joins GSBWIFI
+- Reconnects if the session drops
+- One tap to connect, one tap to disconnect
+- You can add more than one account
+
+**📊 Quota**
+- Your remaining data and social media quota on the home screen
+- Tells you when your quota is running low
+- A home screen widget, if you want to see it without opening the app
+
+**🍽️ Meals**
+- Breakfast and dinner menu for the dorms in your province
+- A reminder before dinner (you pick the time, and you can turn one on for breakfast too)
+- Star what you like with **⭐ Add a favourite dish** under the menu. On the days it is served, the reminder says so and the menu on the home screen gets a yellow frame
+- See your starred dishes in the **Favourites** tab in the same place, and remove any of them
+
+**🧰 More**
+- Speed test
+- Which hours of the day GSBWIFI works better
+- Your past sessions
+- Light and dark theme, Turkish and English
+
+## 📲 How do I install it?
+
+1. From the **[latest release page](https://github.com/yYusufAk/yurtnet/releases/latest)**, download the file ending in `.apk` to your phone.
+2. Open the file. If Android asks you to *allow installs from this source*, allow it.
+3. Open YurtNet and add a profile with your GSBWIFI username and password.
+
+That's it. When a new version comes out, the app finds it itself.
+
+### If you use a Xiaomi, Redmi or POCO
+
+These phones like to kill apps in the background. Two settings are enough, both inside the app under **Settings → Background running permission**:
+
+1. **Autostart:** *Open setting* opens the Autostart list. Find YurtNet in it and switch it on.
+2. **Battery:** choose *No restrictions* for YurtNet.
+
+## 🙋 FAQ
+
+<details>
+<summary><b>It says it couldn't connect, or it never connects</b></summary>
+
+<br>
+
+The two most common reasons:
+
+- **Private DNS is on.** Only the dorm's own DNS knows the address of the login page. Search for *Private DNS* in your phone's settings and set it to **Automatic** or **Off**.
+- **A VPN is on.** Turn it off until you are connected.
+
+If either of them is on, YurtNet warns you on the home screen.
+
+</details>
+
+<details>
+<summary><b>Is my password safe?</b></summary>
+
+<br>
+
+Yes. Your national ID number and password are stored only on your phone, encrypted with the Android Keystore, and are sent only to `wifi.gsb.gov.tr`, to log in. We have no server. There is no analytics, ad or tracking code. All of the code is in this repository for anyone to read.
+
+</details>
+
+<details>
+<summary><b>Will my account get locked if I enter the wrong password?</b></summary>
+
+<br>
+
+If the password is rejected, the app stops trying and tells you. It doesn't keep sending a wrong password.
+
+</details>
+
+<details>
+<summary><b>There is no meal menu for my province</b></summary>
+
+<br>
+
+**[Send a photo of the list in your dorm here](https://github.com/yYusufAk/yurtnet/issues/new?template=menu.yml)** and we'll add it. Instructions (in Turkish) are in [menus/README.md](menus/README.md).
+
+</details>
+
+<details>
+<summary><b>The menu is different from the one in my dorm</b></summary>
+
+<br>
+
+There is no official source for the menus; they are compiled from public sources. They can differ between dorms or change at the last minute.
+
+</details>
+
+<details>
+<summary><b>Is there an iPhone version?</b></summary>
+
+<br>
+
+No, Android only for now.
+
+</details>
+
+## 🔒 What does the app connect to?
+
+| Address | What for |
+| --- | --- |
+| `wifi.gsb.gov.tr` | Login, logout, quota, past sessions. Your ID number and password go **only** here |
+| `connectivitycheck.gstatic.com` | Checking whether there is internet |
+| `speed.cloudflare.com` | Speed test, only when you start it |
+| `github.com` and GitHub's file hosts | Checking for a new version, downloading the APK and the meal menus |
+
+It does **not** ask for location, contacts, camera, microphone or storage permissions.
+
+## 🛠️ For developers
+
+<details>
+<summary><b>Building from source</b></summary>
+
+<br>
+
+You need JDK 17 and the Android SDK (platform 36).
+
+```sh
+export JAVA_HOME=/path/to/jdk-17
+export ANDROID_HOME=/path/to/android-sdk
+./gradlew :core:test :app:testDebugUnitTest :app:lintDebug
+./gradlew :app:assembleDebug
+```
+
+For a signed release, copy `app/keystore.properties.example` to `app/keystore.properties` and fill it in. Without that file, `:app:assembleRelease` produces an unsigned APK.
+
+The menu script (`scripts/fetch_menus.py`) reads its source addresses from the `MENU_SOURCE_1` and `MENU_SOURCE_2` environment variables (locally from the git-ignored `scripts/sources.local`, in GitHub Actions from repository secrets). You don't need them to build the app.
+
+In a fork, change the `REPO` constant in `UpdateChecker.kt` to your own repository; otherwise the updater looks here.
+
+</details>
+
+<details>
+<summary><b>Publishing a release</b></summary>
+
+<br>
+
+1. Bump `versionCode` and `versionName` in `app/build.gradle.kts`.
+2. `./gradlew :core:test :app:testDebugUnitTest :app:lintRelease`
+3. `./gradlew :app:packageGithubRelease` → writes `yurtnet-X.Y.Z.apk` and `SHA256SUMS` into `app/build/dist/`.
+4. Create a GitHub Release tagged `vX.Y.Z` and attach **both files**. It must not be a draft or a pre-release, the updater doesn't see those.
+5. The signing key must be the same for every release.
+
+</details>
+
+## 📄 License
+
+[MIT](LICENSE)

@@ -1,5 +1,7 @@
 <div align="center">
 
+**Türkçe** &nbsp;|&nbsp; [English](README.en.md)
+
 # YurtNet
 
 **KYK yurdundaki GSBWIFI'a senin yerine giriş yapan Android uygulaması.**
@@ -168,10 +170,6 @@ Fork'ta `UpdateChecker.kt` içindeki `REPO` sabitini kendi deponla değiştir; y
 5. İmza anahtarı her sürümde aynı olmalı.
 
 </details>
-
-## 🌍 English
-
-YurtNet is an unofficial Android app for students in Turkish KYK dormitories. It logs into the GSBWIFI captive portal for you, reconnects when the session drops, shows your remaining quota and the dorm's meal menu. Your credentials stay on your phone, encrypted, and are only sent to `wifi.gsb.gov.tr`. No ads, no analytics. Not affiliated with GSB or KYK.
 
 ## 📄 Lisans
 
