@@ -195,6 +195,10 @@ Fork'ta `UpdateChecker.kt` içindeki `REPO` sabitini kendi deponla değiştir; y
 
 </details>
 
+## 💬 Bir isteğin mi var?
+
+Uygulamada olmasını istediğin bir şey, bir önerin ya da karşılaştığın bir sorun varsa **[GitHub profilimdeki](https://github.com/yYusufAk)** mail adresinden bana yazabilirsin.
+
 ## 📄 Lisans
 
 [MIT](LICENSE)

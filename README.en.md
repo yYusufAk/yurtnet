@@ -195,6 +195,10 @@ In a fork, change the `REPO` constant in `UpdateChecker.kt` to your own reposito
 
 </details>
 
+## 💬 Got a request?
+
+If there's something you'd like to see in the app, you have a suggestion or you ran into a problem, you can email me at the address on **[my GitHub profile](https://github.com/yYusufAk)**.
+
 ## 📄 License
 
 [MIT](LICENSE)
