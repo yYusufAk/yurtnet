@@ -44,11 +44,15 @@ Normalde her seferinde: tarayıcıyı aç, giriş sayfasının gelmesini bekle, 
 
 YurtNet ile: **Bağlan**'a bas.
 
-Genelde **2 saniye** civarında internettesin. Çoğu zaman basmana bile gerek kalmaz, GSBWIFI'a girince kendisi bağlanır.
+**Birkaç saniyede** internettesin, bazen 2 saniye bile sürmez. Çoğu zaman basmana bile gerek kalmaz, GSBWIFI'a girince kendisi bağlanır.
 
 <sub>Yandaki kayıt gerçek hızında. Süre, yurdun internetine göre uzayabilir.</sub>
 
 <br clear="right">
+
+## 👋 Neden yaptım?
+
+Yurtta internete her bağlanışımda TC ve şifre girmekten sıkıldım, ben de tek dokunuşla bağlanan bir uygulama yaptım. İçine yemek menüsünü de ekledim: akşam yemeği yaklaşınca, uygulamaya girmeme bile gerek kalmadan menüyü bana bildirim olarak gönderiyor.
 
 <a name="ozellikler"></a>
 

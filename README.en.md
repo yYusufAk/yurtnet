@@ -44,11 +44,15 @@ Normally, every single time: open the browser, wait for the login page, type you
 
 With YurtNet: tap **Connect**.
 
-You're usually online in about **2 seconds**. Most of the time you don't even need to tap, it connects by itself when your phone joins GSBWIFI.
+You're online in **a few seconds**, sometimes in less than two. Most of the time you don't even need to tap, it connects by itself when your phone joins GSBWIFI.
 
 <sub>The recording is in real time. It can take longer depending on the dorm's internet.</sub>
 
 <br clear="right">
+
+## 👋 Why I made it
+
+I got tired of typing my ID number and password every time I wanted to get online in the dorm, so I made an app that connects with one tap. I put the meal menu in it too: when dinner is getting close, it sends me the menu as a notification, without me even opening the app.
 
 <a name="features"></a>
 
