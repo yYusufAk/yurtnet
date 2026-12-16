@@ -1,6 +1,9 @@
-<sub><b>Türkçe</b> · <a href="README.en.md">English</a></sub>
-
 <div align="center">
+
+<img src="docs/screenshots/ana-sayfa.png" width="23%" alt="Ana sayfa: bağlantı durumu, kalan kota ve bugünün yemeği">
+<img src="docs/screenshots/yemek.png" width="23%" alt="Yemek menüsü ve favori yemek ekleme düğmesi">
+<img src="docs/screenshots/ayarlar.png" width="23%" alt="Ayarlar: yemek bildirimi saatleri">
+<img src="docs/screenshots/araclar.png" width="23%" alt="Araçlar: hız testi, yoğunluk saatleri, son hareketler">
 
 # YurtNet
 
@@ -8,19 +11,29 @@
 
 Şifre yazma ekranıyla uğraşma, kotanı gör, akşam ne yemek var bil.
 
-[**📥 İndir (APK)**](https://github.com/yYusufAk/yurtnet/releases/latest) &nbsp;·&nbsp; Android 8 ve üstü &nbsp;·&nbsp; Ücretsiz, reklamsız
+<a href="https://github.com/yYusufAk/yurtnet/releases/latest"><img src="https://img.shields.io/github/v/release/yYusufAk/yurtnet?style=flat-square&color=2FA98C&label=sürüm" alt="sürüm"></a>
+<a href="https://github.com/yYusufAk/yurtnet/releases"><img src="https://img.shields.io/github/downloads/yYusufAk/yurtnet/total?style=flat-square&color=2FA98C&label=indirme" alt="indirme"></a>
+<img src="https://img.shields.io/badge/Android-8%2B-2FA98C?style=flat-square&logo=android&logoColor=white" alt="Android 8+">
+<a href="LICENSE"><img src="https://img.shields.io/badge/lisans-MIT-2FA98C?style=flat-square" alt="MIT"></a>
 
-<br>
-
-<img src="docs/screenshots/ana-sayfa.png" width="23%" alt="Ana sayfa: bağlantı durumu, kalan kota ve bugünün yemeği">
-<img src="docs/screenshots/yemek.png" width="23%" alt="Yemek menüsü ve favori yemek ekleme düğmesi">
-<img src="docs/screenshots/ayarlar.png" width="23%" alt="Ayarlar: yemek bildirimi saatleri">
-<img src="docs/screenshots/araclar.png" width="23%" alt="Araçlar: hız testi, yoğunluk saatleri, son hareketler">
+<p>
+  <a href="README.en.md">English</a> ·
+  <a href="https://github.com/yYusufAk/yurtnet/releases/latest">İndir</a> ·
+  <a href="#ozellikler">Özellikler</a> ·
+  <a href="#kurulum">Kurulum</a> ·
+  <a href="#sss">Sık sorulanlar</a> ·
+  <a href="#gizlilik">Gizlilik</a> ·
+  <a href="#derleme">Derleme</a>
+</p>
 
 </div>
 
+---
+
 > [!NOTE]
 > YurtNet resmî bir uygulama değildir. GSB ya da KYK ile bir bağlantısı yoktur.
+
+<a name="ozellikler"></a>
 
 ## ✨ Neler yapıyor?
 
@@ -47,6 +60,8 @@
 - Geçmiş oturumların
 - Açık ve koyu tema, Türkçe ve İngilizce
 
+<a name="kurulum"></a>
+
 ## 📲 Nasıl kurulur?
 
 1. **[Son sürüm sayfasından](https://github.com/yYusufAk/yurtnet/releases/latest)** `.apk` ile biten dosyayı telefonuna indir.
@@ -61,6 +76,8 @@ Bu telefonlar arka plandaki uygulamaları kapatmayı sever. İki ayar yeterli, i
 
 1. **Otomatik başlatma:** *Ayarı aç* düğmesi "Arka planda otomatik başlatma" listesini açar. Listede YurtNet'i bul ve aç.
 2. **Pil:** YurtNet için *Kısıtlama yok* seç.
+
+<a name="sss"></a>
 
 ## 🙋 Sık sorulanlar
 
@@ -123,6 +140,8 @@ Hayır, şimdilik yalnızca Android.
 
 </details>
 
+<a name="gizlilik"></a>
+
 ## 🔒 Uygulama nerelere bağlanıyor?
 
 | Adres | Ne için |
@@ -133,6 +152,8 @@ Hayır, şimdilik yalnızca Android.
 | `github.com` ve GitHub'ın dosya adresleri | Yeni sürüm var mı diye bakmak, APK ve yemek menüsü indirmek |
 
 Konum, rehber, kamera, mikrofon ya da depolama izni **istemez**.
+
+<a name="derleme"></a>
 
 ## 🛠️ Geliştiriciler için
 

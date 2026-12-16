@@ -1,6 +1,9 @@
-<sub><a href="README.md">Türkçe</a> · <b>English</b></sub>
-
 <div align="center">
+
+<img src="docs/screenshots/en/home.png" width="23%" alt="Home: connection status, remaining quota and today's meal">
+<img src="docs/screenshots/en/meals.png" width="23%" alt="Meal menu and the button for adding a favourite dish">
+<img src="docs/screenshots/en/settings.png" width="23%" alt="Settings: meal reminder times">
+<img src="docs/screenshots/en/tools.png" width="23%" alt="Tools: speed test, busy hours, recent activity">
 
 # YurtNet
 
@@ -8,19 +11,29 @@
 
 No more login page. See your quota, know what's for dinner.
 
-[**📥 Download (APK)**](https://github.com/yYusufAk/yurtnet/releases/latest) &nbsp;·&nbsp; Android 8 and up &nbsp;·&nbsp; Free, no ads
+<a href="https://github.com/yYusufAk/yurtnet/releases/latest"><img src="https://img.shields.io/github/v/release/yYusufAk/yurtnet?style=flat-square&color=2FA98C&label=version" alt="version"></a>
+<a href="https://github.com/yYusufAk/yurtnet/releases"><img src="https://img.shields.io/github/downloads/yYusufAk/yurtnet/total?style=flat-square&color=2FA98C&label=downloads" alt="downloads"></a>
+<img src="https://img.shields.io/badge/Android-8%2B-2FA98C?style=flat-square&logo=android&logoColor=white" alt="Android 8+">
+<a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-2FA98C?style=flat-square" alt="MIT"></a>
 
-<br>
-
-<img src="docs/screenshots/en/home.png" width="23%" alt="Home: connection status, remaining quota and today's meal">
-<img src="docs/screenshots/en/meals.png" width="23%" alt="Meal menu and the button for adding a favourite dish">
-<img src="docs/screenshots/en/settings.png" width="23%" alt="Settings: meal reminder times">
-<img src="docs/screenshots/en/tools.png" width="23%" alt="Tools: speed test, busy hours, recent activity">
+<p>
+  <a href="README.md">Türkçe</a> ·
+  <a href="https://github.com/yYusufAk/yurtnet/releases/latest">Download</a> ·
+  <a href="#features">Features</a> ·
+  <a href="#installation">Installation</a> ·
+  <a href="#faq">FAQ</a> ·
+  <a href="#privacy">Privacy</a> ·
+  <a href="#building">Building</a>
+</p>
 
 </div>
 
+---
+
 > [!NOTE]
 > YurtNet is not an official app. It is not affiliated with GSB (the Ministry of Youth and Sports) or KYK.
+
+<a name="features"></a>
 
 ## ✨ What does it do?
 
@@ -47,6 +60,8 @@ No more login page. See your quota, know what's for dinner.
 - Your past sessions
 - Light and dark theme, Turkish and English
 
+<a name="installation"></a>
+
 ## 📲 How do I install it?
 
 1. From the **[latest release page](https://github.com/yYusufAk/yurtnet/releases/latest)**, download the file ending in `.apk` to your phone.
@@ -61,6 +76,8 @@ These phones like to kill apps in the background. Two settings are enough, both 
 
 1. **Autostart:** *Open setting* opens the Autostart list. Find YurtNet in it and switch it on.
 2. **Battery:** choose *No restrictions* for YurtNet.
+
+<a name="faq"></a>
 
 ## 🙋 FAQ
 
@@ -123,6 +140,8 @@ No, Android only for now.
 
 </details>
 
+<a name="privacy"></a>
+
 ## 🔒 What does the app connect to?
 
 | Address | What for |
@@ -133,6 +152,8 @@ No, Android only for now.
 | `github.com` and GitHub's file hosts | Checking for a new version, downloading the APK and the meal menus |
 
 It does **not** ask for location, contacts, camera, microphone or storage permissions.
+
+<a name="building"></a>
 
 ## 🛠️ For developers
 
