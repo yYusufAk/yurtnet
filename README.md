@@ -36,6 +36,20 @@
 > [!NOTE]
 > YurtNet resmî bir uygulama değildir. GSB ya da KYK ile bir bağlantısı yoktur.
 
+## ⚡ Neden YurtNet?
+
+<img align="right" src="docs/screenshots/baglanma.gif" width="300" alt="Bağlan düğmesine basılıyor ve 1,7 saniyede GSBWIFI'a bağlanılıyor">
+
+Normalde her seferinde: tarayıcıyı aç, giriş sayfasının gelmesini bekle, TC'ni yaz, şifreni yaz, giriş yap.
+
+YurtNet ile: **Bağlan**'a bas.
+
+Genelde **2 saniye** civarında internettesin. Çoğu zaman basmana bile gerek kalmaz, GSBWIFI'a girince kendisi bağlanır.
+
+<sub>Yandaki kayıt gerçek hızında. Süre, yurdun internetine göre uzayabilir.</sub>
+
+<br clear="right">
+
 <a name="ozellikler"></a>
 
 ## ✨ Neler yapıyor?

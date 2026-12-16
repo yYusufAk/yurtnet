@@ -36,6 +36,20 @@ No more login page. See your quota, know what's for dinner.
 > [!NOTE]
 > YurtNet is not an official app. It is not affiliated with GSB (the Ministry of Youth and Sports) or KYK.
 
+## ⚡ Why YurtNet?
+
+<img align="right" src="docs/screenshots/en/connect.gif" width="300" alt="Tapping Connect and getting online through GSBWIFI in 1.9 seconds">
+
+Normally, every single time: open the browser, wait for the login page, type your ID number, type your password, log in.
+
+With YurtNet: tap **Connect**.
+
+You're usually online in about **2 seconds**. Most of the time you don't even need to tap, it connects by itself when your phone joins GSBWIFI.
+
+<sub>The recording is in real time. It can take longer depending on the dorm's internet.</sub>
+
+<br clear="right">
+
 <a name="features"></a>
 
 ## ✨ What does it do?
