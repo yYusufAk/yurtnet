@@ -38,7 +38,7 @@ No more login page. See your quota, know what's for dinner.
 
 ## ⚡ Why YurtNet?
 
-<img align="right" src="docs/screenshots/en/connect.webp" width="300" alt="Tapping Connect and getting online through GSBWIFI in 1.3 seconds">
+<img align="right" src="docs/screenshots/en/connect.webp" width="300" alt="Tapping Connect and getting online through GSBWIFI in 0.7 seconds">
 
 Normally, every single time: open the browser, wait for the login page, type your ID number, type your password, log in.
 
