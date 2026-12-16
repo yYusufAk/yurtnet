@@ -44,9 +44,9 @@ Normally, every single time: open the browser, wait for the login page, type you
 
 With YurtNet: tap **Connect**.
 
-You're online in **a few seconds**, sometimes in less than two. Most of the time you don't even need to tap, it connects by itself when your phone joins GSBWIFI.
+You're usually online in **under 2 seconds**. Most of the time you don't even need to tap, it connects by itself when your phone joins GSBWIFI.
 
-<sub>The recording is in real time. It can take longer depending on the dorm's internet.</sub>
+<sub>The recording is in real time. It can take a bit longer at busy hours.</sub>
 
 <br clear="right">
 

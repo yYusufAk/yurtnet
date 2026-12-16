@@ -44,9 +44,9 @@ Normalde her seferinde: tarayıcıyı aç, giriş sayfasının gelmesini bekle, 
 
 YurtNet ile: **Bağlan**'a bas.
 
-**Birkaç saniyede** internettesin, bazen 2 saniye bile sürmez. Çoğu zaman basmana bile gerek kalmaz, GSBWIFI'a girince kendisi bağlanır.
+Genelde **2 saniyenin altında** internettesin. Çoğu zaman basmana bile gerek kalmaz, GSBWIFI'a girince kendisi bağlanır.
 
-<sub>Yandaki kayıt gerçek hızında. Süre, yurdun internetine göre uzayabilir.</sub>
+<sub>Yandaki kayıt gerçek hızında. Yoğun saatlerde biraz daha uzun sürebilir.</sub>
 
 <br clear="right">
 
