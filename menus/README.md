@@ -1,6 +1,12 @@
 # Yemek menüleri
 
-YurtNet'in "Yemek menüsü" ekranı bu klasördeki dosyaları okur. Depoda şu an **hiç menü verisi yok**: `index.json` boştur ve ekran "Bu ay için … menüsü henüz eklenmedi" der. Menüler resmî bir kaynaktan otomatik alınmaz; yurt panosundan, il duyurusundan ya da yurdundaki menü listesinden elle girilir. Başka sitelerin derlemeleri kopyalanmaz.
+YurtNet'in "Yemek menüsü" ekranı bu klasördeki dosyaları okur. Menülerin resmî bir kaynağı yok. Şu anki veri (Samsun) gayriresmî [kykyurtmenu.com](https://kykyurtmenu.com) sitesinin aylık arşiv sayfasından alınıyor:
+
+```
+python scripts/fetch_menu.py samsun 2026-12 menus app/src/main/assets/menus
+```
+
+Site ayı parça parça yayınlar, yeni günler için komutu tekrar çalıştır. Arşivde her kalemin yalnızca ilk seçeneği vardır. **Uygulama ya da bu veri herkese açık dağıtılmadan önce site sahibinden izin alınmalıdır.** Bir ilin dosyası yurt panosundan elle de girilebilir (aşağıdaki biçimde).
 
 Uygulama menüleri yalnızca şu adreslerden çeker (başka hiçbir yere istek göndermez, kişisel veri göndermez):
 

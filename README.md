@@ -59,7 +59,7 @@ Uygulamanın istek gönderdiği adreslerin tamamı bunlardır:
 
 ## Yemek menüsü
 
-Menüler resmî bir kaynaktan otomatik alınmaz; topluluk tarafından elle eklenir. Nasıl katkı verileceği [menus/README.md](menus/README.md) dosyasında anlatılıyor.
+Menülerin resmî bir kaynağı yok; veri gayriresmî kykyurtmenu.com sitesinden alınır ya da elle eklenir. Nasıl yapıldığı [menus/README.md](menus/README.md) dosyasında anlatılıyor.
 
 ## Kaynaktan derleme
 
