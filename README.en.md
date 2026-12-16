@@ -1,15 +1,19 @@
 <div align="center">
 
-<img src="docs/screenshots/en/home.png" width="23%" alt="Home: connection status, remaining quota and today's meal">
-<img src="docs/screenshots/en/meals.png" width="23%" alt="Meal menu and the button for adding a favourite dish">
-<img src="docs/screenshots/en/settings.png" width="23%" alt="Settings: meal reminder times">
-<img src="docs/screenshots/en/tools.png" width="23%" alt="Tools: speed test, busy hours, recent activity">
-
 # YurtNet
 
 **An Android app that logs into GSBWIFI, the Wi-Fi in Turkish KYK dormitories, for you.**
 
 No more login page. See your quota, know what's for dinner.
+
+<br>
+
+<img src="docs/screenshots/en/home.png" width="23%" alt="Home: connection status, remaining quota and today's meal">
+<img src="docs/screenshots/en/meals.png" width="23%" alt="Meal menu and the button for adding a favourite dish">
+<img src="docs/screenshots/en/settings.png" width="23%" alt="Settings: meal reminder times">
+<img src="docs/screenshots/en/tools.png" width="23%" alt="Tools: speed test, busy hours, recent activity">
+
+<br>
 
 <a href="https://github.com/yYusufAk/yurtnet/releases/latest"><img src="https://img.shields.io/github/v/release/yYusufAk/yurtnet?style=flat-square&color=2FA98C&label=version" alt="version"></a>
 <a href="https://github.com/yYusufAk/yurtnet/releases"><img src="https://img.shields.io/github/downloads/yYusufAk/yurtnet/total?style=flat-square&color=2FA98C&label=downloads" alt="downloads"></a>

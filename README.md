@@ -1,15 +1,19 @@
 <div align="center">
 
-<img src="docs/screenshots/ana-sayfa.png" width="23%" alt="Ana sayfa: bağlantı durumu, kalan kota ve bugünün yemeği">
-<img src="docs/screenshots/yemek.png" width="23%" alt="Yemek menüsü ve favori yemek ekleme düğmesi">
-<img src="docs/screenshots/ayarlar.png" width="23%" alt="Ayarlar: yemek bildirimi saatleri">
-<img src="docs/screenshots/araclar.png" width="23%" alt="Araçlar: hız testi, yoğunluk saatleri, son hareketler">
-
 # YurtNet
 
 **KYK yurdundaki GSBWIFI'a senin yerine giriş yapan Android uygulaması.**
 
 Şifre yazma ekranıyla uğraşma, kotanı gör, akşam ne yemek var bil.
+
+<br>
+
+<img src="docs/screenshots/ana-sayfa.png" width="23%" alt="Ana sayfa: bağlantı durumu, kalan kota ve bugünün yemeği">
+<img src="docs/screenshots/yemek.png" width="23%" alt="Yemek menüsü ve favori yemek ekleme düğmesi">
+<img src="docs/screenshots/ayarlar.png" width="23%" alt="Ayarlar: yemek bildirimi saatleri">
+<img src="docs/screenshots/araclar.png" width="23%" alt="Araçlar: hız testi, yoğunluk saatleri, son hareketler">
+
+<br>
 
 <a href="https://github.com/yYusufAk/yurtnet/releases/latest"><img src="https://img.shields.io/github/v/release/yYusufAk/yurtnet?style=flat-square&color=2FA98C&label=sürüm" alt="sürüm"></a>
 <a href="https://github.com/yYusufAk/yurtnet/releases"><img src="https://img.shields.io/github/downloads/yYusufAk/yurtnet/total?style=flat-square&color=2FA98C&label=indirme" alt="indirme"></a>
