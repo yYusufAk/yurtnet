@@ -1,7 +1,7 @@
 {
  "city": "adana",
  "month": "2026-12",
- "source": "kykyurtmenu.com",
+ "source": "kykyemek.net",
  "updated": "2026-12-16",
  "days": {
   "2026-12-01": {
@@ -29,7 +29,7 @@
    "breakfast": [
     "Haşlanmış Yumurta",
     "Patates Kavurması",
-    "Simit + Muz",
+    "Simit+Muz",
     "Yöresel Peynir"
    ],
    "dinner": [
@@ -44,7 +44,7 @@
     "Garnitürlü Pirinç Pilavı",
     [
      "Baklava",
-     "Karışık Turşu + Yoğurt"
+     "Karışık Turşu+Yoğurt"
     ]
    ],
    "full": true
@@ -63,7 +63,7 @@
     ],
     [
      "İzmir Köfte",
-     "Patates Köftesi + Süzme Yoğurt"
+     "Patates Köftesi+Süzme Yoğurt"
     ],
     "Bulgur Pilavı",
     "Bahçe Salata"
@@ -167,7 +167,7 @@
    "breakfast": [
     "Haşlanmış Yumurta",
     "Mevsim Sebzeleri Söğüş",
-    "Pankek + Bal + Tereyağ",
+    "Pankek+Bal+Tereyağ",
     "Yöresel Peynir"
    ],
    "dinner": [
@@ -224,7 +224,7 @@
     ],
     "Soslu Spagetti",
     [
-     "Çiğ Köfte + Şalgam",
+     "Çiğ Köfte+Şalgam",
      "Ayran"
     ]
    ],
@@ -365,22 +365,26 @@
   },
   "2026-12-17": {
    "breakfast": [
-    "Peynirli Omlet",
-    "Patates Salatası",
-    "Karışık Pizza",
-    "Labne Peynir"
+    "Haşlanmış Yumurta",
+    "Patates Kavurması",
+    "Zeytinli Açma",
+    [
+     "Kaşar Peynir",
+     "Siyah Zeytin",
+     "Yeşil Zeytin"
+    ]
    ],
    "dinner": [
     [
-     "Mercimek Çorba",
-     "Dövme Çorba"
+     "Anadolu Çorba",
+     "Mısır Çorba"
     ],
     [
-     "Adana Kebabı",
-     "Şakşuka"
+     "Etli Hamburger Köfte",
+     "Domates Soslu Ratatuy"
     ],
-    "Çiğ Köfte",
-    "Ayran + Tulumba"
+    "Sebzeli Bulgur Pilavı",
+    "Karışık Salata"
    ],
    "full": true
   },

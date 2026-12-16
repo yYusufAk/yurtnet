@@ -1,15 +1,16 @@
 #!/usr/bin/env python3
-"""Updates the KYK dorm menus in <dir> (default: menus) from kykyurtmenu.com, for every city the site has.
+"""Updates the KYK dorm menus in <dir> (default: menus), from two unofficial sites.
 
-Usage: python scripts/fetch_menus.py [dir] [--cities ankara,samsun]
+Usage: python scripts/fetch_menus.py [dir] [--cities ankara,samsun] [--skip-choices]
 
-Two passes. First, for each city, the archive page of the current and the next month (and of the previous month
-if we already have a file for it): one request per city and month, gives every published day with the first choice
-of each item. Then the day pages, which have all choices ("Düğün Çorba / Mahluta Çorba"), only for today and later,
-nearest day first; a day fetched this way is marked "full" and never requested again.
+- kykyemek.net has the whole month with all choices ("Düğün Çorba / Mahluta Çorba") on one page per city, for the
+  41 cities in NET_CITIES. A city is asked again on Mondays, or as soon as we are about to run out of days for it.
+- kykyurtmenu.com covers the other cities it has. Its archive page (one request per city and month) gives every
+  published day with the first choice of each item; the other choices are on two pages per day, fetched for today
+  and later only, a limited number per run. Such a day is marked "full" and never requested again.
 
-The site rate-limits: requests are {DELAY} s apart, a 429 is waited out a few times and after that the run stops
-and leaves the rest for the next one. A file is rewritten only when its days changed.
+Both are asked slowly. A 429 is waited out a few times, after that the run leaves the rest of that site for the
+next run. A file is rewritten only when its days changed. A city that could not be read keeps its old file.
 """
 
 import argparse
@@ -20,9 +21,11 @@ import re
 import sys
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 from pathlib import Path
 
+NET = "https://kykyemek.net"
 SITE = "https://kykyurtmenu.com"
 MONTHS = "ocak subat mart nisan mayis haziran temmuz agustos eylul ekim kasim aralik".split()
 CITIES = set("""adana adiyaman afyonkarahisar agri aksaray amasya ankara antalya ardahan artvin aydin balikesir bartin
@@ -31,20 +34,22 @@ erzincan erzurum eskisehir gaziantep giresun gumushane hakkari hatay igdir ispar
 karaman kars kastamonu kayseri kilis kirikkale kirklareli kirsehir kocaeli konya kutahya malatya manisa mardin mersin
 mugla mus nevsehir nigde ordu osmaniye rize sakarya samsun sanliurfa siirt sinop sivas sirnak tekirdag tokat trabzon
 tunceli usak van yalova yozgat zonguldak""".split())
+NET_CITIES = set("""adana afyonkarahisar ankara antalya balikesir bolu burdur bursa canakkale denizli diyarbakir duzce
+edirne erzincan erzurum eskisehir gaziantep isparta istanbul izmir kahramanmaras karabuk karaman kayseri kirklareli konya
+kutahya malatya mersin mugla nevsehir nigde rize sakarya samsun siirt sivas tokat trabzon usak yozgat""".split())
+MEALS = (("breakfast", "kahvalti", 0), ("dinner", "aksam", 1))
 DELAY = 4
 MAX_WAITS = 3
-waits_left = MAX_WAITS
+MAX_DAY_FETCHES = 60  # per run; each is two requests
+waits_left = {}
 
 
 class RateLimited(Exception):
     pass
 
 
-MEALS = (("breakfast", "kahvalti", 0), ("dinner", "aksam", 1))
-
-
 def get(url: str) -> str:
-    global waits_left
+    host = urllib.parse.urlsplit(url).hostname
     while True:
         time.sleep(DELAY)
         request = urllib.request.Request(url, headers={"User-Agent": "YurtNet menu fetcher"})
@@ -54,13 +59,50 @@ def get(url: str) -> str:
         except urllib.error.HTTPError as error:
             if error.code != 429:
                 raise
-            if waits_left == 0:
-                raise RateLimited() from None
-            waits_left -= 1
+            if waits_left.setdefault(host, MAX_WAITS) == 0:
+                raise RateLimited(host) from None
+            waits_left[host] -= 1
             asked = error.headers.get("Retry-After", "")
             seconds = min(int(asked), 900) if asked.isdigit() else 600
-            print(f"  429 from the site, waiting {seconds} s", flush=True)
+            print(f"  429 from {host}, waiting {seconds} s", flush=True)
             time.sleep(seconds)
+
+
+def month_number(name: str) -> int:
+    folded = name.replace("I", "ı").replace("İ", "i").lower().translate(str.maketrans("çğıöşü", "cgiosu"))
+    return MONTHS.index(folded) + 1
+
+
+def parse_net(page: str) -> dict:
+    """{"2026-12": {"2026-12-16": {"breakfast": [...], "dinner": [...], "full": True}}} from a kykyemek.net city page."""
+    months = {}
+    for section in re.split(r'<section class="kyk-day-box', page)[1:]:
+        label = re.search(r'aria-label="(\d{1,2}) (\S+) (\d{4})', section)
+        if not label:
+            continue
+        try:
+            date = datetime.date(int(label.group(3)), month_number(label.group(2)), int(label.group(1)))
+        except ValueError:
+            continue
+        day = {}
+        for key, slug, _ in MEALS:
+            found = re.search(rf'data-meal="{slug}".*?<ul class="kyk-dishes">(.*?)</ul>', section, flags=re.S)
+            if not found:
+                continue
+            meal = []
+            for li in re.findall(r"<li[^>]*>(.*?)</li>", found.group(1), flags=re.S):
+                text = html.unescape(re.sub(r"<[^>]+>", "", li))
+                # "A/B" is a choice, "1/4 Ekmek" is not.
+                choices = [re.sub(r"\s+", " ", c).strip() for c in re.split(r"(?<!\d)\s*/\s*(?!\d)", text)]
+                choices = [c for c in choices if c]
+                if choices:
+                    meal.append(choices[0] if len(choices) == 1 else choices)
+            if meal:
+                day[key] = meal
+        if day:
+            day["full"] = True
+            months.setdefault(f"{date:%Y-%m}", {})[date.isoformat()] = day
+    return months
 
 
 def parse_archive(page: str, month: str) -> dict:
@@ -84,7 +126,7 @@ def parse_archive(page: str, month: str) -> dict:
 
 
 def parse_meal(page: str, date: str, meal_type: int) -> list:
-    """Items of one meal from a day page; an item with several choices becomes a list."""
+    """Items of one meal from a kykyurtmenu.com day page; an item with several choices becomes a list."""
     match = re.search(r'\\"item\\":(\{.*?\})', page)
     if not match:
         raise ValueError("no menu item in the page")
@@ -123,14 +165,14 @@ def read_days(path: Path) -> dict:
     return json.loads(path.read_text(encoding="utf-8"))["days"] if path.exists() else {}
 
 
-def write_month(root: Path, city: str, month: str, days: dict, today: datetime.date) -> None:
+def write_month(root: Path, city: str, month: str, days: dict, source: str, today: datetime.date) -> None:
     path = root / month / f"{city}.json"
     if days == read_days(path):
         return
     menu = {
         "city": city,
         "month": month,
-        "source": "kykyurtmenu.com",
+        "source": source,
         "updated": today.isoformat(),
         "days": dict(sorted(days.items())),
     }
@@ -142,8 +184,34 @@ def write_month(root: Path, city: str, month: str, days: dict, today: datetime.d
     index_path.write_text(json.dumps(index, sort_keys=True) + "\n", encoding="utf-8", newline="\n")
 
 
+def needs_net(root: Path, city: str, today: datetime.date) -> bool:
+    path = root / f"{today:%Y-%m}" / f"{city}.json"
+    if today.weekday() == 0 or not path.exists():
+        return True
+    saved = json.loads(path.read_text(encoding="utf-8"))
+    last = max(saved["days"], default="")
+    return saved.get("source") != "kykyemek.net" or last < (today + datetime.timedelta(days=3)).isoformat()
+
+
+def from_net(root: Path, cities: list, today: datetime.date) -> list:
+    errors = []
+    for number, city in enumerate(cities, 1):
+        try:
+            months = parse_net(get(f"{NET}/{city}/"))
+        except (OSError, ValueError) as error:
+            errors.append(f"{city}: {error}")
+            print(f"[kykyemek.net {number}/{len(cities)}] {city}: error ({error})", flush=True)
+            continue
+        if not months:
+            errors.append(f"{city}: no days on the page")
+        for month, found in months.items():
+            write_month(root, city, month, {**read_days(root / month / f"{city}.json"), **found}, "kykyemek.net", today)
+        summary = "; ".join(f"{m}: {len(d)} days" for m, d in sorted(months.items())) or "nothing published"
+        print(f"[kykyemek.net {number}/{len(cities)}] {city}: {summary}", flush=True)
+    return errors
+
+
 def archives(root: Path, cities: list, today: datetime.date) -> list:
-    """First pass. Returns the errors."""
     errors = []
     for number, city in enumerate(cities, 1):
         parts = []
@@ -167,14 +235,13 @@ def archives(root: Path, cities: list, today: datetime.date) -> list:
             for date, day in found.items():
                 if not days.get(date, {}).get("full"):
                     days[date] = day
-            write_month(root, city, month, days, today)
+            write_month(root, city, month, days, "kykyurtmenu.com", today)
             parts.append(f"{month}: {len(days)} days")
-        print(f"[{number}/{len(cities)}] {city}: {'; '.join(parts) or 'nothing published'}", flush=True)
+        print(f"[kykyurtmenu.com {number}/{len(cities)}] {city}: {'; '.join(parts) or 'nothing read'}", flush=True)
     return errors
 
 
 def choices(root: Path, cities: list, today: datetime.date) -> None:
-    """Second pass: day pages for today and later."""
     todo = []
     for first, _ in months_to_check(today):
         month = f"{first:%Y-%m}"
@@ -183,9 +250,9 @@ def choices(root: Path, cities: list, today: datetime.date) -> None:
                 if date >= today.isoformat() and not day.get("full"):
                     todo.append((date, city, month))
     todo.sort()
-    print(f"day pages to fetch: {len(todo)} days", flush=True)
+    print(f"days still without choices: {len(todo)}, fetching at most {MAX_DAY_FETCHES}", flush=True)
     failures = 0
-    for done, (date, city, month) in enumerate(todo, 1):
+    for date, city, month in todo[:MAX_DAY_FETCHES]:
         days = read_days(root / month / f"{city}.json")
         try:
             days[date] = full_day(city, date, days[date])
@@ -193,36 +260,52 @@ def choices(root: Path, cities: list, today: datetime.date) -> None:
             failures += 1
             print(f"  {city} {date}: only first choices ({error})", flush=True)
             if failures >= 10:
-                sys.exit("day pages kept failing: the site has probably changed")
+                print("::warning::day pages keep failing; the site may have changed")
+                return
             continue
         failures = 0
-        write_month(root, city, month, days, today)
-        if done % 50 == 0:
-            print(f"  {done}/{len(todo)}", flush=True)
+        write_month(root, city, month, days, "kykyurtmenu.com", today)
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("dir", nargs="?", default="menus", type=Path)
     parser.add_argument("--cities", default="")
+    parser.add_argument("--skip-choices", action="store_true", help="no day pages from kykyurtmenu.com")
     args = parser.parse_args()
 
     today = datetime.datetime.now(datetime.timezone(datetime.timedelta(hours=3))).date()
+    wanted = {c.strip() for c in args.cities.split(",") if c.strip()} or CITIES
+    failed = []
+
+    net = sorted(c for c in NET_CITIES & wanted if args.cities or needs_net(args.dir, c, today))
+    print(f"kykyemek.net: {len(net)} cities to ask", flush=True)
     try:
-        listed = set(re.findall(r"kykyurtmenu\.com/([a-z]+)/arsiv/", get(SITE + "/sitemap.xml"))) & CITIES
-        if args.cities:
-            listed &= {c.strip() for c in args.cities.split(",")}
-        if not listed:
-            sys.exit("no cities to fetch (sitemap changed, or --cities matches nothing)")
-        # Cities with the fewest days this month first: if the site cuts us off, the next run continues with the rest.
-        month = f"{today:%Y-%m}"
-        cities = sorted(listed, key=lambda c: (len(read_days(args.dir / month / f"{c}.json")), c))
-        errors = archives(args.dir, cities, today)
-        if len(errors) > len(cities) // 2:
-            sys.exit("most requests failed:\n" + "\n".join(errors[:10]))
-        choices(args.dir, cities, today)
+        errors = from_net(args.dir, net, today)
+        if net and len(errors) > len(net) // 2:
+            failed.append("kykyemek.net: most cities failed:\n" + "\n".join(errors[:10]))
     except RateLimited:
-        print("::warning::the site keeps answering 429; stopping here, the rest comes with the next run")
+        print("::warning::kykyemek.net keeps answering 429; the rest comes with the next run")
+
+    others = CITIES - NET_CITIES
+    if wanted & others:
+        try:
+            listed = set(re.findall(r"kykyurtmenu\.com/([a-z]+)/arsiv/", get(SITE + "/sitemap.xml"))) & others & wanted
+            month = f"{today:%Y-%m}"
+            # Fewest days first: if the site cuts us off, the next run continues with the rest.
+            cities = sorted(listed, key=lambda c: (len(read_days(args.dir / month / f"{c}.json")), c))
+            behind = [c for c in cities if args.cities or today.weekday() == 0
+                      or max(read_days(args.dir / month / f"{c}.json"), default="") < (today + datetime.timedelta(days=3)).isoformat()]
+            archives(args.dir, behind, today)
+            if not args.skip_choices:
+                choices(args.dir, cities, today)
+        except RateLimited:
+            print("::warning::kykyurtmenu.com keeps answering 429; the rest comes with the next run")
+        except OSError as error:
+            failed.append(f"kykyurtmenu.com: {error}")
+
+    if failed:
+        sys.exit("\n".join(failed))
 
 
 if __name__ == "__main__":

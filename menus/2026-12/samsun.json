@@ -1,7 +1,7 @@
 {
  "city": "samsun",
  "month": "2026-12",
- "source": "kykyurtmenu.com",
+ "source": "kykyemek.net",
  "updated": "2026-12-16",
  "days": {
   "2026-12-01": {
@@ -20,7 +20,7 @@
      "Tavuk Çökertme",
      "Taze Fasulye"
     ],
-    "Makarna + Sos",
+    "Makarna+Sos",
     "Çoban Salata"
    ],
    "full": true
@@ -86,10 +86,10 @@
      "Toyga Çorba"
     ],
     [
-     "Tavuk Külbastı + Köz Sebze",
+     "Tavuk Külbastı+Köz Sebze",
      "Karnabahar - Havuç Graten"
     ],
-    "Makarna + Sos",
+    "Makarna+Sos",
     "Cacık"
    ],
    "full": true
@@ -127,14 +127,8 @@
     "Kaşar Peynir"
    ],
    "dinner": [
-    [
-     "Domates Çorba",
-     "Mısır Çorba"
-    ],
-    [
-     "Sebzeli Tavuk But Şiş",
-     "Bezelye"
-    ],
+    "Domates Çorba",
+    "Sebzeli Tavuk But Şiş",
     "Bulgur Pilavı",
     "Bisküvili Pasta"
    ],
@@ -151,19 +145,10 @@
     "Beyaz Peynir"
    ],
    "dinner": [
-    [
-     "Şehriye Çorba",
-     "Düğün Çorba"
-    ],
-    [
-     "Etsiz Kuru Fasulye",
-     "Türlü"
-    ],
+    "Şehriye Çorba",
+    "Etsiz Kuru Fasulye",
     "Pirinç Pilavı",
-    [
-     "Yoğurt",
-     "Şekerpare"
-    ]
+    "Yoğurt"
    ],
    "full": true
   },
@@ -175,14 +160,8 @@
     "Örgü Peynir"
    ],
    "dinner": [
-    [
-     "Mahluta Çorba",
-     "Brokoli Çorba"
-    ],
-    [
-     "Sebzeli Fırın Tavuk",
-     "Lahana Sarma + Yoğurt"
-    ],
+    "Mahluta Çorba",
+    "Sebzeli Fırın Tavuk",
     "Makarna + Sos",
     "Mercimek Köftesi + Limon"
    ],
@@ -196,15 +175,8 @@
     "Beyaz Peynir"
    ],
    "dinner": [
-    [
-     "Mercimek Çorba",
-     "Tutmaç Çorba"
-    ],
-    [
-     "Et Tantuni + Lavaş",
-     "Şinitzel + Patates Salatası",
-     "Ispanak Graten"
-    ],
+    "Mercimek Çorba",
+    "Et Tantuni + Lavaş",
     "Sebzeli Bulgur Pilavı",
     "Çıtır Kadayıflı Muhallebi"
    ],
@@ -218,14 +190,8 @@
     "Kaşar Peynir"
    ],
    "dinner": [
-    [
-     "Yayla Çorba",
-     "Ezogelin Çorba"
-    ],
-    [
-     "Tavuk Izgara + Elma Dilim Patates",
-     "Mücver + Yoğurt"
-    ],
+    "Yayla Çorba",
+    "Tavuk Izgara + Elma Dilim Patates",
     "Fırın Makarna",
     "Çoban Salata"
    ],
@@ -366,25 +332,22 @@
   },
   "2026-12-17": {
    "breakfast": [
-    "Peynirli Omlet",
-    "Patates Salatası",
-    "Karışık Pizza",
-    "Labne Peynir"
+    "Sucuklu Omlet",
+    "Pişi",
+    "Dereotlu Poğaça",
+    "Çeçil Peynir"
    ],
    "dinner": [
     [
-     "Ezogelin Çorba",
+     "Tavuk Suyu Çorba",
      "Sebze Çorba"
     ],
     [
-     "Hamburger",
-     "Fırında Kaşarlı Sebzeli Mantar"
+     "Dana Hamburger + Patates Cipsi",
+     "Türlü"
     ],
-    [
-     "Patates Kızartması",
-     "Bulgur Pilavı"
-    ],
-    "Ayran"
+    "Makarna",
+    "Akdeniz Salata"
    ],
    "full": true
   },

@@ -1,0 +1,466 @@
+{
+ "city": "diyarbakir",
+ "month": "2026-12",
+ "source": "kykyemek.net",
+ "updated": "2026-12-16",
+ "days": {
+  "2026-12-01": {
+   "breakfast": [
+    "Kaşarlı Omlet",
+    "Sosis Kızartma",
+    "Dere Otlu Poğaça",
+    "Beyaz Peynir"
+   ],
+   "dinner": [
+    [
+     "Ezogelin",
+     "Ispanak Çorba"
+    ],
+    [
+     "Tavuk Fajita",
+     "Karnabahar Kızartması+Yoğurt"
+    ],
+    "Soslu Makarna",
+    "Çoban Salata"
+   ],
+   "full": true
+  },
+  "2026-12-02": {
+   "breakfast": [
+    "Haşlanmış Yumurta",
+    "Patates Kavurması",
+    "Simit",
+    "Yöresel Peynir"
+   ],
+   "dinner": [
+    [
+     "Mercimek Çorba",
+     "Terbiyeli Tavuk Çorba"
+    ],
+    [
+     "Etsiz Kuru Fasulye Yemeği",
+     "Kaşarlı İmam Bayıldı"
+    ],
+    "Şehriyeli Pirinç Pilavı",
+    [
+     "Cevizli Baklava",
+     "Turşu"
+    ]
+   ],
+   "full": true
+  },
+  "2026-12-03": {
+   "breakfast": [
+    "Sucuklu Omlet",
+    "Mevsim Sebzeleri Söğüş",
+    "Milföy Börek",
+    "Kaşar Peynir"
+   ],
+   "dinner": [
+    [
+     "Ezogelin Çorba",
+     "Yayla Çorba"
+    ],
+    [
+     "Sini Kebap+Sebze Garnitür",
+     "Yeşil Fasulye Yemeği"
+    ],
+    "Şehriyeli Bulgur Pilavı",
+    [
+     "Karışık Salata",
+     "Turşu"
+    ]
+   ],
+   "full": true
+  },
+  "2026-12-04": {
+   "breakfast": [
+    "Haşlanmış Yumurta",
+    "Patates Kızartması",
+    "Karışık Pizza",
+    "Beyaz Peynir"
+   ],
+   "dinner": [
+    [
+     "Ezogelin Çorba",
+     "Tarhana Çorba"
+    ],
+    [
+     "Tavuk Çöp Şiş+Lavaş+Tablacı Salatası",
+     "Karışık Sebze Mücver"
+    ],
+    "Yoğurtlu Makarna",
+    "Çiğ Köfte"
+   ],
+   "full": true
+  },
+  "2026-12-05": {
+   "breakfast": [
+    "Peynirli Omlet",
+    "Karışık Kızartma",
+    "Pişi",
+    "Labne Peynir"
+   ],
+   "dinner": [
+    [
+     "Ezogelin",
+     "Etle Sebze Çorba"
+    ],
+    [
+     "Çoban Kavurma",
+     "Tavuk Sote",
+     "Beşamel Soslu Mantarlı Oturtma"
+    ],
+    "Salçalı Bulgur Pilavı",
+    "Cacık"
+   ],
+   "full": true
+  },
+  "2026-12-06": {
+   "breakfast": [
+    "Haşlanmış Yumurta",
+    "Yumurtasız Menemen",
+    [
+     "Peynirli",
+     "Ispanaklı Börek"
+    ],
+    "Kaşar Peynir"
+   ],
+   "dinner": [
+    "Mercimek Çorba",
+    "Kıymalı İslim Tava + Elma Dilim Patates",
+    "Şehriyeli Pirinç Pilavı",
+    "Muzlu Bisküvili Pasta"
+   ],
+   "full": true
+  },
+  "2026-12-07": {
+   "breakfast": [
+    "Sade Omlet",
+    "Patates Salatası",
+    [
+     "Zeytinli",
+     "Peynirli Açma"
+    ],
+    "Beyaz Peynir"
+   ],
+   "dinner": [
+    "Ezogelin Çorba",
+    "Etsiz Nohut Yemeği",
+    "Şehriyeli Bulgur Pilavı",
+    "Yoğurt"
+   ],
+   "full": true
+  },
+  "2026-12-08": {
+   "breakfast": [
+    "Haşlanmış Yumurta",
+    "Mevsim Sebzeleri Söğüş",
+    "Pankek",
+    "Yöresel Peynir"
+   ],
+   "dinner": [
+    "Mercimek Çorba",
+    "Fırında Tavuk Pirzola",
+    "Salçalı Makarna",
+    "Kuru Cacık"
+   ],
+   "full": true
+  },
+  "2026-12-09": {
+   "breakfast": [
+    "Menemen",
+    "Patates Kızartması",
+    "Milföy Börek",
+    "Yöresel Peynir"
+   ],
+   "dinner": [
+    "Ezogelin",
+    "Et Tandır + Sebze Garnitür",
+    "Mısırlı Pirinç Pilavı",
+    "Çikolata Soslu Tavuk Göğsü"
+   ],
+   "full": true
+  },
+  "2026-12-10": {
+   "breakfast": [
+    "Haşlanmış Yumurta",
+    "Salçalı Sosis",
+    "Sade Poğaça",
+    "Kaşar Peynir"
+   ],
+   "dinner": [
+    "Mercimek Çorba",
+    "Tavuk Sarma",
+    "Garnitürlü Yoğurtlu Makarna",
+    "Çoban Salata"
+   ],
+   "full": true
+  },
+  "2026-12-11": {
+   "breakfast": [
+    "Kaşarlı Omlet",
+    "Haşlanmış Patates",
+    "Simit",
+    "Beyaz Peynir"
+   ],
+   "dinner": [
+    [
+     "Ezogelin Çorba",
+     "Yayla Çorba"
+    ],
+    [
+     "Kadınbudu Köfte + Patates Püresi",
+     "Tavuk Sote",
+     "Mantar Sote"
+    ],
+    "Sebzeli Bulgur Pilavı",
+    [
+     "Ayran",
+     "Meyve Suyu"
+    ]
+   ],
+   "full": true
+  },
+  "2026-12-12": {
+   "breakfast": [
+    "Haşlanmış Yumurta",
+    "Yumurtasız Menemen",
+    [
+     "Peynirli",
+     "Ispanaklı Börek"
+    ],
+    "Krem Peynir"
+   ],
+   "dinner": [
+    [
+     "Mercimek Çorba",
+     "Ispanak Çorba"
+    ],
+    [
+     "Tavuk Baget Haşlama",
+     "Karışık Sebze Kızartması + Yoğurt"
+    ],
+    "Spagetti",
+    "Karışık Salata"
+   ],
+   "full": true
+  },
+  "2026-12-13": {
+   "breakfast": [
+    "Sucuklu Omlet",
+    "Patates Kroket",
+    "Mozaik Kek",
+    "Beyaz Peynir"
+   ],
+   "dinner": [
+    [
+     "Ezogelin Çorba",
+     "Sebze Çorba"
+    ],
+    [
+     "Orman Kebabı",
+     "Tavuk Tantuni + Tablacı Salatası",
+     "Etsiz Kuru Fasulye"
+    ],
+    "Şehriyeli Pirinç Pilavı",
+    "Çiğ Köfte"
+   ],
+   "full": true
+  },
+  "2026-12-14": {
+   "breakfast": [
+    "Haşlanmış Yumurta",
+    "Mevsim Sebzeleri Söğüş",
+    "Sade Poğaça",
+    "Kaşar Peynir"
+   ],
+   "dinner": [
+    [
+     "Mercimek Çorba",
+     "Toyga Çorba"
+    ],
+    [
+     "Kekiklim Tavuk",
+     "Karışık Sebze Mücver"
+    ],
+    "Köri Soslu Makarna",
+    "Karışık Salata"
+   ],
+   "full": true
+  },
+  "2026-12-15": {
+   "breakfast": [
+    "Sade Omlet",
+    "Patates Kızartması",
+    "Milföy Börek",
+    "Beyaz Peynir"
+   ],
+   "dinner": [
+    [
+     "Ezogelin Çorba",
+     "Arabaşı Çorba"
+    ],
+    [
+     "Karışık Musakka",
+     "Beşamel Soslu Mantarlı Oturtma"
+    ],
+    "Nohutlu Bulgur Pilavı",
+    "Kuru Cacık"
+   ],
+   "full": true
+  },
+  "2026-12-16": {
+   "breakfast": [
+    "Haşlanmış Yumurta",
+    "Sosis Kızartma",
+    "Simit",
+    "Yöresel Peynir"
+   ],
+   "dinner": [
+    [
+     "Mercimek Çorba",
+     "Tarhana Çorba"
+    ],
+    [
+     "Tavuklu Sultan Kebabı",
+     "Etsiz Fırın Güveç"
+    ],
+    "Şehriyeli Pirinç Pilavı",
+    "Aşure"
+   ],
+   "full": true
+  },
+  "2026-12-17": {
+   "breakfast": [
+    "Sucuklu Omlet",
+    "Patates Kızartması",
+    "Sade Poğaça",
+    "Yöresel Peynir"
+   ],
+   "dinner": [
+    [
+     "Ezogelin Çorba",
+     "Tarhana Çorba"
+    ],
+    [
+     "Tavuklu Sultan Kebabı",
+     "Yeşil Fasulye"
+    ],
+    "İç Pilav",
+    "Mehir"
+   ],
+   "full": true
+  },
+  "2026-12-18": {
+   "breakfast": [
+    "Sade Omlet",
+    "Patates Salatası",
+    "Simit",
+    "Krem Peynir"
+   ],
+   "dinner": [
+    [
+     "Mercimek Çorba",
+     "Arabaşı Çorba"
+    ],
+    [
+     "Orman Kebabı",
+     "Mevsim Türlü",
+     "Tavuk Döner"
+    ],
+    "Garnitürlü Yoğurtlu Makarna",
+    "Karışık Salata"
+   ],
+   "full": true
+  },
+  "2026-12-19": {
+   "breakfast": [
+    "Peynirli Omlet",
+    "Patates Kavurması",
+    "Çikolatalı Milföy Börek",
+    "Beyaz Peynir"
+   ],
+   "dinner": [
+    [
+     "Mercimek Çorba",
+     "Mısır Çorba"
+    ],
+    [
+     "Lahmacun",
+     "Yeşil Fasulye"
+    ],
+    "İç Pilav",
+    "Havuç Tarator"
+   ],
+   "full": true
+  },
+  "2026-12-20": {
+   "breakfast": [
+    "Menemen",
+    "Patates Kızartması",
+    [
+     "Peynirli",
+     "Ispanaklı Börek"
+    ],
+    "Yöresel Peynir"
+   ],
+   "dinner": [
+    [
+     "Mercimek Çorba",
+     "Cennet Çorba"
+    ],
+    [
+     "Kekiklim Tavuk + Elma Dilim Patates",
+     "Fırında Ispanak Graten"
+    ],
+    "Yoğurtlu Makarna",
+    "Cevizli Baklava"
+   ],
+   "full": true
+  },
+  "2026-12-21": {
+   "breakfast": [
+    "Haşlanmış Yumurta",
+    "Yumurtasız Menemen",
+    "Çikolatalı Milföy Börek",
+    "Krem Peynir"
+   ],
+   "dinner": [
+    [
+     "Ezogelin Çorba",
+     "Sebze Çorba"
+    ],
+    [
+     "Çoban Kavurma",
+     "Kaşarlı İmambayıldı",
+     "Tavuk Döner"
+    ],
+    "Sebzeli Bulgur Pilavı",
+    "Cacık"
+   ],
+   "full": true
+  },
+  "2026-12-22": {
+   "breakfast": [
+    "Kaşarlı Omlet",
+    "Sosis Kızartma",
+    "Pankek",
+    "Krem Peynir"
+   ],
+   "dinner": [
+    [
+     "Mercimek Çorba",
+     "Mısır Çorba"
+    ],
+    [
+     "Tavuk Çöpşiş + Sebze Garnitür",
+     "Etsiz Nohut Yemeği"
+    ],
+    "Şehriyeli Pirinç Pilavı",
+    "Mehir"
+   ],
+   "full": true
+  }
+ }
+}

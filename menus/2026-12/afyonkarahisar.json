@@ -1,7 +1,7 @@
 {
  "city": "afyonkarahisar",
  "month": "2026-12",
- "source": "kykyurtmenu.com",
+ "source": "kykyemek.net",
  "updated": "2026-12-16",
  "days": {
   "2026-12-01": {
@@ -128,14 +128,8 @@
     "Kaşar Peynir"
    ],
    "dinner": [
-    [
-     "Ezogelin Çorbası",
-     "Mısır Çorbası"
-    ],
-    [
-     "Fırında Sebzeli Tavuk Pirzola",
-     "Taze Fasulye"
-    ],
+    "Ezogelin Çorbası",
+    "Fırında Sebzeli Tavuk Pirzola",
     "Sebzeli Bulgur Pilavı",
     "Çikolatalı Kremalı Pasta"
    ],
@@ -152,22 +146,10 @@
     "Beyaz Peynir"
    ],
    "dinner": [
-    [
-     "Düğün Çorbası",
-     "Mercimek Çorbası"
-    ],
-    [
-     "Etsiz Nohut Yemeği",
-     "Kıymalı Kayseri Mantı"
-    ],
-    [
-     "Şehriyeli Pirinç Pilavı",
-     "Karışık Kızartma"
-    ],
-    [
-     "Yoğurt",
-     "Haşhaşlı Revani"
-    ]
+    "Düğün Çorbası",
+    "Etsiz Nohut Yemeği",
+    "Şehriyeli Pirinç Pilavı",
+    "Yoğurt"
    ],
    "full": true
   },
@@ -179,14 +161,8 @@
     "Ezine Peynir"
    ],
    "dinner": [
-    [
-     "Kaşarlı Domates Çorbası",
-     "Yoğurt Çorbası"
-    ],
-    [
-     "Tavuk Şiş",
-     "Karnabahar Graten"
-    ],
+    "Kaşarlı Domates Çorbası",
+    "Tavuk Şiş",
     "Yoğurtlu Makarna",
     "Acılı-Acısız Ezme"
    ],
@@ -200,14 +176,8 @@
     "Beyaz Peynir"
    ],
    "dinner": [
-    [
-     "Ezogelin Çorbası",
-     "Kremalı Mantar Çorbası"
-    ],
-    [
-     "Püreli Sebzeli Çoban Kavurma",
-     "Bezelye Yemeği"
-    ],
+    "Ezogelin Çorbası",
+    "Püreli Sebzeli Çoban Kavurma",
     "Tel Şehriyeli Bulgur Pilavı",
     "Triliçe"
    ],
@@ -221,19 +191,9 @@
     "Kaşar Peynir"
    ],
    "dinner": [
-    [
-     "Mercimek Çorbası",
-     "Toyga Çorbası"
-    ],
-    [
-     "Palamut",
-     "Biber",
-     "Kabak Dolma"
-    ],
-    [
-     "İrmik Helvası",
-     "Spagetti Napoliten"
-    ],
+    "Mercimek Çorbası",
+    "Palamut",
+    "İrmik Helvası",
     "Kaşık Salata"
    ],
    "full": true
@@ -373,25 +333,22 @@
   },
   "2026-12-17": {
    "breakfast": [
-    "Peynirli Omlet",
-    "Patates Salatası",
-    "Karışık Pizza",
-    "Labne Peynir"
+    "Menemen",
+    "Karışık Kızartma",
+    "Kakaolu Kek",
+    "İzmir Tulum"
    ],
    "dinner": [
     [
-     "Kaşarlı Domates Çorbası",
-     "Yayla Çorbası"
+     "Mercimek Çorba",
+     "Kremalı Mantar Çorba"
     ],
     [
-     "Hamburger",
-     "Türlü"
+     "Etsiz Nohut Yemeği",
+     "Yoğurtlu Karışık Kızartma"
     ],
-    [
-     "Patates Kızartması",
-     "Tel Şehriyeli Bulgur Pilavı"
-    ],
-    "Ayran"
+    "Fırın Makarna",
+    "Kaşık Salata"
    ],
    "full": true
   },

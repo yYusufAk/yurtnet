@@ -59,7 +59,7 @@ Uygulamanın istek gönderdiği adreslerin tamamı bunlardır:
 
 ## Yemek menüsü
 
-Menülerin resmî bir kaynağı yok. Uygulama menüleri bu deponun [menus/](menus/) klasöründen okur; `scripts/fetch_menus.py` onları haftada bir (GitHub Actions, pazartesi) gayriresmî [kykyurtmenu.com](https://kykyurtmenu.com) sitesinden günceller. Sitenin sahibiyseniz ve verinin burada durmasını istemiyorsanız bir issue açın, kaldırılır. APK içinde ayrıca Samsun'un bir kopyası vardır (`app/src/main/assets/menus/`).
+Menülerin resmî bir kaynağı yok. Uygulama menüleri bu deponun [menus/](menus/) klasöründen okur; `scripts/fetch_menus.py` onları GitHub Actions ile gayriresmî [kykyemek.net](https://kykyemek.net) ve [kykyurtmenu.com](https://kykyurtmenu.com) sitelerinden günceller. Sitenin sahibiyseniz ve verinin burada durmasını istemiyorsanız bir issue açın, kaldırılır. APK içinde ayrıca Samsun'un bir kopyası vardır (`app/src/main/assets/menus/`).
 
 ## Kaynaktan derleme
 
