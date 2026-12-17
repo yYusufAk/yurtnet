@@ -1,7 +1,7 @@
 {
  "city": "afyonkarahisar",
  "month": "2026-12",
- "updated": "2026-12-16",
+ "updated": "2026-12-17",
  "days": {
   "2026-12-01": {
    "breakfast": [
@@ -332,22 +332,25 @@
   },
   "2026-12-17": {
    "breakfast": [
-    "Menemen",
-    "Karışık Kızartma",
-    "Kakaolu Kek",
-    "İzmir Tulum"
+    "Peynirli Omlet",
+    "Patates Salatası",
+    "Karışık Pizza",
+    "Labne Peynir"
    ],
    "dinner": [
     [
-     "Mercimek Çorba",
-     "Kremalı Mantar Çorba"
+     "Kaşarlı Domates Çorbası",
+     "Yayla Çorbası"
     ],
     [
-     "Etsiz Nohut Yemeği",
-     "Yoğurtlu Karışık Kızartma"
+     "Hamburger",
+     "Türlü"
     ],
-    "Fırın Makarna",
-    "Kaşık Salata"
+    [
+     "Patates Kızartması",
+     "Tel Şehriyeli Bulgur Pilavı"
+    ],
+    "Ayran"
    ],
    "full": true
   },

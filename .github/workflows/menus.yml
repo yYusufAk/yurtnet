@@ -2,7 +2,7 @@ name: Menüleri güncelle
 
 on:
   schedule:
-    # Her gün 06:17 (Türkiye). Script yalnızca günü azalan illeri sorar (pazartesi hepsini), çoğu gün birkaç istektir.
+    # Her gün 06:17 (Türkiye). İl başına en çok bir iki istek.
     - cron: "17 3 * * *"
   workflow_dispatch:
     inputs:

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Updates the KYK dorm menus in <dir> (default: menus), from two unofficial websites.
 
-Usage: python scripts/fetch_menus.py [dir] [--cities ankara,samsun] [--skip-choices]
+Usage: python scripts/fetch_menus.py [dir] [--cities ankara,samsun]
 
 The two addresses are not kept in the repository. They come from the environment variables MENU_SOURCE_1 and
 MENU_SOURCE_2 (repository secrets in GitHub Actions), or for a local run from scripts/sources.local (git-ignored),
@@ -10,8 +10,9 @@ one `NAME=https://host` per line.
 - Source 1 has the whole month with all choices ("Düğün Çorba / Mahluta Çorba") on one page per city, for the cities
   in SOURCE_1_CITIES. A city is asked again on Mondays, or as soon as we are about to run out of days for it.
 - Source 2 covers the other cities it has. Its archive page (one request per city and month) gives every published
-  day with the first choice of each item; the other choices are on two pages per day, fetched for today and later
-  only, a limited number per run. Such a day is marked "full" and never requested again.
+  day with the first choice of each item, and is read every day, because a menu can change in the middle of a month.
+  A stored day that still has the same first choices is kept, with the other choices it may have; any other is
+  replaced. The site refuses robots on its day pages, the only place with the other choices, so they are not asked.
 
 Both are asked slowly. A 429 is waited out a few times, after that the run leaves the rest of that source for the
 next run. A file is rewritten only when its days changed. A city that could not be read keeps its old file, and a
@@ -58,13 +59,12 @@ erzincan erzurum eskisehir gaziantep giresun gumushane hakkari hatay igdir ispar
 karaman kars kastamonu kayseri kilis kirikkale kirklareli kirsehir kocaeli konya kutahya malatya manisa mardin mersin
 mugla mus nevsehir nigde ordu osmaniye rize sakarya samsun sanliurfa siirt sinop sivas sirnak tekirdag tokat trabzon
 tunceli usak van yalova yozgat zonguldak""".split())
-SOURCE_1_CITIES = set("""adana afyonkarahisar ankara antalya balikesir bolu burdur bursa canakkale denizli diyarbakir duzce
+SOURCE_1_CITIES = set("""ankara antalya balikesir bolu burdur bursa canakkale denizli diyarbakir duzce
 edirne erzincan erzurum eskisehir gaziantep isparta istanbul izmir kahramanmaras karabuk karaman kayseri kirklareli konya
-kutahya malatya mersin mugla nevsehir nigde rize sakarya samsun siirt sivas tokat trabzon usak yozgat""".split())
-MEALS = (("breakfast", "kahvalti", 0), ("dinner", "aksam", 1))
+kutahya malatya mersin mugla nevsehir nigde rize sakarya siirt sivas tokat trabzon usak yozgat""".split())
+MEALS = (("breakfast", "kahvalti"), ("dinner", "aksam"))
 DELAY = 4
 MAX_WAITS = 3
-MAX_DAY_FETCHES = 60  # per run; each is two requests
 waits_left = {}
 
 
@@ -110,7 +110,7 @@ def parse_net(page: str) -> dict:
         except ValueError:
             continue
         day = {}
-        for key, slug, _ in MEALS:
+        for key, slug in MEALS:
             found = re.search(rf'data-meal="{slug}".*?<ul class="kyk-dishes">(.*?)</ul>', section, flags=re.S)
             if not found:
                 continue
@@ -139,7 +139,7 @@ def parse_archive(page: str, month: str) -> dict:
         if len(lists) < 2 or not date.startswith(month + "-") or date in days:
             continue
         day = {}
-        for (key, _, _), ul in zip(MEALS, lists):
+        for (key, _), ul in zip(MEALS, lists):
             items = re.findall(r"<li[^>]*>(.*?)</li>", ul, flags=re.S)
             items = [html.unescape(re.sub(r"<[^>]+>", "", i)).strip() for i in items]
             items = [i for i in items if i]
@@ -150,31 +150,18 @@ def parse_archive(page: str, month: str) -> dict:
     return days
 
 
-def parse_meal(page: str, date: str, meal_type: int) -> list:
-    """Items of one meal from a day page of source 2; an item with several choices becomes a list."""
-    match = re.search(r'\\"item\\":(\{.*?\})', page)
-    if not match:
-        raise ValueError("no menu item in the page")
-    item = json.loads(json.loads('"' + match.group(1) + '"'))
-    if item.get("date") != date or item.get("mealType") != meal_type:
-        raise ValueError(f"page is for {item.get('date')} / meal {item.get('mealType')}")
-    meal = []
-    for key in ("first", "second", "third", "fourth", "fifth", "sixth"):
-        choices = [c.strip() for c in re.split(r"\s+/\s+", item.get(key) or "") if c.strip()]
-        if choices:
-            meal.append(choices[0] if len(choices) == 1 else choices)
-    if not meal:
-        raise ValueError("menu item is empty")
-    return meal
+def first_choices(day: dict) -> dict:
+    """The day as the archive page shows it, in a form where spelling details do not count as a change."""
+    return {
+        key: [re.sub(r"\W", "", (item[0] if isinstance(item, list) else item).lower()) for item in day.get(key, [])]
+        for key, _ in MEALS
+    }
 
 
-def full_day(city: str, date: str, archived: dict) -> dict:
-    day = {}
-    for key, slug, meal_type in MEALS:
-        if key in archived:
-            day[key] = parse_meal(get(f"{SECOND}/{city}/{slug}?date={date}"), date, meal_type)
-    day["full"] = True
-    return day
+def merge_archive(days: dict, found: dict) -> dict:
+    """Stored days updated from an archive page: a day whose menu changed is replaced, the rest stay as they are."""
+    changed = {date: day for date, day in found.items() if first_choices(day) != first_choices(days.get(date, {}))}
+    return {**days, **changed}
 
 
 def months_to_check(today: datetime.date) -> list:
@@ -258,47 +245,17 @@ def archives(root: Path, cities: list, today: datetime.date) -> list:
                 continue
             if not found:
                 continue
-            days = read_days(path)
-            for date, day in found.items():
-                if not days.get(date, {}).get("full"):
-                    days[date] = day
+            days = merge_archive(read_days(path), found)
             write_month(root, city, month, days, today)
             parts.append(f"{month}: {len(days)} days")
         print(f"[source 2: {number}/{len(cities)}] {city}: {'; '.join(parts) or 'nothing read'}", flush=True)
     return errors
 
 
-def choices(root: Path, cities: list, today: datetime.date) -> None:
-    todo = []
-    for first, _ in months_to_check(today):
-        month = f"{first:%Y-%m}"
-        for city in cities:
-            for date, day in read_days(root / month / f"{city}.json").items():
-                if date >= today.isoformat() and not day.get("full"):
-                    todo.append((date, city, month))
-    todo.sort()
-    print(f"days still without choices: {len(todo)}, fetching at most {MAX_DAY_FETCHES}", flush=True)
-    failures = 0
-    for date, city, month in todo[:MAX_DAY_FETCHES]:
-        days = read_days(root / month / f"{city}.json")
-        try:
-            days[date] = full_day(city, date, days[date])
-        except (OSError, ValueError) as error:
-            failures += 1
-            print(f"  {city} {date}: only first choices ({error})", flush=True)
-            if failures >= 10:
-                print("::warning::day pages keep failing; the site may have changed")
-                return
-            continue
-        failures = 0
-        write_month(root, city, month, days, today)
-
-
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("dir", nargs="?", default="menus", type=Path)
     parser.add_argument("--cities", default="")
-    parser.add_argument("--skip-choices", action="store_true", help="no day pages from source 2")
     args = parser.parse_args()
 
     global FIRST, SECOND
@@ -324,11 +281,7 @@ def main() -> None:
             month = f"{today:%Y-%m}"
             # Fewest days first: if the site cuts us off, the next run continues with the rest.
             cities = sorted(listed, key=lambda c: (len(read_days(args.dir / month / f"{c}.json")), c))
-            behind = [c for c in cities if args.cities or today.weekday() == 0
-                      or max(read_days(args.dir / month / f"{c}.json"), default="") < (today + datetime.timedelta(days=3)).isoformat()]
-            archives(args.dir, behind, today)
-            if not args.skip_choices:
-                choices(args.dir, cities, today)
+            archives(args.dir, cities, today)
         except RateLimited:
             print("::warning::source 2 keeps answering 429; the rest comes with the next run")
         except OSError as error:
