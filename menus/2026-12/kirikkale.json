@@ -235,11 +235,21 @@
     "Labne Peynir"
    ],
    "dinner": [
-    "Süzme Mercimek Çorba",
-    "Hamburger Menü + Patates Kızartma",
+    [
+     "Süzme Mercimek Çorba",
+     "Mengen Çorba"
+    ],
+    [
+     "Hamburger Menü + Patates Kızartma",
+     "Taze Fasulye Yemeği"
+    ],
     "Napoliten Soslu Makarna",
-    "Ayran"
-   ]
+    [
+     "Ayran",
+     "Meyve Suyu"
+    ]
+   ],
+   "full": true
   },
   "2026-12-18": {
    "breakfast": [

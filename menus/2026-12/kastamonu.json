@@ -235,11 +235,19 @@
     "Labne Peynir"
    ],
    "dinner": [
-    "Mercimek Çorbası",
-    "Kaşarlı Köfte",
+    [
+     "Mercimek Çorbası",
+     "Sebze Çorbası"
+    ],
+    [
+     "Kaşarlı Köfte",
+     "Fırında Yayla Soslu Tavuk",
+     "Bezelye Yemeği"
+    ],
     "Pirinç Pilavı",
     "Ayran"
-   ]
+   ],
+   "full": true
   },
   "2026-12-18": {
    "breakfast": [

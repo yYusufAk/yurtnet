@@ -1,7 +1,7 @@
 {
  "city": "elazig",
  "month": "2026-12",
- "updated": "2026-12-16",
+ "updated": "2026-12-17",
  "days": {
   "2026-12-02": {
    "breakfast": [
@@ -221,11 +221,19 @@
     "Labne Peynir"
    ],
    "dinner": [
-    "Ezogelin Çorbası",
-    "Çiftlik Köfte",
+    [
+     "Ezogelin Çorbası",
+     "Tutmaç Çorbası"
+    ],
+    [
+     "Çiftlik Köfte",
+     "Tavuk Kavurma",
+     "Sebze Graten"
+    ],
     "Şehriyeli Pirinç Pilavı",
     "Ayran"
-   ]
+   ],
+   "full": true
   },
   "2026-12-18": {
    "breakfast": [

@@ -235,11 +235,22 @@
     "Labne Peynir"
    ],
    "dinner": [
-    "Sebze Çorba",
-    "Et Burger",
-    "Patates Kızartması",
+    [
+     "Sebze Çorba",
+     "Şehriye Çorba"
+    ],
+    [
+     "Et Burger",
+     "Tavuk Burger",
+     "Nohut Yemeği"
+    ],
+    [
+     "Patates Kızartması",
+     "Şehriyeli Pirinç Pilavı"
+    ],
     "Ayran"
-   ]
+   ],
+   "full": true
   },
   "2026-12-18": {
    "breakfast": [

@@ -1,7 +1,7 @@
 {
  "city": "hatay",
  "month": "2026-12",
- "updated": "2026-12-16",
+ "updated": "2026-12-17",
  "days": {
   "2026-12-01": {
    "breakfast": [
@@ -229,17 +229,24 @@
   },
   "2026-12-17": {
    "breakfast": [
-    "Haşlanmış Yumurta",
-    "Haşlanmış Patates",
-    "Peynirli",
-    "Çörek Otlu Sepet Peynir"
+    "Peynirli Omlet",
+    "Patates Salatası",
+    "Karışık Pizza",
+    "Labne Peynir"
    ],
    "dinner": [
-    "Ezogelin Çorbası",
-    "Tavuk Çökertme",
-    "Mısırlı Pirinç Pilavı",
-    "Kaşık Salata"
-   ]
+    [
+     "Yayla Çorbası",
+     "Erişteli Yeşil Mercimek Çorbası"
+    ],
+    [
+     "Şiş Köfte",
+     "Bamya Yemeği"
+    ],
+    "Bulgur Pilavı",
+    "Ayran"
+   ],
+   "full": true
   },
   "2026-12-18": {
    "breakfast": [

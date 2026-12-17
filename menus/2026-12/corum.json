@@ -1,7 +1,7 @@
 {
  "city": "corum",
  "month": "2026-12",
- "updated": "2026-12-16",
+ "updated": "2026-12-17",
  "days": {
   "2026-12-01": {
    "breakfast": [
@@ -229,17 +229,24 @@
   },
   "2026-12-17": {
    "breakfast": [
-    "Sucuklu Omlet",
-    "Patates Kızartması",
-    "Pankek",
-    "Kaşar Peynir"
+    "Peynirli Omlet",
+    "Patates Salatası",
+    "Karışık Pizza",
+    "Labne Peynir"
    ],
    "dinner": [
-    "Ezogelin Çorba",
-    "Beğendili Tavuk Külbastı",
-    "Patates Kızartması",
-    "Ayran"
-   ]
+    [
+     "Tarhana Çorba",
+     "Mantar Çorba"
+    ],
+    [
+     "Köfte İskender",
+     "Pırasa Yemeği"
+    ],
+    "Sebzeli Pirinç Pilavı",
+    "Pembe Sultan"
+   ],
+   "full": true
   },
   "2026-12-18": {
    "breakfast": [
