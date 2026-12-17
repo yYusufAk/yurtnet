@@ -2,8 +2,8 @@ name: Menüleri güncelle
 
 on:
   schedule:
-    # Her gün 06:17 (Türkiye). İl başına en çok bir iki istek.
-    - cron: "17 3 * * *"
+    # Günde dört kez (Türkiye 00:17, 06:17, 12:17, 18:17): site bir seferde on kadar il verip kesiyor, kalanlar sonraki çalışmaya kalır.
+    - cron: "17 3,9,15,21 * * *"
   workflow_dispatch:
     inputs:
       cities:
@@ -20,7 +20,7 @@ concurrency:
 jobs:
   update:
     runs-on: ubuntu-latest
-    timeout-minutes: 300
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5

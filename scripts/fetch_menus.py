@@ -14,8 +14,10 @@ one `NAME=https://host` per line.
   A stored day that still has the same first choices is kept, with the other choices it may have; any other is
   replaced. The site refuses robots on its day pages, the only place with the other choices, so they are not asked.
 
-Both are asked slowly. A 429 is waited out a few times, after that the run leaves the rest of that source for the
-next run. A file is rewritten only when its days changed. A city that could not be read keeps its old file, and a
+Both are asked slowly. Source 2 answers 429 after about a dozen requests and waiting half an hour does not help, so
+a 429 ends that source for this run. The workflow runs several times a day; checked.json remembers when each city of
+source 2 was last read, and a run takes the ones not read for the longest time and none twice a day.
+A file is rewritten only when its days changed. A city that could not be read keeps its old file, and a
 file with "manual": true (a menu contributed by hand) is never touched.
 """
 
@@ -64,8 +66,6 @@ edirne erzincan erzurum eskisehir gaziantep isparta istanbul izmir kahramanmaras
 kutahya malatya mersin mugla nevsehir nigde rize sakarya siirt sivas tokat trabzon usak yozgat""".split())
 MEALS = (("breakfast", "kahvalti"), ("dinner", "aksam"))
 DELAY = 4
-MAX_WAITS = 3
-waits_left = {}
 
 
 class RateLimited(Exception):
@@ -73,24 +73,15 @@ class RateLimited(Exception):
 
 
 def get(url: str) -> str:
-    host = urllib.parse.urlsplit(url).hostname
-    label = "source 1" if url.startswith(FIRST) else "source 2"
-    while True:
-        time.sleep(DELAY)
-        request = urllib.request.Request(url, headers={"User-Agent": "YurtNet menu fetcher"})
-        try:
-            with urllib.request.urlopen(request, timeout=30) as response:
-                return response.read().decode("utf-8")
-        except urllib.error.HTTPError as error:
-            if error.code != 429:
-                raise
-            if waits_left.setdefault(host, MAX_WAITS) == 0:
-                raise RateLimited(host) from None
-            waits_left[host] -= 1
-            asked = error.headers.get("Retry-After", "")
-            seconds = min(int(asked), 900) if asked.isdigit() else 600
-            print(f"  429 from {label}, waiting {seconds} s", flush=True)
-            time.sleep(seconds)
+    time.sleep(DELAY)
+    request = urllib.request.Request(url, headers={"User-Agent": "YurtNet menu fetcher"})
+    try:
+        with urllib.request.urlopen(request, timeout=30) as response:
+            return response.read().decode("utf-8")
+    except urllib.error.HTTPError as error:
+        if error.code == 429:
+            raise RateLimited from None
+        raise
 
 
 def month_number(name: str) -> int:
@@ -166,11 +157,19 @@ def merge_archive(days: dict, found: dict) -> dict:
 
 def months_to_check(today: datetime.date) -> list:
     first = today.replace(day=1)
-    previous = (first - datetime.timedelta(days=1)).replace(day=1)
-    months = [(previous, False), (first, True)]
-    if today.day >= 20:  # next month is not published earlier; asking would waste the rate limit
-        months.append(((first + datetime.timedelta(days=32)).replace(day=1), True))
-    return months
+    if today.day < 20:  # next month is not published earlier; asking would waste the rate limit
+        return [first]
+    return [first, (first + datetime.timedelta(days=32)).replace(day=1)]
+
+
+def read_checked(root: Path) -> dict:
+    path = root / "checked.json"
+    return json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
+
+
+def mark_checked(root: Path, city: str, today: datetime.date) -> None:
+    checked = {**read_checked(root), city: today.isoformat()}
+    (root / "checked.json").write_text(json.dumps(checked, indent=1, sort_keys=True) + "\n", encoding="utf-8", newline="\n")
 
 
 def read_days(path: Path) -> dict:
@@ -225,31 +224,26 @@ def from_net(root: Path, cities: list, today: datetime.date) -> list:
     return errors
 
 
-def archives(root: Path, cities: list, today: datetime.date) -> list:
-    errors = []
+def archives(root: Path, cities: list, today: datetime.date) -> None:
     for number, city in enumerate(cities, 1):
         parts = []
-        for first, create in months_to_check(today):
+        failed = False
+        for first in months_to_check(today):
             month = f"{first:%Y-%m}"
-            path = root / month / f"{city}.json"
-            if not path.exists() and not create:
-                continue
             try:
                 found = parse_archive(get(f"{SECOND}/{city}/arsiv/{MONTHS[first.month - 1]}-{first.year}"), month)
-            except urllib.error.HTTPError as error:
-                if error.code != 404:
-                    errors.append(f"{city} {month}: {error}")
-                continue
             except (OSError, ValueError) as error:
-                errors.append(f"{city} {month}: {error}")
+                if getattr(error, "code", None) != 404:  # 404: that month is not published
+                    failed = True
+                    parts.append(f"{month}: error ({error})")
                 continue
-            if not found:
-                continue
-            days = merge_archive(read_days(path), found)
-            write_month(root, city, month, days, today)
-            parts.append(f"{month}: {len(days)} days")
-        print(f"[source 2: {number}/{len(cities)}] {city}: {'; '.join(parts) or 'nothing read'}", flush=True)
-    return errors
+            if found:
+                days = merge_archive(read_days(root / month / f"{city}.json"), found)
+                write_month(root, city, month, days, today)
+                parts.append(f"{month}: {len(days)} days")
+        if not failed:
+            mark_checked(root, city, today)
+        print(f"[source 2: {number}/{len(cities)}] {city}: {'; '.join(parts) or 'nothing published'}", flush=True)
 
 
 def main() -> None:
@@ -274,16 +268,18 @@ def main() -> None:
     except RateLimited:
         print("::warning::source 1 keeps answering 429; the rest comes with the next run")
 
-    others = CITIES - SOURCE_1_CITIES
-    if wanted & others:
+    checked = read_checked(args.dir)
+    others = sorted(
+        (c for c in (CITIES - SOURCE_1_CITIES) & wanted if args.cities or checked.get(c, "") < today.isoformat()),
+        key=lambda c: (checked.get(c, ""), c),
+    )
+    print(f"source 2: {len(others)} cities not read today", flush=True)
+    if others:
         try:
-            listed = set(re.findall(re.escape(urllib.parse.urlsplit(SECOND).hostname) + r"/([a-z]+)/arsiv/", get(SECOND + "/sitemap.xml"))) & others & wanted
-            month = f"{today:%Y-%m}"
-            # Fewest days first: if the site cuts us off, the next run continues with the rest.
-            cities = sorted(listed, key=lambda c: (len(read_days(args.dir / month / f"{c}.json")), c))
-            archives(args.dir, cities, today)
+            listed = set(re.findall(re.escape(urllib.parse.urlsplit(SECOND).hostname) + r"/([a-z]+)/arsiv/", get(SECOND + "/sitemap.xml")))
+            archives(args.dir, [c for c in others if c in listed], today)
         except RateLimited:
-            print("::warning::source 2 keeps answering 429; the rest comes with the next run")
+            print("source 2 answers 429; the rest comes with the next run", flush=True)
         except OSError as error:
             failed.append(f"source 2: {error}")
 
