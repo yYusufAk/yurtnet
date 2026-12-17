@@ -251,72 +251,72 @@
   },
   "2026-12-18": {
    "breakfast": [
-    "Menemen",
-    "Patates Kroket",
-    "Simit",
-    "Krem Peynir"
+    "Haşlanmış Yumurta",
+    "Karışık Kızartma",
+    "Dere Otlu Poğaça",
+    "Beyaz Peynir"
    ],
    "dinner": [
     "Ezogelin Çorba",
-    "Tavuk Hamburger",
-    "Soslu Makarna",
-    "Ayran"
+    "Kuru Fasülye Yemeği",
+    "Şehriyeli Pirinç Pilavı",
+    "Baklava"
    ]
   },
   "2026-12-19": {
    "breakfast": [
-    "Kaşarlı Omlet",
-    "Patates Kroket",
+    "Haşlanmış Yumurta",
+    "Patates Kavurması",
     "Sade Poğaça",
-    "Labne Peynir"
+    "Beyaz Peynir"
    ],
    "dinner": [
-    "Mercimek Çorba",
-    "Orman Kebabı",
-    "Salçalı Makarna",
-    "Kaşık Salata"
+    "Ezogelin Çorba",
+    "Akçaabat Köfte",
+    "Pirinç Pilavı",
+    "Karışık Salata"
    ]
   },
   "2026-12-20": {
    "breakfast": [
-    "Kaşarlı Omlet",
+    "Menemen",
     "Patates Kızartması",
-    "Dere Otlu Poğaça",
+    "Zeytinli",
+    "Dil Peyniri"
+   ],
+   "dinner": [
+    "Mercimek Çorba",
+    "Tavuk Tantuni",
+    "Mısırlı Pirinç Pilavı",
+    "Baklava"
+   ]
+  },
+  "2026-12-21": {
+   "breakfast": [
+    "Haşlanmış Yumurta",
+    "Sosis Kızartma",
+    "Peynirli",
+    "Beyaz Peynir"
+   ],
+   "dinner": [
+    "Ezogelin Çorba",
+    "Köri Soslu Tavuk",
+    "Şehriyeli Bulgur Pilavı",
+    "Çoban Salata"
+   ]
+  },
+  "2026-12-22": {
+   "breakfast": [
+    "Sade Omlet",
+    "Pişi",
+    "Çikolatalı Milföy Börek",
     "Örgü Peynir"
    ],
    "dinner": [
     "Mercimek Çorba",
     "Nohut Yemeği",
-    "Fırın Makarna",
-    "Gavurdağı Salata"
-   ]
-  },
-  "2026-12-21": {
-   "breakfast": [
-    "Sade Omlet",
-    "Pişi",
-    "Simit",
-    "Örgü Peynir"
-   ],
-   "dinner": [
-    "Ezogelin Çorba",
-    "Tavuk Tantuni",
-    "Şehriyeli Pirinç Pilavı",
-    "Gavurdağı Salata"
-   ]
-  },
-  "2026-12-22": {
-   "breakfast": [
-    "Sucuklu Omlet",
-    "Sosis Kızartma",
-    "Simit",
-    "Misket Peynir"
-   ],
-   "dinner": [
-    "Ezogelin Çorba",
-    "Et Fajita",
-    "Pirinç Pilavı",
-    "Ayran"
+    "Salçalı Makarna",
+    "Tarator"
    ]
   }
  }
