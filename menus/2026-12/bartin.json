@@ -1,7 +1,7 @@
 {
  "city": "bartin",
  "month": "2026-12",
- "updated": "2026-12-16",
+ "updated": "2026-12-17",
  "days": {
   "2026-12-01": {
    "breakfast": [
@@ -235,11 +235,19 @@
     "Labne Peynir"
    ],
    "dinner": [
-    "Mercimek Çorba",
-    "Et Hamburger",
+    [
+     "Mercimek Çorba",
+     "Tarhana Çorba"
+    ],
+    [
+     "Et Hamburger",
+     "Tavuk Hamburger",
+     "Lahana Sarma"
+    ],
     "Patates Kızartması",
     "Ayran"
-   ]
+   ],
+   "full": true
   },
   "2026-12-18": {
    "breakfast": [

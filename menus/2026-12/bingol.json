@@ -1,7 +1,7 @@
 {
  "city": "bingol",
  "month": "2026-12",
- "updated": "2026-12-16",
+ "updated": "2026-12-17",
  "days": {
   "2026-12-01": {
    "breakfast": [
@@ -233,11 +233,19 @@
     "Labne Peynir"
    ],
    "dinner": [
-    "Yayla Çorba",
-    "Soslu Izgara Köfte",
+    [
+     "Yayla Çorba",
+     "Şehriye Çorba"
+    ],
+    [
+     "Soslu Izgara Köfte",
+     "Tavuk Sote",
+     "Bezelye Yemeği"
+    ],
     "Tereyağlı Bulgur Pilavı",
     "Ayran"
-   ]
+   ],
+   "full": true
   },
   "2026-12-18": {
    "breakfast": [

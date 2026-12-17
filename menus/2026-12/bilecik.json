@@ -1,7 +1,7 @@
 {
  "city": "bilecik",
  "month": "2026-12",
- "updated": "2026-12-16",
+ "updated": "2026-12-17",
  "days": {
   "2026-12-01": {
    "breakfast": [
@@ -235,11 +235,19 @@
     "Labne Peynir"
    ],
    "dinner": [
-    "Mercimek Çorba",
-    "Şiş Köfte",
+    [
+     "Mercimek Çorba",
+     "Köz Biber Çorba"
+    ],
+    [
+     "Şiş Köfte",
+     "Tavuk Şiş",
+     "Taze Fasülye Yemeği"
+    ],
     "Şehriyeli Pirinç Pilavı",
     "Ayran"
-   ]
+   ],
+   "full": true
   },
   "2026-12-18": {
    "breakfast": [
