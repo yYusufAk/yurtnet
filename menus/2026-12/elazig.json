@@ -1,7 +1,7 @@
 {
  "city": "elazig",
  "month": "2026-12",
- "updated": "2026-12-17",
+ "updated": "2026-12-18",
  "days": {
   "2026-12-02": {
    "breakfast": [
@@ -251,16 +251,16 @@
   },
   "2026-12-19": {
    "breakfast": [
-    "Haşlanmış Yumurta",
-    "Patates Kızartması",
-    "Peynirli Börek",
-    "Krem Peynir"
+    "Sucuklu Omlet",
+    "Sosis Kızartma",
+    "Peynirli",
+    "Kaşar Peyniri"
    ],
    "dinner": [
-    "Süzme Çorba",
-    "Ekmek Arası Köfte",
-    "Erişte Pilav",
-    "Cacık"
+    "Ezogelin Çorbası",
+    "Tavuk Tantuni",
+    "Soslu Makarna",
+    "Ayran"
    ]
   },
   "2026-12-20": {

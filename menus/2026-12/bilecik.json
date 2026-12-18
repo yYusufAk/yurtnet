@@ -1,7 +1,7 @@
 {
  "city": "bilecik",
  "month": "2026-12",
- "updated": "2026-12-17",
+ "updated": "2026-12-18",
  "days": {
   "2026-12-01": {
    "breakfast": [
@@ -251,44 +251,44 @@
   },
   "2026-12-18": {
    "breakfast": [
-    "Sucuklu Omlet",
-    "Patates Kavurması",
-    "Simit",
-    "Krem Peynir"
+    "Haşlanmış Yumurta",
+    "Karışık Kızartma",
+    "Dere Otlu Poğaça",
+    "Beyaz Peynir"
    ],
    "dinner": [
-    "Mercimek Çorba",
-    "Tavuk Izgara",
-    "Köri Soslu Makarna",
-    "Cevizli Kadayıf"
+    "Ezogelin Çorba",
+    "Etsiz Nohut Yemeği",
+    "Salçalı Bulgur Pilavı",
+    "Fıstıklı Baklava"
    ]
   },
   "2026-12-19": {
    "breakfast": [
-    "Menemen",
-    "Patates Salatası",
-    "Çikolatalı Milföy Börek",
-    "Beyaz Peynir"
+    "Haşlanmış Yumurta",
+    "Patates Kroket",
+    "Zeytinli",
+    "Misket Peyniri"
    ],
    "dinner": [
-    "Mercimek Çorba",
-    "Şiş Köfte",
-    "Pirinç Pilavı",
+    "Şehriye Çorba",
+    "Et Çökertme Kebabı",
+    "Şehriyeli Bulgur Pilavı",
     "Çiğköfte"
    ]
   },
   "2026-12-20": {
    "breakfast": [
     "Menemen",
-    "Pişi",
-    "Simit",
+    "Patates Kızartması",
+    "Çikolatalı Milföy Börek",
     "Krem Peynir"
    ],
    "dinner": [
-    "Ezogelin Çorbası",
-    "Etsiz Kuru Fasülye",
-    "Şehriyeli Bulgur Pilavı",
-    "Çiğköfte"
+    "Ezogelin Çorba",
+    "Tavuk Dürüm + Elma Dilim Patates",
+    "Sebzeli Bulgur Pilavı",
+    "Karışık Salata"
    ]
   },
   "2026-12-21": {
@@ -299,23 +299,23 @@
     "Misket Peynir"
    ],
    "dinner": [
-    "Mercimek Çorba",
-    "Şinitzel + Patates Salatası",
-    "Köri Soslu Makarna",
-    "Kaşık Salata"
+    "Mercimek Çorbası",
+    "Etsiz Kuru Fasülye",
+    "Sade Makarna",
+    "Pembe Sultan"
    ]
   },
   "2026-12-22": {
    "breakfast": [
     "Sade Omlet",
-    "Pişi",
-    "Simit",
-    "Misket Peyniri"
+    "Patates Salatası",
+    "Sade Poğaça",
+    "Labne Peynir"
    ],
    "dinner": [
-    "Ezogelin Çorba",
-    "Tavuk Külbastı",
-    "Salçalı Bulgur Pilavı",
+    "Şehriye Çorba",
+    "Sini Kebap",
+    "Köri Soslu Makarna",
     "Kaşık Salata"
    ]
   }

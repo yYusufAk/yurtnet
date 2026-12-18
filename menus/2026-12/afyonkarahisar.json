@@ -1,7 +1,7 @@
 {
  "city": "afyonkarahisar",
  "month": "2026-12",
- "updated": "2026-12-17",
+ "updated": "2026-12-18",
  "days": {
   "2026-12-01": {
    "breakfast": [
@@ -370,16 +370,16 @@
   },
   "2026-12-19": {
    "breakfast": [
-    "Haşlanmış Yumurta",
-    "Patates Kroket",
-    "Zeytinli Açma",
-    "Beyaz Peynir"
+    "Sucuklu Omlet",
+    "Sütlü Biber Kızartması",
+    "Peynirli",
+    "Kaşar Peynir"
    ],
    "dinner": [
-    "Salçalı Şehriye Çorba",
-    "Kuşbaşılı Patlıcan Kebap",
-    "Fırın Makarna",
-    "Ayran"
+    "Mercimek Çorbası",
+    "Tavuk Izgara",
+    "Salçalı Makarna",
+    "Havuçlu Tarator"
    ]
   },
   "2026-12-20": {

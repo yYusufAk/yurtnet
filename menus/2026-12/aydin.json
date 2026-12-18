@@ -1,7 +1,7 @@
 {
  "city": "aydin",
  "month": "2026-12",
- "updated": "2026-12-17",
+ "updated": "2026-12-18",
  "days": {
   "2026-12-01": {
    "breakfast": [
@@ -253,71 +253,71 @@
   },
   "2026-12-18": {
    "breakfast": [
-    "Peynirli Omlet",
-    "Patates Kızartması",
-    "Peynirli",
-    "Krem Peynir"
+    "Haşlanmış Yumurta",
+    "Karışık Kızartma",
+    "Dere Otlu Poğaça",
+    "Beyaz Peynir"
    ],
    "dinner": [
-    "Yayla Çorba",
-    "Sebzeli Köfte",
-    "Salçalı Makarna",
-    "Kaşık Salata"
+    "Mercimek",
+    "Kurufasulye",
+    "Bulgur Pilavı",
+    "Cevizli Baklava"
    ]
   },
   "2026-12-19": {
    "breakfast": [
-    "Menemen",
-    "Sosis Kızartma",
-    "Çikolatalı Milföy Börek",
-    "Krem Peynir"
-   ],
-   "dinner": [
-    "Ezogelin Çorba",
-    "Et Tantuni",
-    "Salçalı Makarna",
-    "Kaşık Salata"
-   ]
-  },
-  "2026-12-20": {
-   "breakfast": [
-    "Peynirli Omlet",
-    "Peynirli Börek",
-    "Zeytinli",
-    "Kaşar Peynir"
-   ],
-   "dinner": [
-    "Mercimek Çorbası",
-    "Sebzeli Köfte",
-    "Salçalı Bulgur Pilavı",
-    "Cacık"
-   ]
-  },
-  "2026-12-21": {
-   "breakfast": [
-    "Menemen",
-    "Sosis Kızartma",
-    "Dere Otlu Poğaça",
+    "Haşlanmış Yumurta",
+    "Patates Kroket",
+    "Sade Poğaça",
     "Tulum Peynir"
    ],
    "dinner": [
     "Yayla Çorba",
-    "Palamut",
+    "Hamburger",
     "Şehriyeli Pirinç Pilavı",
-    "Karışık Salata"
+    "Cacık"
+   ]
+  },
+  "2026-12-20": {
+   "breakfast": [
+    "Menemen",
+    "Patates Kızartması",
+    "Zeytinli",
+    "Krem Peynir"
+   ],
+   "dinner": [
+    "Ezogelin Çorbası",
+    "Çökertme Kebabı",
+    "Makarna",
+    "Yoğurt"
+   ]
+  },
+  "2026-12-21": {
+   "breakfast": [
+    "Haşlanmış Yumurta",
+    "Peynirli Börek",
+    "Pankek",
+    "Labne Peynir"
+   ],
+   "dinner": [
+    "Mercimek Çorbası",
+    "Köfte Ekmek",
+    "Sebzeli Makarna",
+    "Çoban Salata"
    ]
   },
   "2026-12-22": {
    "breakfast": [
-    "Peynirli Omlet",
+    "Sade Omlet",
     "Sosis Kızartma",
-    "Zeytinli",
-    "Kaşar Peynir"
+    "Simit",
+    "Çeçil Peynir"
    ],
    "dinner": [
-    "Yayla Çorba",
-    "Tavuk Baget",
-    "Sebzeli Pirinç Pilavı",
+    "Ezogelin Çorba",
+    "Tavuk Şinitzel",
+    "Şehriyeli Bulgur Pilavı",
     "Ayran"
    ]
   }

@@ -1,7 +1,7 @@
 {
  "city": "adana",
  "month": "2026-12",
- "updated": "2026-12-17",
+ "updated": "2026-12-18",
  "days": {
   "2026-12-01": {
    "breakfast": [
@@ -399,16 +399,16 @@
   },
   "2026-12-19": {
    "breakfast": [
-    "Haşlanmış Yumurta",
-    "Mevsim Sebze Söğüş",
-    "Pişi",
-    "Beyaz Peynir"
+    "Sucuklu Omlet",
+    "Krep + Bal",
+    "Peynirli",
+    "Kaşar Peynir"
    ],
    "dinner": [
-    "Ezogelin Çorba",
-    "Fırın Tavuk Izgara + Elma Dilim Patates",
-    "Salçalı Makarna",
-    "Ege Salata"
+    "Şehriye Çorba",
+    "Çıtır Parmak Tavuk + Elma Dilim Patates",
+    "Domates Soslu Makarna",
+    "Patlıcan Ezme"
    ]
   },
   "2026-12-20": {

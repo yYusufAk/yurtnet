@@ -1,7 +1,7 @@
 {
  "city": "samsun",
  "month": "2026-12",
- "updated": "2026-12-17",
+ "updated": "2026-12-18",
  "days": {
   "2026-12-01": {
    "breakfast": [
@@ -369,16 +369,16 @@
   },
   "2026-12-19": {
    "breakfast": [
-    "Haşlanmış Yumurta",
-    "Patates Kroket",
-    "Çikolatalı Milföy Börek",
-    "Örgü Peynir"
+    "Sucuklu Omlet",
+    "Cızlama",
+    "Peynirli",
+    "Kaşar Peynir"
    ],
    "dinner": [
-    "Ezogelin Çorba",
-    "Köri Soslu Tavuk",
-    "Tereyağlı Erişte",
-    "Çoban Salata"
+    "Domates Çorba",
+    "Tavuk Fajita + Lavaş",
+    "Makarna + Sos",
+    "Pembe Sultan"
    ]
   },
   "2026-12-20": {
