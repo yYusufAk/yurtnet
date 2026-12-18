@@ -1,7 +1,7 @@
 {
  "city": "zonguldak",
  "month": "2026-12",
- "updated": "2026-12-16",
+ "updated": "2026-12-18",
  "days": {
   "2026-12-01": {
    "breakfast": [
@@ -258,30 +258,17 @@
   },
   "2026-12-18": {
    "breakfast": [
-    "Kaşarlı Omlet",
-    "Patates Salatası",
-    [
-     "Peynirli",
-     "Ispanaklı Börek"
-    ],
-    "Kaşar Peyniri"
+    "Haşlanmış Yumurta",
+    "Karışık Kızartma",
+    "Dere Otlu Poğaça",
+    "Beyaz Peynir"
    ],
    "dinner": [
-    [
-     "Ezogelin Çorbası",
-     "Toyga Çorba"
-    ],
-    [
-     "Tavuk Pirzola",
-     "Taze Fasulye Yemeği"
-    ],
-    "Mantı Makarna",
-    [
-     "Ayran",
-     "Meyve Suyu"
-    ]
-   ],
-   "full": true
+    "Tarhana",
+    "Kuru Fasulye Yemeği",
+    "Pirinç Pilavı",
+    "Baklava - Kadayıf"
+   ]
   },
   "2026-12-19": {
    "breakfast": [

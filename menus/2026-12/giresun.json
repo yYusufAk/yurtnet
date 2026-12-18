@@ -1,7 +1,7 @@
 {
  "city": "giresun",
  "month": "2026-12",
- "updated": "2026-12-17",
+ "updated": "2026-12-18",
  "days": {
   "2026-12-01": {
    "breakfast": [
@@ -251,72 +251,72 @@
   },
   "2026-12-18": {
    "breakfast": [
-    "Peynirli Omlet",
-    "Patates Salatası",
-    "Pankek",
-    "Labne Peynir"
+    "Haşlanmış Yumurta",
+    "Karışık Kızartma",
+    "Dere Otlu Poğaça",
+    "Beyaz Peynir"
    ],
    "dinner": [
-    "Mercimek Çorba",
-    "Etsiz Kuru Fasulye Yemeği",
-    "Salçalı Makarna",
-    "Bahçe Salata"
+    "Ezogelin Çorba",
+    "Etli Nohut Yemeği",
+    "Pirinç Pilavı",
+    "Kadayıf"
    ]
   },
   "2026-12-19": {
    "breakfast": [
     "Haşlanmış Yumurta",
     "Pişi",
-    "Dere Otlu Poğaça",
-    "Yöresel Peynir"
+    "Milföy Börek",
+    "Labne Peynir"
    ],
    "dinner": [
-    "Ezogelin Çorba",
-    "Tavuk Fajita",
-    "Tereyağlı Bulgur Pilavı",
-    "Triliçe"
+    "Mercimek Çorba",
+    "Tavuk Burger",
+    "Sebzeli Bulgur Pilavı",
+    "Karışık Salata"
    ]
   },
   "2026-12-20": {
    "breakfast": [
-    "Kaşarlı Omlet",
+    "Menemen",
     "Patates Kızartması",
-    "Çikolatalı Milföy Börek",
+    "Pankek",
     "Krem Peynir"
    ],
    "dinner": [
-    "Mercimek Çorba",
-    "Sini Kebap",
-    "Salçalı Bulgur Pilavı",
-    "Bahçe Salata"
+    "Ezogelin Çorba",
+    "Et Sote",
+    "Tereyağlı Bulgur Pilavı",
+    "Çoban Salata"
    ]
   },
   "2026-12-21": {
    "breakfast": [
-    "Sucuklu Omlet",
-    "Pişi",
-    "Kaşar Peynir",
+    "Haşlanmış Yumurta",
+    "Sosis Kokteyl",
+    "Çikolatalı Milföy Börek",
+    "Yöresel Peynir"
+   ],
+   "dinner": [
+    "Mercimek Çorba",
+    "Tavuk Baget",
+    "Salçalı Spagetti",
+    "Rus Salatası"
+   ]
+  },
+  "2026-12-22": {
+   "breakfast": [
+    "Sade Omlet",
+    "Sosis Kızartma",
+    "Sade Poğaça",
     "Labne Peynir"
    ],
    "dinner": [
     "Ezogelin Çorba",
     "Tavuk Şiş",
-    "Salçalı Bulgur Pilavı",
-    "Ayran"
-   ]
-  },
-  "2026-12-22": {
-   "breakfast": [
-    "Sucuklu Omlet",
-    "Salçalı Sosis",
-    "Zeytinli",
-    "Kaşar Peynir"
-   ],
-   "dinner": [
-    "Ezogelin Çorba",
-    "Tavuk Burger",
-    "Patates Kızartması",
-    "Bahçe Salata"
+    "Domates Soslu Spagetti",
+    "Kadayıf"
    ]
   }
  }

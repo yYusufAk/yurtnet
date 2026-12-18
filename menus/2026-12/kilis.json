@@ -1,7 +1,7 @@
 {
  "city": "kilis",
  "month": "2026-12",
- "updated": "2026-12-17",
+ "updated": "2026-12-18",
  "days": {
   "2026-12-01": {
    "breakfast": [
@@ -254,72 +254,71 @@
   },
   "2026-12-18": {
    "breakfast": [
-    "Menemen",
-    "Patates Kavurması",
-    "Peynirli Milföy Börek",
-    "Yöresel Peynir"
+    "Haşlanmış Yumurta",
+    "Karışık Kızartma",
+    "Dere Otlu Poğaça",
+    "Beyaz Peynir"
    ],
    "dinner": [
-    "Domates Çorba",
-    "Tavuk Köfte",
-    "Nohutlu Pirinç Pilavı",
-    "Portakallı Muhallebi"
+    "Yayla Çorba",
+    "Nohut Dürüm",
+    "Cevizli Baklava"
    ]
   },
   "2026-12-19": {
    "breakfast": [
-    "Peynirli Omlet",
-    "Patates Kızartması",
-    "Karışık Pizza",
-    "Yöresel Peynir"
+    "Haşlanmış Yumurta",
+    "Patates Kavurması",
+    "Zeytinli",
+    "Beyaz Peynir"
    ],
    "dinner": [
-    "Domates Çorba",
-    "Sebzeli Köfte",
+    "Salçalı Yüksük Çorba",
+    "Başamel Soslu Tavuk",
     "Yoğurtlu Makarna",
-    "Yeşil Salata"
+    "Kaşık Salata"
    ]
   },
   "2026-12-20": {
    "breakfast": [
     "Sade Omlet",
-    "Karışık Kızartma",
+    "Biberli Ekmek",
     "Peynirli Milföy Börek",
-    "Krem Peynir"
+    "Yöresel Peynir"
    ],
    "dinner": [
-    "Mercimek Çorba",
-    "Fırında Misket Köfte",
+    "Yayla Çorba",
+    "Kuru Köfte",
     "Şehriyeli Bulgur Pilavı",
-    "Mevsim Salata"
+    "Karışık Salata"
    ]
   },
   "2026-12-21": {
    "breakfast": [
-    "Menemen",
+    "Haşlanmış Yumurta",
     "Patates Kızartması",
-    "Karışık Pizza",
-    "Krem Peynir"
+    "Simit",
+    "Beyaz Peynir"
    ],
    "dinner": [
-    "Domates Çorba",
-    "Kuru Köfte",
-    "Yoğurtlu Makarna",
-    "Mevsim Salata"
+    "Mahluta Çorba",
+    "Et Hamburger",
+    "Bulgur Pilavı",
+    "Çoban Salata"
    ]
   },
   "2026-12-22": {
    "breakfast": [
-    "Sucuklu Omlet",
+    "Menemen",
     "Sosis Kızartma",
-    "Simit",
-    "Labne Peynir"
+    "Sade Poğaça",
+    "Krem Peynir"
    ],
    "dinner": [
-    "Yayla Çorba",
-    "Nohut Dürüm",
-    "Domates Soslu Makarna",
-    "Haydari"
+    "Yoğurtlu Şehriye Çorba",
+    "Lahmacun",
+    "Soslu Makarna",
+    "Cevizli Baklava"
    ]
   }
  }

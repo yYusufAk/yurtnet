@@ -1,7 +1,7 @@
 {
  "city": "hatay",
  "month": "2026-12",
- "updated": "2026-12-17",
+ "updated": "2026-12-18",
  "days": {
   "2026-12-01": {
    "breakfast": [
@@ -250,72 +250,72 @@
   },
   "2026-12-18": {
    "breakfast": [
-    "Sucuklu Omlet",
-    "Salçalı Sosis",
-    "Peynirli",
-    "Çörek Otlu Sepet Peynir"
+    "Haşlanmış Yumurta",
+    "Karışık Kızartma",
+    "Dere Otlu Poğaça",
+    "Beyaz Peynir"
    ],
    "dinner": [
-    "Mercimek Çorbası",
-    "Et Sote",
-    "Şehriyeli Pirinç Pilavı",
-    "Ege Salata"
+    "Düğün Çorbası",
+    "Etsiz Kuru Fasulye Yemeği",
+    "Pirinç Pilavı",
+    "Baklava"
    ]
   },
   "2026-12-19": {
    "breakfast": [
     "Haşlanmış Yumurta",
-    "Patates Kızartması",
-    "Sade Poğaça",
-    "Örgü Peynir"
+    "Patates Kavurması",
+    "Milföy Börek",
+    "Beyaz Peynir"
    ],
    "dinner": [
-    "Yayla Çorbası",
-    "Köri Soslu Tavuk",
+    "Ezogelin Çorbası",
+    "Hamburger",
     "Yoğurtlu Makarna",
-    "Kaşık Salata"
+    "Ezme"
    ]
   },
   "2026-12-20": {
    "breakfast": [
-    "Kaşarlı Omlet",
-    "Humus",
-    "Peynirli",
+    "Menemen",
+    "Tuzlu Yoğurt Kavurma",
+    "Simit",
     "Misket Peynir"
    ],
    "dinner": [
-    "Ezogelin Çorbası",
-    "Tavuklu Kağıt Kebabı",
-    "Pirinç Pilavı",
-    "Kaşık Salata"
+    "Yayla Çorbası",
+    "Tas Kebabı",
+    "Şehriyeli Pirinç Pilavı",
+    "Pembe Sultan"
    ]
   },
   "2026-12-21": {
    "breakfast": [
-    "Menemen",
-    "Sosis Kızartma",
+    "Haşlanmış Yumurta",
+    "Patates Kızartması",
     "Sade Poğaça",
     "Beyaz Peynir"
    ],
    "dinner": [
     "Mercimek Çorbası",
-    "İzmir Köfte",
-    "Şehriyeli Pirinç Pilavı",
-    "Pembe Sultan"
+    "Köri Soslu Tavuk",
+    "Domatesli Bulgur Pilavı",
+    "Meze Tabağı"
    ]
   },
   "2026-12-22": {
    "breakfast": [
-    "Peynirli Omlet",
-    "Patates Salatası",
-    "Peynirli",
-    "Krem Peynir"
+    "Sade Omlet",
+    "Sosis Kızartma",
+    "Karışık Pizza",
+    "Çörek Otlu Sepet Peynir"
    ],
    "dinner": [
     "Yayla Çorbası",
-    "Tavuklu Kağıt Kebabı",
-    "Salçalı Makarna",
-    "Kısır"
+    "Sivas Köfte",
+    "Patates Kızartması",
+    "Havuç Salata"
    ]
   }
  }

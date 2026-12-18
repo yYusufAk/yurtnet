@@ -1,7 +1,7 @@
 {
  "city": "sanliurfa",
  "month": "2026-12",
- "updated": "2026-12-17",
+ "updated": "2026-12-18",
  "days": {
   "2026-12-01": {
    "breakfast": [
@@ -243,71 +243,71 @@
   },
   "2026-12-18": {
    "breakfast": [
-    "Peynirli Omlet",
-    "Sosis Kızartma",
-    "Börek",
-    "Labne Peyniri"
+    "Haşlanmış Yumurta",
+    "Karışık Kızartma",
+    "Dere Otlu Poğaça",
+    "Beyaz Peynir"
    ],
    "dinner": [
-    "Ezogelin Çorbası",
-    "Kuru Fasulye",
-    "Arpa Şehriyeli Pirinç Pilavı",
-    "Ayran"
+    "Ezogelin Çorba",
+    "Nohut",
+    "Şehriyeli Pirinç Pilavı",
+    "Cevizli Kadayıf"
    ]
   },
   "2026-12-19": {
    "breakfast": [
-    "Sade Omlet",
-    "Patates Kızartması",
-    "Sade Poğaça",
-    "Dil Peyniri"
+    "Haşlanmış Yumurta",
+    "Patates Kavurması",
+    "Dereotlu Poğaça",
+    "Beyaz Peynir"
    ],
    "dinner": [
-    "Süzme Mercimek Çorbası",
-    "Kemikli Fırın Tavuk",
+    "Ezogelin Çorbası",
+    "Et Sote",
     "Salçalı Bulgur Pilavı",
     "Çoban Salata"
    ]
   },
   "2026-12-20": {
    "breakfast": [
-    "Kaşarlı Omlet",
-    "Karışık Kızartma",
-    "Karışık Pizza",
-    "Kaşar Peynir"
+    "Menemen",
+    "Salçalı Sosis",
+    "Börek",
+    "Labne Peyniri"
    ],
    "dinner": [
-    "Ezogelin Çorbası",
-    "Et Burger",
-    "Mısırlı Pirinç Pilavı",
-    "Ayran"
+    "Süzme Mercimek Çorbası",
+    "Tavuklu Sultan Kebabı",
+    "Soslu Makarna",
+    "Akdeniz Salata"
    ]
   },
   "2026-12-21": {
    "breakfast": [
     "Haşlanmış Yumurta",
-    "Kırmızı Yeşil Biber Kızartma",
-    "Peynirli",
-    "Labne Peyniri"
+    "Patates Kızartması",
+    "Milföy Börek",
+    "Misket Peyniri"
    ],
    "dinner": [
     "Mercimek Çorbası",
-    "Çardak Kebabı",
-    "Salçalı Bulgur Pilavı",
-    "Cacık"
+    "Piliç Topkapı",
+    "Spagetti Napoliten",
+    "Havuç Tarator"
    ]
   },
   "2026-12-22": {
    "breakfast": [
     "Sade Omlet",
     "Kırmızı Yeşil Biber Kızartma",
-    "Peynirli",
-    "Kaşar Peynir"
+    "Karışık Pizza",
+    "Dil Peyniri"
    ],
    "dinner": [
-    "Mercimek Çorbası",
-    "Tavuk Burger",
-    "Mısırlı Pirinç Pilavı",
+    "Ezogelin Çorbası",
+    "Pilav Üstü Döner",
+    "Arpa Şehriyeli Pirinç Pilavı",
     "Cacık"
    ]
   }
