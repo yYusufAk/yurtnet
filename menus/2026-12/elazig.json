@@ -1,7 +1,7 @@
 {
  "city": "elazig",
  "month": "2026-12",
- "updated": "2026-12-18",
+ "updated": "2026-12-20",
  "days": {
   "2026-12-02": {
    "breakfast": [
@@ -265,44 +265,44 @@
   },
   "2026-12-20": {
    "breakfast": [
-    "Menemen",
-    "Salçalı Sosis",
-    "Kek",
-    "Zeytinli"
+    "Haşlanmış Yumurta",
+    "Patates Kızartması",
+    "Pişi",
+    "Domates + Salatalık"
    ],
    "dinner": [
-    "Sebze Çorba",
-    "Soslu Fırında Tavuk",
-    "Gökkuşağı Pirinç Pilavı",
-    "Browni"
+    "Süzme Çorba",
+    "Patlıcan Musakka",
+    "Sebzeli Bulgur Pilavı",
+    "Cacık"
    ]
   },
   "2026-12-21": {
    "breakfast": [
-    "Haşlanmış Yumurta",
-    "Patates Salatası",
-    "Sosis Kızartma",
-    "Kaşar Peynir"
+    "Kaşarlı Omlet",
+    "Salçalı Sosis",
+    "Zeytinli",
+    "Labne Peynir"
    ],
    "dinner": [
-    "Tarhana Çorba",
-    "Kuşbaşılı Patlıcan Kebabı",
-    "Şehriyeli Bulgur Pilavı",
-    "Mevsim Salata"
+    "Dövme Çorbası",
+    "Tavuk Döner",
+    "Pirinç Pilavı",
+    "Mandalina"
    ]
   },
   "2026-12-22": {
    "breakfast": [
-    "Sade Omlet",
-    "Karışık Kızartma",
-    "Simit",
-    "Krem Peynir"
+    "Haşlanmış Yumurta",
+    "Patates Kavurması",
+    "Sade Kek",
+    "Beyaz Peynir"
    ],
    "dinner": [
-    "Domates Çorba",
-    "Hamburger Köfte + Patates",
-    "Makarna Salatası",
-    "Ayran"
+    "Sebze Çorbası",
+    "Kavurma",
+    "Şehriyeli Pirinç Pilavı",
+    "Haydari"
    ]
   }
  }

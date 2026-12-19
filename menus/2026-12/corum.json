@@ -1,7 +1,7 @@
 {
  "city": "corum",
  "month": "2026-12",
- "updated": "2026-12-19",
+ "updated": "2026-12-20",
  "days": {
   "2026-12-01": {
    "breakfast": [
@@ -264,58 +264,58 @@
   },
   "2026-12-19": {
    "breakfast": [
-    "Haşlanmış Yumurta",
-    "Patates Kavurması",
-    "Zeytinli",
-    "Beyaz Peynir"
+    "Sucuklu Omlet",
+    "Cevizli Acuka Sos",
+    "Peynirli",
+    "Kaşar Peynir"
    ],
    "dinner": [
-    "Ezogelin Çorba",
-    "Tavuk Çökertme",
-    "Soslu Makarna",
-    "Karışık Salata"
+    "Mercimek Çorba",
+    "Etsiz Kuru Fasulye",
+    "Şehriyeli Pirinç Pilavı",
+    "Tulumba Tatlısı"
    ]
   },
   "2026-12-20": {
    "breakfast": [
-    "Menemen",
-    "Tepsi Kumpir",
-    "Sosisli Milföy Börek",
-    "Tulum Peyniri"
+    "Haşlanmış Yumurta",
+    "Patates Kavurması",
+    "Pişi",
+    "Beyaz Peynir"
    ],
    "dinner": [
-    "Tarhana Çorba",
-    "Çıtır Tavuk",
-    "Keşkek",
-    "Cevizli Baklava"
+    "Ezogelin Çorba",
+    "Patates Oturtma",
+    "Salçalı Makarna",
+    "Z.yağlı Nohut Piyazı"
    ]
   },
   "2026-12-21": {
    "breakfast": [
-    "Haşlanmış Yumurta",
-    "Patates Kızartması",
-    "Sade Poğaça",
-    "Beyaz Peynir"
+    "Kaşarlı Omlet",
+    "Salçalı Sosis",
+    "Zeytinli",
+    "Kaşar Peynir"
    ],
    "dinner": [
-    "Yayla Çorba",
-    "Beğendili Tavuk Külbastı",
-    "Pirinç Pilavı",
-    "Havuç Tarator"
+    "Şehriye Çorba",
+    "Tavuk Bowl",
+    "Peynirli Maydanozlu Makarna",
+    "Ayran"
    ]
   },
   "2026-12-22": {
    "breakfast": [
-    "Sade Omlet",
-    "Cevizli Acuka Sosu",
-    "Çikolatalı Milföy Börek",
-    "Çeçil Peyniri"
+    "Haşlanmış Yumurta",
+    "Patates Kızartması",
+    "Sade Kek",
+    "Beyaz Peynir"
    ],
    "dinner": [
-    "Mercimek Çorba",
-    "Hamburger",
-    "Patates Kızartması",
-    "Meyveli Yaş Pasta"
+    "Yayla Çorba",
+    "Patlıcan Musakka",
+    "Tel Şehriyeli Pirinç Pilavı",
+    "Bisküvili Pasta"
    ]
   }
  }

@@ -1,7 +1,7 @@
 {
  "city": "aydin",
  "month": "2026-12",
- "updated": "2026-12-18",
+ "updated": "2026-12-20",
  "days": {
   "2026-12-01": {
    "breakfast": [
@@ -267,58 +267,58 @@
   },
   "2026-12-19": {
    "breakfast": [
-    "Haşlanmış Yumurta",
-    "Patates Kroket",
-    "Sade Poğaça",
-    "Tulum Peynir"
+    "Sucuklu Omlet",
+    "Tahinli Çörek",
+    "Peynirli",
+    "Kaşar Peynir"
    ],
    "dinner": [
-    "Yayla Çorba",
-    "Hamburger",
-    "Şehriyeli Pirinç Pilavı",
-    "Cacık"
+    "Tarhana",
+    "Tavuk Tantuni",
+    "Fırın Makarna",
+    "Acılı Ezme"
    ]
   },
   "2026-12-20": {
    "breakfast": [
-    "Menemen",
-    "Patates Kızartması",
-    "Zeytinli",
-    "Krem Peynir"
+    "Haşlanmış Yumurta",
+    "Patates Kavurması",
+    "Pişi",
+    "Beyaz Peynir"
    ],
    "dinner": [
-    "Ezogelin Çorbası",
-    "Çökertme Kebabı",
-    "Makarna",
-    "Yoğurt"
+    "Ezogelin",
+    "Çoban Kavurma",
+    "Pirinç Pilavı",
+    "Ayran"
    ]
   },
   "2026-12-21": {
    "breakfast": [
-    "Haşlanmış Yumurta",
-    "Peynirli Börek",
-    "Pankek",
-    "Labne Peynir"
+    "Kaşarlı Omlet",
+    "Salçalı Sosis",
+    "Zeytinli",
+    "Kaşar Peynir"
    ],
    "dinner": [
-    "Mercimek Çorbası",
-    "Köfte Ekmek",
-    "Sebzeli Makarna",
-    "Çoban Salata"
+    "Domates",
+    "Tavuk Fajita",
+    "Spagetti Napoliten",
+    "Browni"
    ]
   },
   "2026-12-22": {
    "breakfast": [
-    "Sade Omlet",
-    "Sosis Kızartma",
-    "Simit",
-    "Çeçil Peynir"
+    "Haşlanmış Yumurta",
+    "Patates Kızartması",
+    "Sade Kek",
+    "Beyaz Peynir"
    ],
    "dinner": [
-    "Ezogelin Çorba",
-    "Tavuk Şinitzel",
-    "Şehriyeli Bulgur Pilavı",
-    "Ayran"
+    "Mercimek",
+    "Et Sote",
+    "Bulgur Pilavı",
+    "Portakal"
    ]
   }
  }

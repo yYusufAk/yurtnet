@@ -1,7 +1,7 @@
 {
  "city": "adana",
  "month": "2026-12",
- "updated": "2026-12-18",
+ "updated": "2026-12-20",
  "days": {
   "2026-12-01": {
    "breakfast": [
@@ -413,44 +413,44 @@
   },
   "2026-12-20": {
    "breakfast": [
-    "Sade Omlet",
-    "Patates Kroket",
-    "Pankek",
+    "Haşlanmış Yumurta",
+    "Patates Kavurması",
+    "Pişi",
     "Beyaz Peynir"
    ],
    "dinner": [
-    "Erişteli Yeşil Mercimek Çorba",
-    "Izgara Köfte",
-    "Pirinç Pilavı",
-    "Meyveli"
+    "Ezogelin Çorba",
+    "Et Sote",
+    "Garnitürlü Pirinç Pilavı",
+    "Ayran"
    ]
   },
   "2026-12-21": {
    "breakfast": [
-    "Haşlanmış Yumurta",
-    "Patates Kızartması",
-    "Patatesli",
-    "Beyaz Peynir"
+    "Kaşarlı Omlet",
+    "Salçalı Sosis",
+    "Zeytinli",
+    "Kaşar Peynir"
    ],
    "dinner": [
-    "Tavuk Çorba",
-    "Soslu Kuşbaşılı Avcarlı Fırın Tavuk",
-    "Şehriyeli Bulgur Pilavı",
-    "Kadayıf"
+    "Mahluta Çorba",
+    "Piliç Roti",
+    "Salçalı Makarna",
+    "Bisküvili Pasta"
    ]
   },
   "2026-12-22": {
    "breakfast": [
-    "Menemen",
-    "Zeytin Salatası",
-    "Dereotlu Poğaça",
-    "Krem Peynir"
+    "Haşlanmış Yumurta",
+    "Patates Kızartması",
+    "Sade Kek",
+    "Beyaz Peynir"
    ],
    "dinner": [
-    "Ezogelin Çorba",
-    "Çıtır Baget Tavuk + Elma Dilim Patates",
-    "Mısırlı Pirinç Pilavı",
-    "Cacık"
+    "Mercimek Çorba",
+    "Kağıt Kebabı",
+    "Şehriyeli Bulgur Pilavı",
+    "Tarator"
    ]
   }
  }
