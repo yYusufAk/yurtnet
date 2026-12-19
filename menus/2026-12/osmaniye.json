@@ -1,7 +1,7 @@
 {
  "city": "osmaniye",
  "month": "2026-12",
- "updated": "2026-12-18",
+ "updated": "2026-12-19",
  "days": {
   "2026-12-01": {
    "breakfast": [
@@ -257,58 +257,58 @@
   },
   "2026-12-19": {
    "breakfast": [
-    "Haşlanmış Yumurta",
-    "Patates Kroket",
-    "Pankek",
-    "Beyaz Peynir"
+    "Sucuklu Omlet",
+    "Krep",
+    "Peynirli",
+    "Kaşar Peynir"
    ],
    "dinner": [
-    "Dövme Çorba",
-    "Kaşarlı Köfte + Küp Patates",
-    "Şehriyeli Bulgur Pilavı",
-    "Cacık"
+    "Şehriye Çorba",
+    "Çıtır Parmak Tavuk + Elma Dilim Patates",
+    "Domates Soslu Makarna",
+    "Patlıcan Ezme"
    ]
   },
   "2026-12-20": {
    "breakfast": [
-    "Sade Omlet",
-    "Zeytin Salatası",
-    "Çikolatalı Milföy Börek",
-    "Krem Peynir"
+    "Haşlanmış Yumurta",
+    "Patates Kavurması",
+    "Pişi",
+    "Beyaz Peynir"
    ],
    "dinner": [
-    "Tavuk Çorbası",
-    "Izgara Köfte",
-    "Bulgur Pilavı",
-    "Kadayıf"
+    "Ezogelin Çorba",
+    "Et Sote",
+    "Garnitürlü Pirinç Pilavı",
+    "Ayran"
    ]
   },
   "2026-12-21": {
    "breakfast": [
-    "Haşlanmış Yumurta",
-    "Patates Kızartması",
-    "Patatesli",
-    "Labne Peyniri"
+    "Kaşarlı Omlet",
+    "Salçalı Sosis",
+    "Zeytinli",
+    "Kaşar Peynir"
    ],
    "dinner": [
-    "Yayla Çorbası",
-    "Çıtır Baget Tavuk + Elma Dilim Patates",
-    "Şehriyeli Pirinç Pilavı",
-    "Karışık Salata"
+    "Mahluta Çorba",
+    "Piliç Roti",
+    "Salçalı Makarna",
+    "Bisküvili Pasta"
    ]
   },
   "2026-12-22": {
    "breakfast": [
-    "Menemen",
-    "Sosis Kızartma",
-    "Simit",
+    "Haşlanmış Yumurta",
+    "Patates Kızartması",
+    "Sade Kek",
     "Beyaz Peynir"
    ],
    "dinner": [
-    "Tavuk Çorbası",
-    "Ekmek Arası Piliç Tantuni + Küp Patates",
-    "Pirinç Pilavı",
-    "Baklava"
+    "Mercimek Çorba",
+    "Kağıt Kebabı",
+    "Şehriyeli Bulgur Pilavı",
+    "Pancar Tarator"
    ]
   }
  }

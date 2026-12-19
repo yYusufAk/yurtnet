@@ -1,7 +1,7 @@
 {
  "city": "kilis",
  "month": "2026-12",
- "updated": "2026-12-18",
+ "updated": "2026-12-19",
  "days": {
   "2026-12-01": {
    "breakfast": [
@@ -267,16 +267,16 @@
   },
   "2026-12-19": {
    "breakfast": [
-    "Haşlanmış Yumurta",
-    "Patates Kavurması",
-    "Zeytinli",
-    "Beyaz Peynir"
+    "Sucuklu Omlet",
+    "Mercimek Çorba",
+    "Peynirli",
+    "Kaşar Peynir"
    ],
    "dinner": [
-    "Salçalı Yüksük Çorba",
-    "Başamel Soslu Tavuk",
-    "Yoğurtlu Makarna",
-    "Kaşık Salata"
+    "Mahluta Çorba",
+    "Soslu Tavuk Biftek",
+    "Sebzeli Makarna",
+    "Havuç Tarator"
    ]
   },
   "2026-12-20": {

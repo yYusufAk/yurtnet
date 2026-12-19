@@ -1,7 +1,7 @@
 {
  "city": "kirikkale",
  "month": "2026-12",
- "updated": "2026-12-18",
+ "updated": "2026-12-19",
  "days": {
   "2026-12-01": {
    "breakfast": [
@@ -267,58 +267,58 @@
   },
   "2026-12-19": {
    "breakfast": [
-    "Haşlanmış Yumurta",
-    "Patates Kızartması",
-    "Zeytinli",
-    "Yöresel Peynir"
+    "Sucuklu Omlet",
+    "Mevsim Sebzeleri Söğüş",
+    "Peynirli",
+    "Kaşar Peynir"
    ],
    "dinner": [
-    "Yayla Çorba",
-    "Pideli Tavuk Kebabı",
-    "Salçalı Makarna",
-    "Çoban Salata"
+    "Mahluta Çorba",
+    "Izgara Tavuk",
+    "Salçalı Spagetti",
+    "Köz Biber Salatası"
    ]
   },
   "2026-12-20": {
    "breakfast": [
-    "Menemen",
-    "Sosis Kızartması",
-    "Sade Poğaça",
-    "Labne Peynir"
+    "Haşlanmış Yumurta",
+    "Patates Kavurması",
+    "Pişi",
+    "Beyaz Peynir"
    ],
    "dinner": [
-    "Osmanlı Saray Çorbası",
-    "Fırın Balık + Fırın Patates",
-    "Şehriyeli Pirinç Pilavı",
-    "Tarator"
+    "Tarhana Çorba",
+    "Keskin Tava",
+    "Soslu Makarna",
+    "Ayran"
    ]
   },
   "2026-12-21": {
    "breakfast": [
-    "Haşlanmış Yumurta",
-    "Patates Kroket",
-    "Çikolatalı Milföy Börek",
-    "Krem Peynir"
+    "Kaşarlı Omlet",
+    "Salçalı Sosis",
+    "Zeytinli",
+    "Kaşar Peynir"
    ],
    "dinner": [
-    "Mahluta Çorba",
-    "Tavuklu Fırın Ağzı",
-    "Bahar Pilavı",
-    "Çiğ Köfte"
+    "Domates Çorba",
+    "Tavuk Külbastı + Fırın Patates",
+    "Cevizli Erişte",
+    "Spoonful"
    ]
   },
   "2026-12-22": {
    "breakfast": [
-    "Sade Omlet",
-    "Patates Salatası",
-    "Kakaolu Kek",
-    "Yöresel Peynir"
+    "Haşlanmış Yumurta",
+    "Patates Kızartması",
+    "Sade Kek",
+    "Beyaz Peynir"
    ],
    "dinner": [
-    "Antep Çorba",
-    "Acem Köftesi",
-    "Salçalı Bulgur Pilavı",
-    "Cacık"
+    "Mahluta Çorba",
+    "Ekmek Arası Et Tantuni + Söğüş",
+    "Şehriyeli Bulgur Pilavı",
+    "Meze Bar"
    ]
   }
  }

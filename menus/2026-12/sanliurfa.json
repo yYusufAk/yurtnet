@@ -1,7 +1,7 @@
 {
  "city": "sanliurfa",
  "month": "2026-12",
- "updated": "2026-12-18",
+ "updated": "2026-12-19",
  "days": {
   "2026-12-01": {
    "breakfast": [
@@ -257,58 +257,58 @@
   },
   "2026-12-19": {
    "breakfast": [
-    "Haşlanmış Yumurta",
-    "Patates Kavurması",
-    "Dereotlu Poğaça",
-    "Beyaz Peynir"
+    "Sucuklu Omlet",
+    "Soslu Nohut",
+    "Peynirli",
+    "Kaşar Peynir"
    ],
    "dinner": [
-    "Ezogelin Çorbası",
-    "Et Sote",
-    "Salçalı Bulgur Pilavı",
-    "Çoban Salata"
+    "Mercimek Çorba",
+    "Kremalı Mantarlı Tavuk",
+    "S.Penne Makarna",
+    "Muz"
    ]
   },
   "2026-12-20": {
    "breakfast": [
-    "Menemen",
-    "Salçalı Sosis",
-    "Börek",
-    "Labne Peyniri"
+    "Haşlanmış Yumurta",
+    "Patates Kavurması",
+    "Pişi",
+    "Beyaz Peynir"
    ],
    "dinner": [
-    "Süzme Mercimek Çorbası",
-    "Tavuklu Sultan Kebabı",
-    "Soslu Makarna",
-    "Akdeniz Salata"
+    "Ezogelin Çorba",
+    "Siverek Tava",
+    "Garnitürlü Bulgur Pilavı",
+    "Ayran"
    ]
   },
   "2026-12-21": {
    "breakfast": [
-    "Haşlanmış Yumurta",
-    "Patates Kızartması",
-    "Milföy Börek",
-    "Misket Peyniri"
+    "Kaşarlı Omlet",
+    "Salçalı Sosis",
+    "Zeytinli",
+    "Kaşar Peynir"
    ],
    "dinner": [
-    "Mercimek Çorbası",
-    "Piliç Topkapı",
-    "Spagetti Napoliten",
-    "Havuç Tarator"
+    "Ezogelin Çorba",
+    "Tavuk Şiş",
+    "Spagetti",
+    "Ağlayan Pasta"
    ]
   },
   "2026-12-22": {
    "breakfast": [
-    "Sade Omlet",
-    "Kırmızı Yeşil Biber Kızartma",
-    "Karışık Pizza",
-    "Dil Peyniri"
+    "Haşlanmış Yumurta",
+    "Patates Kızartması",
+    "Sade Kek",
+    "Beyaz Peynir"
    ],
    "dinner": [
-    "Ezogelin Çorbası",
-    "Pilav Üstü Döner",
-    "Arpa Şehriyeli Pirinç Pilavı",
-    "Cacık"
+    "Mercimek Çorba",
+    "Tas Kebabı",
+    "Nohutlu Pirinç Pilavı",
+    "Yoğurt"
    ]
   }
  }

@@ -1,7 +1,7 @@
 {
  "city": "kastamonu",
  "month": "2026-12",
- "updated": "2026-12-17",
+ "updated": "2026-12-19",
  "days": {
   "2026-12-01": {
    "breakfast": [
@@ -265,58 +265,58 @@
   },
   "2026-12-19": {
    "breakfast": [
-    "Haşlanmış Yumurta",
-    "Sosis Kızartma",
-    "Milföy Börek",
-    "Beyaz Peynir"
+    "Sucuklu Omlet",
+    "Yöresel Sıcak Ürün",
+    "Peynirli",
+    "Kaşar Peynir"
    ],
    "dinner": [
     "Mercimek Çorbası",
-    "Tas Kebabı",
-    "Soslu Makarna",
-    "Acılı Ezme"
+    "Körili Soslu Tavuk",
+    "Fırın Makarna",
+    "Çiğköfte"
    ]
   },
   "2026-12-20": {
    "breakfast": [
-    "Sucuklu Omlet",
-    "Patates Salatası",
-    "Karışık Pizza",
+    "Menemen",
+    "Patates Kızartması",
+    "Dereotlu Poğaça",
     "Labne Peyniri"
    ],
    "dinner": [
-    "Ezogelin Çorbası",
-    "Köfte Ekmek",
-    "Soslu Makarna",
-    "Çiğ Köfte"
+    "Mercimek Çorbası",
+    "Etli Buğu Kebabı",
+    "Patates Kızartması",
+    "Baklava"
    ]
   },
   "2026-12-21": {
    "breakfast": [
-    "Peynirli Omlet",
-    "Patates Kızartması",
-    "Çikolatalı Milföy Börek",
+    "Haşlanmış Yumurta",
+    "Sosis Kızartma",
+    "Sade Poğaça",
     "Beyaz Peynir"
    ],
    "dinner": [
     "Ezogelin Çorbası",
-    "Izgara Köfte",
-    "Bulgur Pilavı",
-    "Islak Kek"
+    "Köfteli İslim Kebabı",
+    "Soslu Spagetti",
+    "Karışık Salata"
    ]
   },
   "2026-12-22": {
    "breakfast": [
-    "Sucuklu Omlet",
-    "Patates Kavurması",
-    "Zeytinli",
-    "Labne Peynir"
+    "Sade Omlet",
+    "Patates Salatası",
+    "Pankek",
+    "Yöresel Peynir"
    ],
    "dinner": [
     "Mercimek Çorbası",
-    "Tavuk Kavurma",
-    "Soslu Spagetti",
-    "Cacık"
+    "Fırında Yayla Soslu Tavuk",
+    "Sade Makarna",
+    "Çiğ Köfte"
    ]
   }
  }
