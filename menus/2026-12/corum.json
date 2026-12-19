@@ -1,7 +1,7 @@
 {
  "city": "corum",
  "month": "2026-12",
- "updated": "2026-12-17",
+ "updated": "2026-12-19",
  "days": {
   "2026-12-01": {
    "breakfast": [
@@ -250,72 +250,72 @@
   },
   "2026-12-18": {
    "breakfast": [
-    "Kaşarlı Omlet",
-    "Cevizli Acuka Sosu",
-    "Simit",
-    "Çeçil Peyniri"
+    "Haşlanmış Yumurta",
+    "Karışık Kızartma",
+    "Dere Otlu Poğaça",
+    "Beyaz Peynir"
    ],
    "dinner": [
-    "Tarhana Çorba",
-    "Beğendili Tavuk Külbastı",
-    "Sade Makarna + Piknik Tahin Helvası",
-    "Karışık Salata"
+    "Mahluta Çorba",
+    "Tavuk Burger",
+    "Patates Kızartması",
+    "Ayran"
    ]
   },
   "2026-12-19": {
    "breakfast": [
     "Haşlanmış Yumurta",
-    "Cevizli Acuka Sosu",
-    "Çikolatalı Milföy Börek",
-    "Tulum Peyniri"
+    "Patates Kavurması",
+    "Zeytinli",
+    "Beyaz Peynir"
    ],
    "dinner": [
-    "Mercimek Çorba",
-    "Beğendili Tavuk Külbastı",
+    "Ezogelin Çorba",
+    "Tavuk Çökertme",
     "Soslu Makarna",
-    "Cacık"
+    "Karışık Salata"
    ]
   },
   "2026-12-20": {
    "breakfast": [
-    "Sade Omlet",
-    "Salçalı Sosis",
-    "Pankek",
-    "Labne Peynir"
+    "Menemen",
+    "Tepsi Kumpir",
+    "Sosisli Milföy Börek",
+    "Tulum Peyniri"
    ],
    "dinner": [
-    "Mercimek Çorba",
+    "Tarhana Çorba",
     "Çıtır Tavuk",
-    "Şehriyeli Pirinç Pilavı",
-    "Karışık Salata"
+    "Keşkek",
+    "Cevizli Baklava"
    ]
   },
   "2026-12-21": {
    "breakfast": [
-    "Peynirli Omlet",
-    "Cevizli Acuka Sosu",
+    "Haşlanmış Yumurta",
+    "Patates Kızartması",
     "Sade Poğaça",
-    "Tulum Peyniri"
+    "Beyaz Peynir"
    ],
    "dinner": [
-    "Ezogelin Çorba",
+    "Yayla Çorba",
     "Beğendili Tavuk Külbastı",
-    "Domatesli Bulgur Pilavı",
-    "İtalyan Salata"
+    "Pirinç Pilavı",
+    "Havuç Tarator"
    ]
   },
   "2026-12-22": {
    "breakfast": [
-    "Peynirli Omlet",
+    "Sade Omlet",
     "Cevizli Acuka Sosu",
     "Çikolatalı Milföy Börek",
-    "Labne Peynir"
+    "Çeçil Peyniri"
    ],
    "dinner": [
-    "Ezogelin Çorba",
-    "Tavuk Döner",
-    "Soslu Makarna",
-    "Ayran"
+    "Mercimek Çorba",
+    "Hamburger",
+    "Patates Kızartması",
+    "Meyveli Yaş Pasta"
    ]
   }
  }

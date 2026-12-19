@@ -1,7 +1,7 @@
 {
  "city": "bingol",
  "month": "2026-12",
- "updated": "2026-12-18",
+ "updated": "2026-12-19",
  "days": {
   "2026-12-01": {
    "breakfast": [
@@ -263,58 +263,58 @@
   },
   "2026-12-19": {
    "breakfast": [
-    "Haşlanmış Yumurta",
-    "Patates Kroket",
-    "Pankek + Sürülebilir Çikolata",
-    "Beyaz Peynir"
+    "Sucuklu Omlet",
+    "Peynirli Kelem Böreği",
+    "Domates Salatalık",
+    "Kaşar Peynir"
    ],
    "dinner": [
-    "Domates Çorba + Kaşar Peyniri",
-    "Etli Tas Kebabı - Tavuk Döner",
-    "Domates Soslu Spagetti",
-    "Ayran"
+    "Mercimek Çorba",
+    "Tavuk Şiş",
+    "Meyhane Pilavı",
+    "Cacık"
    ]
   },
   "2026-12-20": {
    "breakfast": [
-    "Yumurtasız Menemen",
-    "Sosis Kızartma",
-    "Dere Otlu Poğaça",
-    "Krem Peynir"
+    "Haşlanmış Yumurta",
+    "Patates Kroket",
+    "Çörek",
+    "Beyaz Peynir"
    ],
    "dinner": [
-    "Ezogelin Çorbası",
-    "Et Hamburger",
-    "Yoğurtlu Makarna",
-    "Kuru Cacık"
+    "Köylü Çorba",
+    "Et",
+    "Tereyağlı Pirinç Pilavı",
+    "Ayran"
    ]
   },
   "2026-12-21": {
    "breakfast": [
-    "Haşlanmış Yumurta",
-    "Karışık Pizza",
-    "Pankek",
-    "Beyaz Peynir"
+    "Kaşarlı Omlet",
+    "Salçalı Sosis",
+    "Zeytinli Açma",
+    "Kaşar Peynir"
    ],
    "dinner": [
-    "Şehriye Çorba",
-    "Karnıyarık",
-    "Patates Kızartması + Ketçap + Mayonez",
-    "Çikolatalı Yaş Pasta"
+    "Domates Çorba + Kaşar Peyniri",
+    "İzmir Köfte",
+    "Salçalı Yüksük Makarna",
+    "Browni"
    ]
   },
   "2026-12-22": {
    "breakfast": [
-    "Menemen",
-    "Haşhaşlı Çörek",
-    "Çikolatalı Milföy Börek",
-    "Labne Peynir"
+    "Haşlanmış Yumurta",
+    "Patates Kızartması",
+    "Çörek",
+    "Beyaz Peynir"
    ],
    "dinner": [
-    "Tarhana Çorba",
-    "Tas Kebabı",
-    "Tereyağlı Bulgur Pilavı",
-    "Karışık Salata"
+    "Ezogelin Çorba",
+    "Et Mengen",
+    "Şehriyeli Pirinç Pilavı",
+    "Çiğ Köfte"
    ]
   }
  }

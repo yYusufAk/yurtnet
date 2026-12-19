@@ -1,7 +1,7 @@
 {
  "city": "bilecik",
  "month": "2026-12",
- "updated": "2026-12-18",
+ "updated": "2026-12-19",
  "days": {
   "2026-12-01": {
    "breakfast": [
@@ -265,58 +265,58 @@
   },
   "2026-12-19": {
    "breakfast": [
-    "Haşlanmış Yumurta",
-    "Patates Kroket",
-    "Zeytinli",
-    "Misket Peyniri"
+    "Sucuklu Omlet",
+    "Domates Soslu Biber Kızartma",
+    "Peynirli",
+    "Kaşar Peynir"
    ],
    "dinner": [
-    "Şehriye Çorba",
-    "Et Çökertme Kebabı",
-    "Şehriyeli Bulgur Pilavı",
-    "Çiğköfte"
+    "Mercimek Çorba",
+    "Çıtır Tavuk",
+    "Spagetti Napoliten",
+    "Şakşuka"
    ]
   },
   "2026-12-20": {
    "breakfast": [
-    "Menemen",
-    "Patates Kızartması",
-    "Çikolatalı Milföy Börek",
-    "Krem Peynir"
+    "Haşlanmış Yumurta",
+    "Patates Kavurması",
+    "Pişi",
+    "Beyaz Peynir"
    ],
    "dinner": [
-    "Ezogelin Çorba",
-    "Tavuk Dürüm + Elma Dilim Patates",
-    "Sebzeli Bulgur Pilavı",
-    "Karışık Salata"
+    "Yayla Çorba",
+    "Kuşbaşılı Patlıcan Güveç",
+    "Pirinç Pilavı",
+    "Ayran"
    ]
   },
   "2026-12-21": {
    "breakfast": [
-    "Haşlanmış Yumurta",
-    "Sosis Kızartma",
-    "Milföy Börek",
-    "Misket Peynir"
+    "Kaşarlı Omlet",
+    "Salçalı Sosis",
+    "Zeytinli",
+    "Kaşar Peynir"
    ],
    "dinner": [
-    "Mercimek Çorbası",
-    "Etsiz Kuru Fasülye",
-    "Sade Makarna",
-    "Pembe Sultan"
+    "Tavuk Suyu Çorba",
+    "Yufkalı Beyti",
+    "Salçalı Makarna",
+    "Karışık Salata"
    ]
   },
   "2026-12-22": {
    "breakfast": [
-    "Sade Omlet",
-    "Patates Salatası",
-    "Sade Poğaça",
-    "Labne Peynir"
+    "Haşlanmış Yumurta",
+    "Patates Kızartması",
+    "Sade Kek",
+    "Beyaz Peynir"
    ],
    "dinner": [
-    "Şehriye Çorba",
-    "Sini Kebap",
-    "Köri Soslu Makarna",
-    "Kaşık Salata"
+    "Mercimek Çorba",
+    "Belen Tava",
+    "Şehriyeli Pirinç Pilavı",
+    "Haydari"
    ]
   }
  }

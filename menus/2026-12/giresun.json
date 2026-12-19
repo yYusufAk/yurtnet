@@ -1,7 +1,7 @@
 {
  "city": "giresun",
  "month": "2026-12",
- "updated": "2026-12-18",
+ "updated": "2026-12-19",
  "days": {
   "2026-12-01": {
    "breakfast": [
@@ -265,16 +265,16 @@
   },
   "2026-12-19": {
    "breakfast": [
-    "Haşlanmış Yumurta",
-    "Pişi",
-    "Milföy Börek",
-    "Labne Peynir"
+    "Sucuklu Omlet",
+    "Havuçlu Cevizli Kek",
+    "Peynirli",
+    "Kaşar Peynir"
    ],
    "dinner": [
     "Mercimek Çorba",
-    "Tavuk Burger",
-    "Sebzeli Bulgur Pilavı",
-    "Karışık Salata"
+    "Fırında Sebzeli Tavuk Baget",
+    "Mantı",
+    "Kısır"
    ]
   },
   "2026-12-20": {
