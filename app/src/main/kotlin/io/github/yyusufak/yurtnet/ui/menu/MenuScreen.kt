@@ -446,34 +446,17 @@ private fun EmptyMonth(cityName: String) {
     }
 }
 
-/** One meal: its name and calories on top, then the items as hairline-separated rows. */
+/** One meal: its items as hairline-separated rows. */
 @Composable
 private fun MealCard(meal: Meal?) {
     val colors = YurtNetTheme.colors
     YCard(Modifier.fillMaxWidth()) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 6.dp)) {
-            if (meal?.kcal != null) {
-                val description = stringResource(R.string.menu_kcal_description, meal.kcal!!)
-                Row(Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 6.dp), horizontalArrangement = Arrangement.End) {
-                    Surface(
-                        shape = RoundedCornerShape(12.dp),
-                        color = MaterialTheme.colorScheme.surfaceVariant,
-                        modifier = Modifier.semantics { contentDescription = description },
-                    ) {
-                        Text(
-                            stringResource(R.string.menu_kcal, meal.kcal!!),
-                            Modifier.padding(horizontal = 10.dp, vertical = 4.dp).clearAndSetSemantics { },
-                            style = MaterialTheme.typography.bodySmall,
-                            color = colors.text2,
-                        )
-                    }
-                }
-            }
             if (meal == null) {
                 Text(stringResource(R.string.menu_meal_none), Modifier.padding(vertical = 14.dp), style = MaterialTheme.typography.bodyMedium)
             } else {
                 meal.labels().forEachIndexed { i, label ->
-                    if (i > 0 || meal.kcal != null) HorizontalDivider(color = colors.line)
+                    if (i > 0) HorizontalDivider(color = colors.line)
                     Text(label, Modifier.fillMaxWidth().padding(vertical = 14.dp), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
                 }
             }

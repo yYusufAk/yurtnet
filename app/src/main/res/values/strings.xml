@@ -222,8 +222,6 @@
     <string name="menu_today">Bugün</string>
     <string name="menu_breakfast">Kahvaltı</string>
     <string name="menu_dinner">Akşam</string>
-    <string name="menu_kcal">%1$d kcal</string>
-    <string name="menu_kcal_description">%1$d kilokalori</string>
     <string name="menu_meal_none">Bu öğün için menü yok</string>
     <string name="menu_day_none">Bu gün için menü yok</string>
     <string name="menu_empty">Bu ay için %1$s menüsü henüz eklenmedi</string>

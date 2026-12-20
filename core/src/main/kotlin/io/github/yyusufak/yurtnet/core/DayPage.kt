@@ -16,7 +16,6 @@ object DayPage {
     private val SELECTED = Regex("""title="([^"]{1,40})"[^>]*aria-pressed="true"""")
     private val ITEM_HEADING = Regex("""uppercase mb-1\.5">\s*\d{1,2}\. Yemek\s*</p>""")
     private val CHOICE = Regex("""<span class="text-sm text-slate-700 font-medium leading-tight">([^<]{1,300})</span>""")
-    private val KCAL = Regex("""text-white font-medium text-xs">(\d{1,4})""")
     private val SCRIPT = Regex("""<script\b.*?</script>""", RegexOption.DOT_MATCHES_ALL)
 
     fun label(date: LocalDate): String = "${date.dayOfMonth} ${MONTHS[date.monthValue - 1]} ${date.year}"
@@ -31,8 +30,7 @@ object DayPage {
                 .filter { it.isNotEmpty() }.take(MenuParser.MAX_CHOICES).toList()
         }.filter { it.isNotEmpty() }
         if (items.isEmpty()) return null
-        val kcal = KCAL.find(parts[0])?.groupValues?.get(1)?.toIntOrNull()?.takeIf { it in 1..9999 }
-        return Meal(items, kcal)
+        return Meal(items, kcal = null) // the app shows no calories
     }
 
     private fun unescape(text: String): String = text

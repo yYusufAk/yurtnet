@@ -222,8 +222,6 @@
     <string name="menu_today">Today</string>
     <string name="menu_breakfast">Breakfast</string>
     <string name="menu_dinner">Dinner</string>
-    <string name="menu_kcal">%1$d kcal</string>
-    <string name="menu_kcal_description">%1$d kilocalories</string>
     <string name="menu_meal_none">No menu for this meal</string>
     <string name="menu_day_none">No menu for this day</string>
     <string name="menu_empty">The %1$s menu for this month hasn\'t been added yet</string>

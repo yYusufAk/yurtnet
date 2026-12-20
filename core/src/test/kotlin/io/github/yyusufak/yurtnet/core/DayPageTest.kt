@@ -26,7 +26,7 @@ class DayPageTest {
     @Test fun readsEveryChoiceOfEveryItem() {
         val meal = DayPage.parse(page(items = arrayOf(item(1, "Yayla Çorba", "Ezogelin Çorba"), item(2, "Erişte"), item(3, "Ali &amp; Veli"))), day)!!
         assertEquals(listOf(listOf("Yayla Çorba", "Ezogelin Çorba"), listOf("Erişte"), listOf("Ali & Veli")), meal.items)
-        assertEquals(918, meal.kcal)
+        assertNull(meal.kcal) // the app shows no calories
         assertEquals(listOf("Yayla Çorba / Ezogelin Çorba", "Erişte", "Ali & Veli"), meal.labels())
     }
 
