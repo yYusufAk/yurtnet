@@ -1,7 +1,7 @@
 {
  "city": "kastamonu",
  "month": "2026-12",
- "updated": "2026-12-19",
+ "updated": "2026-12-20",
  "days": {
   "2026-12-01": {
    "breakfast": [
@@ -279,44 +279,44 @@
   },
   "2026-12-20": {
    "breakfast": [
-    "Menemen",
-    "Patates Kızartması",
-    "Dereotlu Poğaça",
-    "Labne Peyniri"
-   ],
-   "dinner": [
-    "Mercimek Çorbası",
-    "Etli Buğu Kebabı",
-    "Patates Kızartması",
-    "Baklava"
-   ]
-  },
-  "2026-12-21": {
-   "breakfast": [
     "Haşlanmış Yumurta",
-    "Sosis Kızartma",
-    "Sade Poğaça",
+    "Patates Kavurması",
+    "Pişi",
     "Beyaz Peynir"
    ],
    "dinner": [
     "Ezogelin Çorbası",
-    "Köfteli İslim Kebabı",
-    "Soslu Spagetti",
-    "Karışık Salata"
+    "Tas Kebabı",
+    "Pirinç Pilavı",
+    "Ayran"
+   ]
+  },
+  "2026-12-21": {
+   "breakfast": [
+    "Kaşarlı Omlet",
+    "Salçalı Sosis",
+    "Zeytinli",
+    "Kaşar Peynir"
+   ],
+   "dinner": [
+    "Mercimek Çorbası",
+    "Fırında Kekikli Tavuk",
+    "Soslu Makarna",
+    "Çikolatalı-Meyveli Yaş Pasta"
    ]
   },
   "2026-12-22": {
    "breakfast": [
-    "Sade Omlet",
-    "Patates Salatası",
-    "Pankek",
-    "Yöresel Peynir"
+    "Haşlanmış Yumurta",
+    "Patates Kızartması",
+    "Sade Kek",
+    "Beyaz Peynir"
    ],
    "dinner": [
-    "Mercimek Çorbası",
-    "Fırında Yayla Soslu Tavuk",
-    "Sade Makarna",
-    "Çiğ Köfte"
+    "Ezogelin Çorbası",
+    "Orman Kebabı",
+    "Bulgur Pilavı",
+    "Pembe Sultan"
    ]
   }
  }

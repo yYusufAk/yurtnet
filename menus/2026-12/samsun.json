@@ -1,7 +1,7 @@
 {
  "city": "samsun",
  "month": "2026-12",
- "updated": "2026-12-18",
+ "updated": "2026-12-20",
  "days": {
   "2026-12-01": {
    "breakfast": [
@@ -383,44 +383,44 @@
   },
   "2026-12-20": {
    "breakfast": [
-    "Sade Omlet",
-    "Patates Kızartması",
-    "Milföy Börek",
-    "Top Peynir"
+    "Haşlanmış Yumurta",
+    "Patates Kavurması",
+    "Pişi",
+    "Beyaz Peynir"
    ],
    "dinner": [
-    "Tavuk Suyu Çorba",
-    "Etsiz Nohut Yemeği",
-    "Şehriyeli Pirinç Pilavı",
-    "Ezme"
+    "Mercimek Çorba",
+    "Orman Kebap",
+    "Pirinç Pilavı",
+    "Ayran"
    ]
   },
   "2026-12-21": {
    "breakfast": [
-    "Haşlanmış Yumurta",
-    "Patates Salatası",
-    "Sade Poğaça",
-    "Burgu Peynir"
+    "Kaşarlı Omlet",
+    "Salçalı Sosis",
+    "Zeytinli",
+    "Kaşar Peynir"
    ],
    "dinner": [
-    "Tutmaç Çorba",
-    "Adana Kebap",
-    "Arpa Şehriye Pilavı",
-    "Akdeniz Salata"
+    "Yayla Çorba",
+    "Piliç Kavurma",
+    "Erişte",
+    "Islak Kek"
    ]
   },
   "2026-12-22": {
    "breakfast": [
-    "Menemen",
-    "Pişi",
-    "Dereotlu Poğaça",
-    "Krem Peynir"
+    "Haşlanmış Yumurta",
+    "Patates Kızartması",
+    "Sade Kek",
+    "Beyaz Peynir"
    ],
    "dinner": [
-    "Tavuk Suyu Çorbası",
-    "Sebzeli Fırın Tavuk",
-    "Spagetti",
-    "Haydari"
+    "Mahluta Çorba",
+    "Bahçevan Kebap",
+    "Şehriyeli Bulgur Pilavı",
+    "Havuç Tarator"
    ]
   }
  }
