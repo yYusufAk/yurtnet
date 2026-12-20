@@ -15,7 +15,7 @@ one `NAME=https://host` per line.
   are often wrong. It is only used for the other choices: a day of source 2 whose first choices are the same on
   source 1 takes the day from source 1.
 
-Source 2 answers 429 after a dozen or two requests and waiting half an hour does not help, so a 429 ends the run.
+Source 2 answers 429 or 403 after a dozen or two requests and waiting half an hour does not help, so a 429 ends the run.
 The workflow runs several times a day; checked.json remembers when each city was last read, and a run takes the
 ones not read for the longest time and none twice a day. listed.json keeps which city has which month on source 2
 (from its sitemap, read once a day), so that no request goes to a month that is not published.
@@ -81,7 +81,7 @@ def get(url: str, delay: float = DELAY) -> str:
         with urllib.request.urlopen(request, timeout=30) as response:
             return response.read().decode("utf-8")
     except urllib.error.HTTPError as error:
-        if error.code == 429:
+        if error.code in (403, 429):  # both mean "enough for now": asking on would only make it worse
             raise RateLimited from None
         raise
 
@@ -298,7 +298,7 @@ def main() -> None:
         print(f"source 2: {len(cities)} of {len(listed)} cities not read today", flush=True)
         archives(args.dir, cities, listed, today)
     except RateLimited:
-        print("source 2 answers 429; the rest comes with the next run", flush=True)
+        print("source 2 answers 429/403; the rest comes with the next run", flush=True)
     except (OSError, ValueError) as error:
         failed.append(f"source 2: {error}")
 
