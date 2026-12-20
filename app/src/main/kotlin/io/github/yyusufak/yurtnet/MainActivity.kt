@@ -105,6 +105,7 @@ class MainActivity : ComponentActivity() {
                     onDisclaimerDismissed = c.appSettings::dismissDisclaimer,
                     // Files only, on IO, and only after Home asked for it (see reloadMenuPreview): not part of the cold start.
                     menuPreview = { withContext(Dispatchers.IO) { c.todayHomeMenu() } },
+                    menuRefresh = { c.refreshTodayMenu() },
                 )
             }
         }

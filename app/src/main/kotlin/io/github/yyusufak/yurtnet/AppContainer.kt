@@ -23,8 +23,8 @@ import io.github.yyusufak.yurtnet.core.Favorites
 import io.github.yyusufak.yurtnet.core.homeMeal
 import io.github.yyusufak.yurtnet.ui.home.HomeMenu
 import java.time.LocalDateTime
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import io.github.yyusufak.yurtnet.menu.MenuRepository
-import java.time.LocalDate
 import java.time.YearMonth
 import java.time.ZoneId
 import io.github.yyusufak.yurtnet.data.PrefsCookieStore
@@ -106,7 +106,7 @@ class AppContainer(context: Context) {
     val menuSettings: MenuSettings by lazy { MenuSettings(dataStore) }
     val mealPrefs: MealPrefs by lazy { MealPrefs(dataStore) }
 
-    /** Month menus: files in `filesDir/menus`, the copy bundled in the APK, and the daily top-up from GitHub. */
+    /** Month menus: files in `filesDir/menus`, the copy bundled in the APK, and the top-up from GitHub and the site. */
     val menuRepository: MenuRepository by lazy {
         MenuRepository(
             dir = File(appContext.filesDir, "menus"),
@@ -120,7 +120,8 @@ class AppContainer(context: Context) {
             // A plain client: the menu is public data, so no portal cookies and no Wi-Fi binding.
             http = PortalClient.defaultHttp(),
             memory = menuSettings,
-            today = { LocalDate.now(ZoneId.systemDefault()) },
+            now = { LocalDateTime.now(ZoneId.systemDefault()) },
+            site = BuildConfig.MENU_SITE.takeIf { it.isNotEmpty() }?.toHttpUrlOrNull(),
         )
     }
 
@@ -133,6 +134,12 @@ class AppContainer(context: Context) {
         val lines = shown.meal?.labels()?.take(2).orEmpty()
         val favorite = lines.isNotEmpty() && Favorites.inMeal(shown.meal, mealPrefs.favorites.first()).isNotEmpty()
         return HomeMenu(lines, shown.breakfast, favorite)
+    }
+
+    /** Tops this month's menu of the chosen province up (at most once per three hours); true when something new came. */
+    suspend fun refreshTodayMenu(): Boolean {
+        val city = menuSettings.city.first() ?: return false
+        return menuRepository.refresh(city, YearMonth.now(ZoneId.systemDefault()))
     }
 
     /** When the last automatic login ran and how many failed in a row; shared by the service and the closed-app worker. */

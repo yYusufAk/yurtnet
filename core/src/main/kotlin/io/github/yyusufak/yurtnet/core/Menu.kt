@@ -10,7 +10,10 @@ import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.intOrNull
+import kotlinx.serialization.json.put
+import kotlinx.serialization.json.putJsonObject
 
 /** One meal: ordered items; each item has one or more choices ("A / B"). [kcal] is optional (sources disagree on it). */
 data class Meal(val items: List<List<String>>, val kcal: Int?) {
@@ -125,6 +128,32 @@ object MenuParser {
 
     private fun JsonObject.string(name: String): String? =
         (this[name] as? JsonPrimitive)?.takeIf { it.isString }?.contentOrNull
+}
+
+/** Writes days in the format [MenuParser] reads (a choice-less item as a plain string, kcal per meal when known). */
+object MenuWriter {
+    fun write(city: String, month: YearMonth, updated: LocalDate, days: Map<LocalDate, DayMenu>): String {
+        fun items(meal: Meal): JsonElement =
+            JsonArray(meal.items.map { if (it.size == 1) JsonPrimitive(it[0]) else JsonArray(it.map(::JsonPrimitive)) })
+        return buildJsonObject {
+            put("city", city)
+            put("month", month.toString())
+            put("updated", updated.toString())
+            putJsonObject("days") {
+                for ((date, day) in days.toSortedMap()) {
+                    putJsonObject(date.toString()) {
+                        day.breakfast?.let { put("breakfast", items(it)) }
+                        day.dinner?.let { put("dinner", items(it)) }
+                        val kcal = listOfNotNull(
+                            day.breakfast?.kcal?.let { "breakfast" to it },
+                            day.dinner?.kcal?.let { "dinner" to it },
+                        )
+                        if (kcal.isNotEmpty()) putJsonObject("kcal") { kcal.forEach { (meal, value) -> put(meal, value) } }
+                    }
+                }
+            }
+        }.toString()
+    }
 }
 
 /** `menus/index.json`: which months exist for which city (`{"cities":{"ankara":["2026-12"]}}`). */

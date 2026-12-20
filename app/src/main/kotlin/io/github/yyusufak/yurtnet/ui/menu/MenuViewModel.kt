@@ -52,7 +52,7 @@ data class MenuUiState(
 
 /**
  * The meal menu screen. [local] reads what is on the phone (files only, quick), [refresh] tops it up from the
- * network (at most once a day, see MenuRepository) and says whether something new was stored; the screen shows
+ * network (at most once per three hours, see MenuRepository) and says whether something new was stored; the screen shows
  * the local data at once and swaps in the new file when it arrives. Network trouble is silent.
  * The selected province is [city] (saved through [saveCity]); until there is one the screen asks for it.
  * Each month is read once per province; moving to another month (arrows, calendar) reads that month's file.
@@ -93,7 +93,7 @@ class MenuViewModel(
     fun onOpen() {
         val now = clock()
         // Asked for again on every opening: a refresh that failed (offline, GSBWIFI not logged in yet) is retried,
-        // one that succeeded is throttled by the repository (once a day).
+        // one that succeeded is throttled by the repository (once per three hours).
         requested.clear()
         _ui.update {
             if (it.today == now) it else it.copy(today = now, selected = if (it.selected == it.today) now else it.selected)

@@ -178,6 +178,7 @@ No, Android only for now.
 | `connectivitycheck.gstatic.com` | Checking whether there is internet |
 | `speed.cloudflare.com` | Speed test, only when you start it |
 | `github.com` and GitHub's file hosts | Checking for a new version, downloading the APK and the meal menus |
+| The meal menu website | Today's and tomorrow's menu pages of your province, with every choice. At most 4 pages every three hours. Nothing but the province you picked is sent |
 
 It does **not** ask for location, contacts, camera, microphone or storage permissions.
 

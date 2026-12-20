@@ -178,6 +178,7 @@ Hayır, şimdilik yalnızca Android.
 | `connectivitycheck.gstatic.com` | "İnternet var mı?" kontrolü |
 | `speed.cloudflare.com` | Hız testi, sadece sen başlatınca |
 | `github.com` ve GitHub'ın dosya adresleri | Yeni sürüm var mı diye bakmak, APK ve yemek menüsü indirmek |
+| Yemek menüsü sitesi | Seçtiğin ilin bugünkü ve yarınki menü sayfaları, tüm seçenekleriyle. Üç saatte en fazla 4 sayfa. Seçtiğin il dışında hiçbir bilgi gitmez |
 
 Konum, rehber, kamera, mikrofon ya da depolama izni **istemez**.
 

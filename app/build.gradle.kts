@@ -16,6 +16,17 @@ val keystoreProps = Properties().apply {
     if (f.exists()) f.inputStream().use { load(it) }
 }
 
+// The menu site whose day pages the app reads for every choice of a dish: MENU_SOURCE_2 from the environment or the
+// git-ignored scripts/sources.local (see scripts/fetch_menus.py), so the address stays out of the repository.
+// Without it the app reads only the menus on GitHub.
+val menuSite: String = (
+    System.getenv("MENU_SOURCE_2")?.takeIf { it.isNotBlank() }
+        ?: rootProject.file("scripts/sources.local").takeIf { it.isFile }?.readLines()
+            ?.map { it.trim() }?.firstOrNull { it.startsWith("MENU_SOURCE_2=") }?.substringAfter("=")
+    ).orEmpty().trim().trimEnd('/').also {
+    require(it.isEmpty() || Regex("https://[A-Za-z0-9.-]+").matches(it)) { "MENU_SOURCE_2 must be https://host" }
+}
+
 android {
     namespace = "io.github.yyusufak.yurtnet"
     compileSdk = 36
@@ -27,6 +38,7 @@ android {
         versionCode = 5
         versionName = "1.0.3"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        buildConfigField("String", "MENU_SITE", "\"$menuSite\"")
     }
 
     signingConfigs {
