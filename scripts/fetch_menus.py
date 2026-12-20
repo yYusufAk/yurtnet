@@ -7,16 +7,18 @@ The two addresses are not kept in the repository. They come from the environment
 MENU_SOURCE_2 (repository secrets in GitHub Actions), or for a local run from scripts/sources.local (git-ignored),
 one `NAME=https://host` per line.
 
-- Source 1 has the whole month with all choices ("Düğün Çorba / Mahluta Çorba") on one page per city, for the cities
-  in SOURCE_1_CITIES. A city is asked again on Mondays, or as soon as we are about to run out of days for it.
-- Source 2 covers the other cities it has. Its archive page (one request per city and month) gives every published
-  day with the first choice of each item, and is read every day, because a menu can change in the middle of a month.
-  A stored day that still has the same first choices is kept, with the other choices it may have; any other is
-  replaced. The site refuses robots on its day pages, the only place with the other choices, so they are not asked.
+- Source 2 is the one we trust. Its archive page (one request per city and month) gives every published day with
+  the first choice of each item. A city is read again and again, because the site corrects days shortly before them.
+  A stored day that still has the same first choices is kept; any other is replaced. The site refuses robots on its
+  day pages, the only place there with the other choices ("Düğün Çorba / Mahluta Çorba"), so they are not asked.
+- Source 1 has the whole month with all choices on one page per city, for the cities in ALT_CITIES, but its menus
+  are often wrong. It is only used for the other choices: a day of source 2 whose first choices are the same on
+  source 1 takes the day from source 1.
 
-Both are asked slowly. Source 2 answers 429 after about a dozen requests and waiting half an hour does not help, so
-a 429 ends that source for this run. The workflow runs several times a day; checked.json remembers when each city of
-source 2 was last read, and a run takes the ones not read for the longest time and none twice a day.
+Source 2 answers 429 after a dozen or two requests and waiting half an hour does not help, so a 429 ends the run.
+The workflow runs several times a day; checked.json remembers when each city was last read, and a run takes the
+ones not read for the longest time and none twice a day. listed.json keeps which city has which month on source 2
+(from its sitemap, read once a day), so that no request goes to a month that is not published.
 A file is rewritten only when its days changed. A city that could not be read keeps its old file, and a
 file with "manual": true (a menu contributed by hand) is never touched.
 """
@@ -61,7 +63,7 @@ erzincan erzurum eskisehir gaziantep giresun gumushane hakkari hatay igdir ispar
 karaman kars kastamonu kayseri kilis kirikkale kirklareli kirsehir kocaeli konya kutahya malatya manisa mardin mersin
 mugla mus nevsehir nigde ordu osmaniye rize sakarya samsun sanliurfa siirt sinop sivas sirnak tekirdag tokat trabzon
 tunceli usak van yalova yozgat zonguldak""".split())
-SOURCE_1_CITIES = set("""ankara antalya balikesir bolu burdur bursa canakkale denizli diyarbakir duzce
+ALT_CITIES = set("""ankara antalya balikesir bolu burdur bursa canakkale denizli diyarbakir duzce
 edirne erzincan erzurum eskisehir gaziantep isparta istanbul izmir kahramanmaras karabuk karaman kayseri kirklareli konya
 kutahya malatya mersin mugla nevsehir nigde rize sakarya siirt sivas tokat trabzon usak yozgat""".split())
 MEALS = (("breakfast", "kahvalti"), ("dinner", "aksam"))
@@ -72,8 +74,8 @@ class RateLimited(Exception):
     pass
 
 
-def get(url: str) -> str:
-    time.sleep(DELAY)
+def get(url: str, delay: float = DELAY) -> str:
+    time.sleep(delay)
     request = urllib.request.Request(url, headers={"User-Agent": "YurtNet menu fetcher"})
     try:
         with urllib.request.urlopen(request, timeout=30) as response:
@@ -149,17 +151,46 @@ def first_choices(day: dict) -> dict:
     }
 
 
-def merge_archive(days: dict, found: dict) -> dict:
-    """Stored days updated from an archive page: a day whose menu changed is replaced, the rest stay as they are."""
-    changed = {date: day for date, day in found.items() if first_choices(day) != first_choices(days.get(date, {}))}
+def merge_archive(days: dict, found: dict, today: datetime.date) -> dict:
+    """Stored days updated from an archive page: a day whose menu changed is replaced, the rest stay as they are.
+    A coming day the page does not have is dropped: it can only be from source 1, which is often wrong."""
+    days = {date: day for date, day in days.items() if date in found or date < today.isoformat()}
+    changed = {
+        date: day
+        for date, day in found.items()
+        if first_choices(day) != first_choices(days.get(date, {})) or (day.get("full") and day != days.get(date))
+    }
     return {**days, **changed}
 
 
-def months_to_check(today: datetime.date) -> list:
-    first = today.replace(day=1)
-    if today.day < 20:  # next month is not published earlier; asking would waste the rate limit
-        return [first]
-    return [first, (first + datetime.timedelta(days=32)).replace(day=1)]
+def listed_months(page: str, host: str) -> dict:
+    """{"samsun": ["2026-12", ...]} from the sitemap of source 2."""
+    months = {}
+    for city, name, year in re.findall(re.escape(host) + r"/([a-z]+)/arsiv/([a-z]+)-(\d{4})", page):
+        if city in CITIES and name in MONTHS:
+            months.setdefault(city, set()).add(f"{year}-{MONTHS.index(name) + 1:02d}")
+    return {city: sorted(found) for city, found in sorted(months.items())}
+
+
+def read_listed(root: Path, today: datetime.date) -> dict:
+    """The cached listing, or the sitemap again when the cache is not from today."""
+    path = root / "listed.json"
+    cached = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
+    if cached.get("read") == today.isoformat():
+        return cached["months"]
+    months = listed_months(get(SECOND + "/sitemap.xml"), urllib.parse.urlsplit(SECOND).hostname)
+    if not months:
+        raise ValueError("the sitemap lists no city")
+    data = {"read": today.isoformat(), "months": months}
+    path.write_text(json.dumps(data, indent=1) + "\n", encoding="utf-8", newline="\n")
+    return months
+
+
+def months_to_read(listed: list, today: datetime.date) -> list:
+    """This month and the next, as far as they are published."""
+    this = f"{today:%Y-%m}"
+    following = f"{(today.replace(day=1) + datetime.timedelta(days=32)):%Y-%m}"
+    return [m for m in (this, following) if m in listed]
 
 
 def read_checked(root: Path) -> dict:
@@ -198,49 +229,47 @@ def write_month(root: Path, city: str, month: str, days: dict, today: datetime.d
     index_path.write_text(json.dumps(index, sort_keys=True) + "\n", encoding="utf-8", newline="\n")
 
 
-def needs_net(root: Path, city: str, today: datetime.date) -> bool:
-    path = root / f"{today:%Y-%m}" / f"{city}.json"
-    if today.weekday() == 0 or not path.exists():
-        return True
-    last = max(read_days(path), default="")
-    return last < (today + datetime.timedelta(days=3)).isoformat()
+def alternatives(city: str) -> dict:
+    """{"2026-12-16": day} from source 1, or nothing if the city is not there or the page cannot be read."""
+    if city not in ALT_CITIES:
+        return {}
+    try:
+        months = parse_net(get(f"{FIRST}/{city}/", delay=1))
+    except (OSError, ValueError, RateLimited):
+        return {}
+    return {date: day for found in months.values() for date, day in found.items()}
 
 
-def from_net(root: Path, cities: list, today: datetime.date) -> list:
-    errors = []
-    for number, city in enumerate(cities, 1):
-        try:
-            months = parse_net(get(f"{FIRST}/{city}/"))
-        except (OSError, ValueError) as error:
-            errors.append(f"{city}: {error}")
-            print(f"[source 1: {number}/{len(cities)}] {city}: error ({error})", flush=True)
-            continue
-        if not months:
-            errors.append(f"{city}: no days on the page")
-        for month, found in months.items():
-            write_month(root, city, month, {**read_days(root / month / f"{city}.json"), **found}, today)
-        summary = "; ".join(f"{m}: {len(d)} days" for m, d in sorted(months.items())) or "nothing published"
-        print(f"[source 1: {number}/{len(cities)}] {city}: {summary}", flush=True)
-    return errors
+def with_alternatives(found: dict, other: dict) -> dict:
+    """The days of source 2, each taken from source 1 when its first choices are the same there."""
+    return {
+        date: other[date] if date in other and first_choices(other[date]) == first_choices(day) else day
+        for date, day in found.items()
+    }
 
 
-def archives(root: Path, cities: list, today: datetime.date) -> None:
+def archives(root: Path, cities: list, listed: dict, today: datetime.date) -> None:
     for number, city in enumerate(cities, 1):
         parts = []
         failed = False
-        for first in months_to_check(today):
-            month = f"{first:%Y-%m}"
+        other = None
+        for month in months_to_read(listed.get(city, []), today):
+            year, number_of_month = map(int, month.split("-"))
             try:
-                found = parse_archive(get(f"{SECOND}/{city}/arsiv/{MONTHS[first.month - 1]}-{first.year}"), month)
+                found = parse_archive(get(f"{SECOND}/{city}/arsiv/{MONTHS[number_of_month - 1]}-{year}"), month)
             except (OSError, ValueError) as error:
-                if getattr(error, "code", None) != 404:  # 404: that month is not published
+                if getattr(error, "code", None) != 404:
                     failed = True
                     parts.append(f"{month}: error ({error})")
                 continue
             if found:
-                days = merge_archive(read_days(root / month / f"{city}.json"), found)
+                if other is None:
+                    other = alternatives(city)
+                found = with_alternatives(found, other)
+                days = merge_archive(read_days(root / month / f"{city}.json"), found, today)
                 write_month(root, city, month, days, today)
-                parts.append(f"{month}: {len(days)} days")
+                choices = sum(1 for d in found.values() if d.get("full"))
+                parts.append(f"{month}: {len(days)} days, {choices} with all choices")
         if not failed:
             mark_checked(root, city, today)
         print(f"[source 2: {number}/{len(cities)}] {city}: {'; '.join(parts) or 'nothing published'}", flush=True)
@@ -259,29 +288,19 @@ def main() -> None:
     wanted = {c.strip() for c in args.cities.split(",") if c.strip()} or CITIES
     failed = []
 
-    net = sorted(c for c in SOURCE_1_CITIES & wanted if args.cities or needs_net(args.dir, c, today))
-    print(f"source 1: {len(net)} cities to ask", flush=True)
-    try:
-        errors = from_net(args.dir, net, today)
-        if net and len(errors) > len(net) // 2:
-            failed.append("source 1: most cities failed:\n" + "\n".join(errors[:10]))
-    except RateLimited:
-        print("::warning::source 1 keeps answering 429; the rest comes with the next run")
-
     checked = read_checked(args.dir)
-    others = sorted(
-        (c for c in (CITIES - SOURCE_1_CITIES) & wanted if args.cities or checked.get(c, "") < today.isoformat()),
-        key=lambda c: (checked.get(c, ""), c),
-    )
-    print(f"source 2: {len(others)} cities not read today", flush=True)
-    if others:
-        try:
-            listed = set(re.findall(re.escape(urllib.parse.urlsplit(SECOND).hostname) + r"/([a-z]+)/arsiv/", get(SECOND + "/sitemap.xml")))
-            archives(args.dir, [c for c in others if c in listed], today)
-        except RateLimited:
-            print("source 2 answers 429; the rest comes with the next run", flush=True)
-        except OSError as error:
-            failed.append(f"source 2: {error}")
+    try:
+        listed = read_listed(args.dir, today)
+        cities = sorted(
+            (c for c in set(listed) & wanted if args.cities or checked.get(c, "") < today.isoformat()),
+            key=lambda c: (checked.get(c, ""), c),
+        )
+        print(f"source 2: {len(cities)} of {len(listed)} cities not read today", flush=True)
+        archives(args.dir, cities, listed, today)
+    except RateLimited:
+        print("source 2 answers 429; the rest comes with the next run", flush=True)
+    except (OSError, ValueError) as error:
+        failed.append(f"source 2: {error}")
 
     if failed:
         sys.exit("\n".join(failed))
