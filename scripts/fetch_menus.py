@@ -67,7 +67,7 @@ ALT_CITIES = set("""ankara antalya balikesir bolu burdur bursa canakkale denizli
 edirne erzincan erzurum eskisehir gaziantep isparta istanbul izmir kahramanmaras karabuk karaman kayseri kirklareli konya
 kutahya malatya mersin mugla nevsehir nigde rize sakarya siirt sivas tokat trabzon usak yozgat""".split())
 MEALS = (("breakfast", "kahvalti"), ("dinner", "aksam"))
-DELAY = 4
+DELAY = float(os.environ.get("MENU_DELAY") or 4)  # seconds between two requests
 
 
 class RateLimited(Exception):
