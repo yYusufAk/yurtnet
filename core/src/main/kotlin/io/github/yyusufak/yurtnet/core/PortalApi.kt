@@ -21,6 +21,20 @@ sealed interface LoginResult {
     data class Error(val cause: Throwable) : LoginResult
 }
 
+/** What the password reset form answered. */
+sealed interface ResetResult {
+    data object Success : ResetResult
+
+    /** The portal refused; [message] is its own wording. */
+    data class Rejected(val message: String) : ResetResult
+
+    /** The form was sent but the answer is not recognised: the password may or may not have changed. */
+    data object Unconfirmed : ResetResult
+
+    /** Nothing was sent. */
+    data class Error(val cause: Throwable) : ResetResult
+}
+
 /** What [PortalApi.takeOver] ended with. */
 sealed interface TakeOverResult {
     /** The final login result: Success, or why not (still [LoginResult.DeviceLimit] after the last retry, ...). */
@@ -37,6 +51,10 @@ sealed interface TakeOverResult {
 interface PortalApi {
     suspend fun state(): PortalState
     suspend fun login(tc: String, password: String): LoginResult
+
+    /** Sets a new password with the temporary one from e-Devlet, through the portal's "forgot password" form. */
+    suspend fun resetPassword(username: String, temporary: String, new: String): ResetResult =
+        ResetResult.Error(UnsupportedOperationException())
     suspend fun logout(): Boolean
 
     /**

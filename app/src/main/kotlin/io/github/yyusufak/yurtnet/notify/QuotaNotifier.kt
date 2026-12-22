@@ -15,6 +15,7 @@ import io.github.yyusufak.yurtnet.R
 import io.github.yyusufak.yurtnet.core.AlertKind
 import io.github.yyusufak.yurtnet.core.QuotaAlert
 import io.github.yyusufak.yurtnet.core.QuotaAlerts
+import io.github.yyusufak.yurtnet.core.formatMegabytes
 import io.github.yyusufak.yurtnet.data.AppSettings
 import io.github.yyusufak.yurtnet.data.SavedQuota
 import io.github.yyusufak.yurtnet.data.SentAlerts
@@ -31,6 +32,7 @@ import kotlinx.coroutines.sync.withLock
  */
 class QuotaNotifier(
     private val enabled: suspend () -> Boolean,
+    private val thresholdGb: suspend () -> Int,
     private val sent: SentAlerts,
     private val show: (QuotaAlert) -> Boolean,
 ) {
@@ -38,7 +40,7 @@ class QuotaNotifier(
 
     suspend fun onQuota(saved: SavedQuota) = mutex.withLock {
         if (!enabled()) return
-        val due = QuotaAlerts.due(saved.state.quotas, sent.keys(saved.profileId))
+        val due = QuotaAlerts.due(saved.state.quotas, sent.keys(saved.profileId), thresholdGb())
         if (due.isEmpty()) return
         val shown = due.filter { show(it) }
         sent.add(saved.profileId, shown.map { it.key })
@@ -53,15 +55,16 @@ class QuotaNotifier(
             val app = context.applicationContext
             return QuotaNotifier(
                 enabled = { settings.quotaAlerts.first() },
+                thresholdGb = { settings.quotaAlertGb.first() },
                 sent = sent,
                 show = { post(app, it) },
             )
         }
 
-        private fun text(kind: AlertKind): Int = when (kind) {
-            AlertKind.GENERAL_80 -> R.string.notif_quota_80
-            AlertKind.GENERAL_95 -> R.string.notif_quota_95
-            AlertKind.SOCIAL_EMPTY -> R.string.notif_quota_social_empty
+        private fun text(context: Context, alert: QuotaAlert): String = when (alert.kind) {
+            AlertKind.GENERAL_LOW ->
+                context.getString(R.string.notif_quota_low, formatMegabytes(alert.remainingMb, context.resources.configuration.locales[0]))
+            AlertKind.SOCIAL_EMPTY -> context.getString(R.string.notif_quota_social_empty)
         }
 
         /**
@@ -87,7 +90,7 @@ class QuotaNotifier(
             val manager = NotificationManagerCompat.from(context)
             if (!manager.areNotificationsEnabled()) return false
             ensureChannel(context)
-            val message = context.getString(text(alert.kind))
+            val message = text(context, alert)
             val id = if (alert.kind == AlertKind.SOCIAL_EMPTY) SOCIAL_ID else GENERAL_ID
             val tap = PendingIntent.getActivity(
                 context,
@@ -104,7 +107,7 @@ class QuotaNotifier(
                 .setContentIntent(tap)
                 .build()
             return try {
-                manager.notify(id, n) // GENERAL_95 replaces a shown GENERAL_80
+                manager.notify(id, n)
                 true
             } catch (e: SecurityException) {
                 false

@@ -66,7 +66,7 @@ I got tired of typing my ID number and password every time I wanted to get onlin
 
 **📊 Quota**
 - Your remaining data and social media quota on the home screen
-- Tells you when your quota is running low
+- Tells you when your quota is running low (you choose at how many GB)
 - A home screen widget, if you want to see it without opening the app
 
 **🍽️ Meals**
@@ -76,6 +76,7 @@ I got tired of typing my ID number and password every time I wanted to get onlin
 - See your starred dishes in the **Favourites** tab in the same place, and remove any of them
 
 **🧰 More**
+- Forgot your password? Set a new one in the app with the temporary password from e-Devlet
 - Speed test
 - Which hours of the day GSBWIFI works better
 - Your past sessions

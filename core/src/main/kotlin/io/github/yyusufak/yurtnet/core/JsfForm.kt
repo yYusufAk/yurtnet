@@ -53,6 +53,50 @@ internal object JsfForm {
         return AjaxPost(form.attr("action"), build(source, formId, render = formId, viewState = viewState))
     }
 
+    private const val RESET_FORM_ID = "passwordForgetForm"
+    private val RESET_BUTTON = listOf("Şifreyi Güncelle", "Update Password")
+
+    /** The AJAX post of the "forgot password" form, or null when the page does not show that form. */
+    fun resetPost(page: String, username: String, temporary: String, new: String): AjaxPost? {
+        val doc = Jsoup.parse(page)
+        val form = doc.getElementById(RESET_FORM_ID) ?: return null
+        val wanted = RESET_BUTTON.map { normalize(it) }.toSet()
+        val button = form.select("button").firstOrNull { normalize(it.text()) in wanted } ?: return null
+        val name = button.attr("name").ifEmpty { button.id() }
+        if (name.isEmpty()) return null
+        val viewState = viewState(form) ?: viewState(doc) ?: return null
+        val body = FormBody.Builder()
+            .add("javax.faces.partial.ajax", "true")
+            .add("javax.faces.source", name)
+            .add("javax.faces.partial.execute", "@all")
+            .add("javax.faces.partial.render", "@all")
+            .add(name, name)
+            .add(RESET_FORM_ID, RESET_FORM_ID)
+            .add("$RESET_FORM_ID:usernameForUpdate", username)
+            .add("$RESET_FORM_ID:txtGeciciSifre", temporary)
+            .add("$RESET_FORM_ID:txtYeniParola", new)
+            .add("$RESET_FORM_ID:txtParolaDogrulama", new)
+            .add("javax.faces.ViewState", viewState)
+            .build()
+        return AjaxPost(form.attr("action"), body)
+    }
+
+    /**
+     * Reads the answer to [resetPost] by PrimeFaces' own message classes. Only an info message or a redirect counts
+     * as success; an answer with neither is [ResetResult.Unconfirmed].
+     */
+    fun resetAnswer(answer: String): ResetResult {
+        val html = CDATA.findAll(answer).joinToString("") { it.groupValues[1] }
+        val doc = Jsoup.parse(html)
+        val refused = doc.select(".ui-messages-error, .ui-messages-fatal, .ui-messages-warn")
+        if (refused.isNotEmpty()) {
+            return ResetResult.Rejected(refused.first()!!.select("li").joinToString(" ") { it.text() }.trim())
+        }
+        if (doc.selectFirst(".ui-messages-info") != null) return ResetResult.Success
+        if (answer.contains("<redirect ")) return ResetResult.Success
+        return ResetResult.Unconfirmed
+    }
+
     /** Id of the activities table (a PrimeFaces DataTable). */
     private const val ACTIVITIES_TABLE = "sorguSonuclari"
     private val CDATA = Regex("""<!\[CDATA\[(.*?)]]>""", RegexOption.DOT_MATCHES_ALL)

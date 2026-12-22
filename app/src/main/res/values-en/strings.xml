@@ -128,6 +128,7 @@
     <string name="battery_hint">In the list that opens, choose “Don\'t optimize” for YurtNet. This doesn\'t request a permission; it only opens the settings screen.</string>
     <string name="settings_quota_alerts">Quota alerts</string>
     <string name="settings_quota_alerts_desc">Notifies you when your quota runs low</string>
+    <string name="settings_quota_threshold">Warn me when this much is left</string>
     <string name="settings_auto_update">Update automatically</string>
     <string name="settings_auto_update_desc">Looks for new versions by itself</string>
     <string name="settings_theme">Theme</string>
@@ -157,8 +158,7 @@
     <string name="notif_update_checking">Checking for updates…</string>
     <string name="notif_channel_quota">Quota</string>
     <string name="notif_channel_quota_desc">Tells you when your quota runs low</string>
-    <string name="notif_quota_80" formatted="false">You\'ve used 80% of your total quota</string>
-    <string name="notif_quota_95" formatted="false">You\'ve used 95% of your total quota</string>
+    <string name="notif_quota_low">Your quota is running low: %1$s left</string>
     <string name="notif_quota_social_empty">Your social media quota is used up</string>
 
     <!-- Speed test -->
@@ -356,4 +356,31 @@
     <string name="menu_favorite_tab_saved">Favourites</string>
     <string name="menu_favorite_tab_saved_count">Favourites (%1$d)</string>
     <string name="menu_favorite_empty">No favourites yet. Star some from the Dishes tab.</string>
+
+    <!-- Paylaşma -->
+    <string name="share_row">Send to a friend</string>
+    <string name="share_row_desc">Send it to your roommate, they can use it too</string>
+    <string name="share_message">No more typing your ID and password for the dorm Wi-Fi. YurtNet connects with one tap and shows what\'s for dinner 🍽️\n\nFor Android, free (unofficial app):\n%1$s</string>
+    <string name="msg_no_share_app">No app found to share with</string>
+
+    <!-- Şifremi unuttum -->
+    <string name="tool_reset_caption">With the temporary password from e-Government</string>
+    <string name="reset_step1_title">① Get a temporary password</string>
+    <string name="reset_step1_text">Create a new temporary password in \"GSB Wi-Fi Password Services\" on e-Government. If the page doesn\'t open, turn on mobile data.</string>
+    <string name="reset_open_edevlet">Open e-Government</string>
+    <string name="reset_step2_title">② Set your new password</string>
+    <string name="reset_step2_text">While on GSBWIFI, send it within 15 minutes of getting the temporary password.</string>
+    <string name="reset_temporary">Temporary password</string>
+    <string name="reset_again">New password (again)</string>
+    <string name="reset_submit">Update password</string>
+    <string name="reset_sending">Sending…</string>
+    <string name="reset_open_page">Open the GSB page in the browser</string>
+    <string name="reset_fill">Fill in every field (the ID number has 11 digits)</string>
+    <string name="reset_mismatch">The new passwords don\'t match</string>
+    <string name="reset_done">Your password was updated</string>
+    <string name="reset_done_saved">Your password was updated and saved to your profile</string>
+    <string name="reset_save_failed">Your password was updated but couldn\'t be saved, update it under Profiles</string>
+    <string name="reset_refused">GSB didn\'t accept it</string>
+    <string name="reset_unconfirmed">Sent, but the answer wasn\'t clear. Try connecting with the new password; if it works, update your profile too.</string>
+    <string name="reset_not_sent">Couldn\'t send it. Make sure you\'re on GSBWIFI.</string>
 </resources>

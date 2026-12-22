@@ -128,6 +128,7 @@
     <string name="battery_hint">Açılan listede YurtNet için “Optimize etme” seç. İzin istemez, sadece ayar ekranını açar.</string>
     <string name="settings_quota_alerts">Kota uyarıları</string>
     <string name="settings_quota_alerts_desc">Kota azalınca bildirim gösterir</string>
+    <string name="settings_quota_threshold">Kaç GB kalınca haber verilsin?</string>
     <string name="settings_auto_update">Otomatik güncelle</string>
     <string name="settings_auto_update_desc">Yeni sürümü kendiliğinden arar</string>
     <string name="settings_theme">Tema</string>
@@ -157,8 +158,7 @@
     <string name="notif_update_checking">Güncelleme denetleniyor…</string>
     <string name="notif_channel_quota">Kota</string>
     <string name="notif_channel_quota_desc">Kotan azalınca haber verir</string>
-    <string name="notif_quota_80" formatted="false">Genel kotanın %80\'ini kullandın</string>
-    <string name="notif_quota_95" formatted="false">Genel kotanın %95\'ini kullandın</string>
+    <string name="notif_quota_low">Kotan azaldı: %1$s kaldı</string>
     <string name="notif_quota_social_empty">Sosyal medya kotan bitti</string>
 
     <!-- Hız testi -->
@@ -356,4 +356,31 @@
     <string name="menu_favorite_tab_saved">Favorilerim</string>
     <string name="menu_favorite_tab_saved_count">Favorilerim (%1$d)</string>
     <string name="menu_favorite_empty">Henüz favorin yok. Yemekler sekmesinden yıldızlayabilirsin.</string>
+
+    <!-- Paylaşma -->
+    <string name="share_row">Arkadaşına gönder</string>
+    <string name="share_row_desc">Oda arkadaşına gönder, o da faydalansın</string>
+    <string name="share_message">Yurtta wifi için TC, şifre yazmakla uğraşma. YurtNet tek tıkla hızlıca bağlanıyor, akşam yemekte ne olduğunu da gösteriyor 🍽️\n\nAndroid için, ücretsiz (resmî uygulama değil):\n%1$s</string>
+    <string name="msg_no_share_app">Paylaşacak bir uygulama bulunamadı</string>
+
+    <!-- Şifremi unuttum -->
+    <string name="tool_reset_caption">e-Devlet geçici şifresiyle, uygulamadan</string>
+    <string name="reset_step1_title">① Geçici şifre al</string>
+    <string name="reset_step1_text">e-Devlet\'te \"GSB Wi-Fi Şifre İşlemleri\"nden yeni bir geçici şifre oluştur. Sayfa açılmazsa mobil veriyi aç.</string>
+    <string name="reset_open_edevlet">e-Devlet\'i aç</string>
+    <string name="reset_step2_title">② Yeni şifreni belirle</string>
+    <string name="reset_step2_text">GSBWIFI\'a bağlıyken, geçici şifreyi aldıktan sonra 15 dakika içinde gönder.</string>
+    <string name="reset_temporary">Geçici şifre</string>
+    <string name="reset_again">Yeni şifre (tekrar)</string>
+    <string name="reset_submit">Şifreyi güncelle</string>
+    <string name="reset_sending">Gönderiliyor…</string>
+    <string name="reset_open_page">GSB sayfasını tarayıcıda aç</string>
+    <string name="reset_fill">Tüm alanları doldur (kimlik numarası 11 hane)</string>
+    <string name="reset_mismatch">Yeni şifreler aynı değil</string>
+    <string name="reset_done">Şifren güncellendi</string>
+    <string name="reset_done_saved">Şifren güncellendi ve profiline kaydedildi</string>
+    <string name="reset_save_failed">Şifren güncellendi ama profile kaydedilemedi, Profiller\'den elle güncelle</string>
+    <string name="reset_refused">GSB şifreyi kabul etmedi</string>
+    <string name="reset_unconfirmed">Gönderildi ama yanıt anlaşılamadı. Yeni şifreyle bağlanmayı dene, olursa profilinde de güncelle.</string>
+    <string name="reset_not_sent">Gönderilemedi. GSBWIFI\'a bağlı olduğundan emin ol.</string>
 </resources>

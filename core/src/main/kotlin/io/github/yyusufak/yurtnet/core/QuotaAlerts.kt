@@ -1,50 +1,32 @@
 package io.github.yyusufak.yurtnet.core
 
-enum class AlertKind { GENERAL_80, GENERAL_95, SOCIAL_EMPTY }
+enum class AlertKind { GENERAL_LOW, SOCIAL_EMPTY }
 
-/** [key] = "${kind}:${type}:${end}": one alert per kind, package type and billing period. */
-data class QuotaAlert(val kind: AlertKind, val key: String)
+/** [key] is one alert per kind, package type, billing period and (for the general package) threshold. */
+data class QuotaAlert(val kind: AlertKind, val key: String, val remainingMb: Double = 0.0)
 
 /** Which quota alerts are due now; pure, so the thresholds are testable on the JVM. */
 object QuotaAlerts {
-    private const val FIRST_PERCENT = 80
-    private const val SECOND_PERCENT = 95
-
-    /** Absorbs floating-point noise of MB values like 24280.82 so exactly 80 % used still counts. */
-    private const val EPS = 1e-6
+    /** The "warn me below" choices, in GB. */
+    val THRESHOLDS_GB = listOf(1, 2, 5, 10)
+    const val DEFAULT_THRESHOLD_GB = 5
 
     /**
-     * The alerts to show for [quotas] that are not in [sent] yet. A general package at 95 % or more used
-     * gives only GENERAL_95 (never GENERAL_80 as well); one between 80 and 95 % gives GENERAL_80, unless the
-     * 95 alert of that period went out already. A social package with nothing left gives SOCIAL_EMPTY.
-     * Packages without a positive total, or with more remaining than total, never alert.
+     * The alerts to show for [quotas] that are not in [sent] yet. A general package with [thresholdGb] or less
+     * left gives GENERAL_LOW; choosing another threshold arms it again. A social package with nothing left gives
+     * SOCIAL_EMPTY. Packages without a positive total, or with more remaining than total, never alert.
      */
-    fun due(quotas: List<QuotaPackage>, sent: Set<String>): List<QuotaAlert> {
-        val result = mutableListOf<QuotaAlert>()
-        for (q in quotas) {
-            if (q.totalMb <= 0.0 || q.remainingMb > q.totalMb) continue
-            when (q.type) {
-                PackageType.TOTAL -> {
-                    val used = (q.totalMb - q.remainingMb) * 100
-                    val kind = when {
-                        used >= SECOND_PERCENT * q.totalMb - EPS -> AlertKind.GENERAL_95
-                        used >= FIRST_PERCENT * q.totalMb - EPS -> AlertKind.GENERAL_80
-                        else -> null
-                    } ?: continue
-                    // Once 95 went out, the 80 alert of that period must not come back.
-                    if (key(kind, q) in sent || key(AlertKind.GENERAL_95, q) in sent) continue
-                    result += QuotaAlert(kind, key(kind, q))
-                }
-                PackageType.OTHER -> Unit // no alert for a package that is not known by name
-                PackageType.SOCIAL_MEDIA -> {
-                    if (q.remainingMb <= 0.0 && key(AlertKind.SOCIAL_EMPTY, q) !in sent) {
-                        result += QuotaAlert(AlertKind.SOCIAL_EMPTY, key(AlertKind.SOCIAL_EMPTY, q))
-                    }
-                }
+    fun due(quotas: List<QuotaPackage>, sent: Set<String>, thresholdGb: Int = DEFAULT_THRESHOLD_GB): List<QuotaAlert> =
+        quotas.mapNotNull { q ->
+            if (q.totalMb <= 0.0 || q.remainingMb > q.totalMb) return@mapNotNull null
+            val alert = when (q.type) {
+                PackageType.TOTAL ->
+                    QuotaAlert(AlertKind.GENERAL_LOW, "${AlertKind.GENERAL_LOW}:$thresholdGb:${q.type}:${q.end}", q.remainingMb.coerceAtLeast(0.0))
+                        .takeIf { q.remainingMb <= thresholdGb * 1024.0 }
+                PackageType.SOCIAL_MEDIA ->
+                    QuotaAlert(AlertKind.SOCIAL_EMPTY, "${AlertKind.SOCIAL_EMPTY}:${q.type}:${q.end}").takeIf { q.remainingMb <= 0.0 }
+                PackageType.OTHER -> null // no alert for a package that is not known by name
             }
+            alert?.takeIf { it.key !in sent }
         }
-        return result
-    }
-
-    private fun key(kind: AlertKind, q: QuotaPackage) = "$kind:${q.type}:${q.end}"
 }

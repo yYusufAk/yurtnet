@@ -66,7 +66,7 @@ Yurtta internete her bağlanışımda TC ve şifre girmekten sıkıldım, ben de
 
 **📊 Kota**
 - Kalan internetin ve sosyal medya kotan ana sayfada
-- Kotan azalınca haber verir
+- Kotan azalınca haber verir (kaç GB kalınca, sen seçersin)
 - Uygulamayı açmadan görmek istersen ana ekran widget'ı var
 
 **🍽️ Yemek**
@@ -76,6 +76,7 @@ Yurtta internete her bağlanışımda TC ve şifre girmekten sıkıldım, ben de
 - Favorilerini aynı yerdeki **Favorilerim** sekmesinde görür, istediğini kaldırırsın
 
 **🧰 Diğer**
+- Şifreni unuttuysan e-Devlet'ten aldığın geçici şifreyle yenisini uygulamadan belirle
 - Hız testi
 - GSBWIFI günün hangi saatlerinde daha iyi çekiyor
 - Geçmiş oturumların

@@ -25,7 +25,7 @@ class QuotaNotifierTest {
         PortalState.LoggedIn(
             "x",
             listOf(
-                QuotaPackage(PackageType.TOTAL, 1000.0, remaining, LocalDate.of(2026, 12, 1), end, 1),
+                QuotaPackage(PackageType.TOTAL, 30 * 1024.0, remaining, LocalDate.of(2026, 12, 1), end, 1),
                 QuotaPackage(PackageType.SOCIAL_MEDIA, 500.0, socialRemaining, LocalDate.of(2026, 12, 1), end, 1),
             ),
         )
@@ -33,10 +33,12 @@ class QuotaNotifierTest {
     private fun saved(s: PortalState.LoggedIn, profile: String? = "a") = SavedQuota(profile, s)
 
     private class Fixture(var enabled: Boolean = true, var canPost: Boolean = true) {
+        var threshold = 5
         val sent = SentAlerts(MemoryDataStore())
         val shown = mutableListOf<QuotaAlert>()
         val notifier = QuotaNotifier(
             enabled = { enabled },
+            thresholdGb = { threshold },
             sent = sent,
             show = { a -> canPost.also { if (it) shown += a } },
         )
@@ -46,20 +48,21 @@ class QuotaNotifierTest {
         val f = Fixture()
         f.notifier.onQuota(saved(state(150.0)))
         f.notifier.onQuota(saved(state(140.0)))
-        assertEquals(listOf(AlertKind.GENERAL_80), f.shown.map { it.kind })
+        assertEquals(listOf(AlertKind.GENERAL_LOW), f.shown.map { it.kind })
     }
 
-    @Test fun climbingThresholdsShowEachOnce() = runTest {
+    @Test fun loweringTheThresholdAlertsAgain() = runTest {
         val f = Fixture()
         f.notifier.onQuota(saved(state(150.0)))
-        f.notifier.onQuota(saved(state(30.0)))
-        f.notifier.onQuota(saved(state(20.0)))
-        assertEquals(listOf(AlertKind.GENERAL_80, AlertKind.GENERAL_95), f.shown.map { it.kind })
+        f.threshold = 1
+        f.notifier.onQuota(saved(state(150.0)))
+        f.notifier.onQuota(saved(state(100.0)))
+        assertEquals(2, f.shown.size)
     }
 
     @Test fun socialEmptyAlerts() = runTest {
         val f = Fixture()
-        f.notifier.onQuota(saved(state(900.0, socialRemaining = 0.0)))
+        f.notifier.onQuota(saved(state(20 * 1024.0, socialRemaining = 0.0)))
         assertEquals(listOf(AlertKind.SOCIAL_EMPTY), f.shown.map { it.kind })
     }
 
@@ -98,8 +101,8 @@ class QuotaNotifierTest {
         f.notifier.onQuota(saved(q, "a"))
         f.notifier.onQuota(saved(q, "b"))
         assertEquals(2, f.shown.size)
-        assertEquals(setOf("GENERAL_80:TOTAL:2026-12-31"), f.sent.keys("a"))
-        assertEquals(setOf("GENERAL_80:TOTAL:2026-12-31"), f.sent.keys("b"))
+        assertEquals(setOf("GENERAL_LOW:5:TOTAL:2026-12-31"), f.sent.keys("a"))
+        assertEquals(setOf("GENERAL_LOW:5:TOTAL:2026-12-31"), f.sent.keys("b"))
     }
 
     @Test fun sentKeysKeepOnlyTheNewestTwenty() = runTest {

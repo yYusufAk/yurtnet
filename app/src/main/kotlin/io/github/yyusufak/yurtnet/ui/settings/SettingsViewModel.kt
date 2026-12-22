@@ -4,6 +4,7 @@ import androidx.annotation.StringRes
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import io.github.yyusufak.yurtnet.R
+import io.github.yyusufak.yurtnet.core.QuotaAlerts
 import io.github.yyusufak.yurtnet.data.AppSettings
 import io.github.yyusufak.yurtnet.data.ThemeSettings
 import io.github.yyusufak.yurtnet.speed.SpeedPhase
@@ -38,6 +39,7 @@ data class SettingsUiState(
     val autoReconnect: Boolean = true,
     val autoConnectWhenClosed: Boolean = true,
     val quotaAlerts: Boolean = true,
+    val quotaAlertGb: Int = QuotaAlerts.DEFAULT_THRESHOLD_GB,
     val autoUpdate: Boolean = true,
     /** The system refused a background start of the service: closed-app login only checks every 15 minutes. */
     val backgroundRestricted: Boolean = false,
@@ -72,6 +74,15 @@ class SettingsViewModel(
     init {
         viewModelScope.launch {
             try {
+                appSettings.quotaAlertGb.collect { gb -> _ui.update { it.copy(quotaAlertGb = gb) } }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                // Unreadable settings: the default stays selected.
+            }
+        }
+        viewModelScope.launch {
+            try {
                 combine(
                     appSettings.autoReconnect,
                     appSettings.autoConnectWhenClosed,
@@ -101,6 +112,7 @@ class SettingsViewModel(
     fun setAutoReconnect(enabled: Boolean) = persist { appSettings.setAutoReconnect(enabled) }
     fun setAutoConnectWhenClosed(enabled: Boolean) = persist { appSettings.setAutoConnectWhenClosed(enabled) }
     fun setQuotaAlerts(enabled: Boolean) = persist { appSettings.setQuotaAlerts(enabled) }
+    fun setQuotaAlertGb(gb: Int) = persist { appSettings.setQuotaAlertGb(gb) }
     fun setAutoUpdate(enabled: Boolean) = persist { appSettings.setAutoUpdate(enabled) }
     fun setTheme(mode: ThemeMode) = persist { themeSettings.set(mode) }
 

@@ -30,16 +30,19 @@ import io.github.yyusufak.yurtnet.data.Reminder
 import java.time.LocalTime
 import io.github.yyusufak.yurtnet.BuildConfig
 import io.github.yyusufak.yurtnet.R
+import io.github.yyusufak.yurtnet.core.QuotaAlerts
 import io.github.yyusufak.yurtnet.ui.Route
 import io.github.yyusufak.yurtnet.ui.components.GroupCard
 import io.github.yyusufak.yurtnet.ui.components.NavRow
 import io.github.yyusufak.yurtnet.ui.components.RowDivider
 import io.github.yyusufak.yurtnet.ui.components.SectionLabel
 import io.github.yyusufak.yurtnet.ui.components.SegmentedChoice
+import io.github.yyusufak.yurtnet.ui.components.SegmentedTextChoice
 import io.github.yyusufak.yurtnet.ui.components.SwitchRow
 import io.github.yyusufak.yurtnet.ui.components.TabScreen
 import io.github.yyusufak.yurtnet.ui.components.YCard
 import io.github.yyusufak.yurtnet.ui.openUrl
+import io.github.yyusufak.yurtnet.ui.shareText
 import io.github.yyusufak.yurtnet.ui.theme.ThemeMode
 import io.github.yyusufak.yurtnet.ui.theme.YurtNetTheme
 
@@ -50,6 +53,7 @@ fun SettingsScreen(
     onAutoReconnect: (Boolean) -> Unit,
     onAutoConnectWhenClosed: (Boolean) -> Unit,
     onQuotaAlerts: (Boolean) -> Unit,
+    onQuotaAlertGb: (Int) -> Unit,
     onAutoUpdate: (Boolean) -> Unit,
     onCheckUpdate: () -> Unit,
     onTheme: (ThemeMode) -> Unit,
@@ -61,6 +65,8 @@ fun SettingsScreen(
 ) {
     val colors = YurtNetTheme.colors
     TabScreen(R.string.nav_settings, modifier) {
+        ShareCard()
+
         SectionLabel(stringResource(R.string.settings_group_connection))
         GroupCard {
             SwitchRow(R.string.settings_auto_reconnect, R.string.settings_auto_reconnect_desc, state.autoReconnect, onAutoReconnect)
@@ -83,6 +89,12 @@ fun SettingsScreen(
             NavRow(R.string.settings_profiles_row, onClick = { onNavigate(Route.PROFILES) })
             RowDivider()
             SwitchRow(R.string.settings_quota_alerts, R.string.settings_quota_alerts_desc, state.quotaAlerts, onQuotaAlerts)
+            if (state.quotaAlerts) {
+                Column(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(stringResource(R.string.settings_quota_threshold), style = MaterialTheme.typography.bodySmall, color = colors.text2)
+                    SegmentedTextChoice(QuotaAlerts.THRESHOLDS_GB.map { it to "$it GB" }, state.quotaAlertGb, onQuotaAlertGb)
+                }
+            }
         }
 
         if (reminders.isNotEmpty()) {
@@ -128,6 +140,15 @@ fun SettingsScreen(
 
         SectionLabel(stringResource(R.string.about_title))
         AboutCard()
+    }
+}
+
+@Composable
+private fun ShareCard() {
+    val context = LocalContext.current
+    val message = stringResource(R.string.share_message, SettingsLinks.DOWNLOAD)
+    GroupCard {
+        NavRow(R.string.share_row, onClick = { shareText(context, message) }, caption = R.string.share_row_desc)
     }
 }
 

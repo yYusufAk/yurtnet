@@ -4,6 +4,8 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.intPreferencesKey
+import io.github.yyusufak.yurtnet.core.QuotaAlerts
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
@@ -30,6 +32,13 @@ class AppSettings(private val dataStore: DataStore<Preferences>) {
 
     suspend fun setQuotaAlerts(enabled: Boolean) {
         dataStore.edit { it[QUOTA_ALERTS] = enabled }
+    }
+
+    /** "Kota uyarıları" warns when this many GB (or less) of the general quota are left. */
+    val quotaAlertGb: Flow<Int> = dataStore.data.map { it[QUOTA_ALERT_GB] ?: QuotaAlerts.DEFAULT_THRESHOLD_GB }
+
+    suspend fun setQuotaAlertGb(gb: Int) {
+        dataStore.edit { it[QUOTA_ALERT_GB] = gb }
     }
 
     /** "Uygulama kapalıyken de bağlan": connect on its own while the app is closed; with [autoReconnect] it forms [closedAppAutoLogin]. On by default. */
@@ -84,6 +93,7 @@ class AppSettings(private val dataStore: DataStore<Preferences>) {
         val BACKGROUND_RESTRICTED = booleanPreferencesKey("background_restricted")
         val USER_PAUSED = booleanPreferencesKey("user_paused")
         val QUOTA_ALERTS = booleanPreferencesKey("quota_alerts")
+        val QUOTA_ALERT_GB = intPreferencesKey("quota_alert_gb")
         val AUTO_CONNECT_WHEN_CLOSED = booleanPreferencesKey("auto_connect_when_closed")
         val AUTO_UPDATE = booleanPreferencesKey("auto_update")
         val DISCLAIMER_DISMISSED = booleanPreferencesKey("disclaimer_dismissed")

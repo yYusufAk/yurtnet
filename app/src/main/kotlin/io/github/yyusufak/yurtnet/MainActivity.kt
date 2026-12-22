@@ -53,6 +53,8 @@ import io.github.yyusufak.yurtnet.ui.profiles.ProfilesScreen
 import io.github.yyusufak.yurtnet.ui.quality.QualityScreen
 import io.github.yyusufak.yurtnet.ui.quality.QualityViewModel
 import io.github.yyusufak.yurtnet.ui.quality.dayMedianLatencyMs
+import io.github.yyusufak.yurtnet.ui.reset.ResetScreen
+import io.github.yyusufak.yurtnet.ui.reset.ResetViewModel
 import io.github.yyusufak.yurtnet.ui.profiles.ProfilesViewModel
 import io.github.yyusufak.yurtnet.ui.settings.SettingsScreen
 import io.github.yyusufak.yurtnet.ui.settings.SettingsViewModel
@@ -130,6 +132,20 @@ class MainActivity : ComponentActivity() {
                     onPasswordEdited = c::clearCredentialLock,
                     lockedIds = c.credentialLock.lockedIds,
                     onLoginRefused = c::onLoginRefused,
+                )
+            }
+        }
+    }
+
+    private val reset: ResetViewModel by viewModels {
+        viewModelFactory {
+            initializer {
+                val c = (application as YurtNetApp).container
+                ResetViewModel(
+                    portal = { withContext(Dispatchers.IO) { c.portal() } },
+                    store = { c.profiles() },
+                    gate = c.portalGate,
+                    onPasswordEdited = c::clearCredentialLock,
                 )
             }
         }
@@ -462,6 +478,7 @@ class MainActivity : ComponentActivity() {
                             onAutoReconnect = settingsVm::setAutoReconnect,
                             onAutoConnectWhenClosed = settingsVm::setAutoConnectWhenClosed,
                             onQuotaAlerts = settingsVm::setQuotaAlerts,
+                            onQuotaAlertGb = settingsVm::setQuotaAlertGb,
                             onAutoUpdate = settingsVm::setAutoUpdate,
                             onCheckUpdate = settingsVm::checkForUpdates,
                             onTheme = settingsVm::setTheme,
@@ -474,6 +491,12 @@ class MainActivity : ComponentActivity() {
                         SpeedScreen(settingsState.speed, settingsVm::startSpeedTest, settingsVm::cancelSpeedTest, onBack)
                     },
                     background = { onBack -> BackgroundScreen(onBack) },
+                    reset = { onBack ->
+                        val resetVm = reset
+                        val resetState by resetVm.ui.collectAsStateWithLifecycle()
+                        LaunchedEffect(Unit) { resetVm.onOpen() }
+                        ResetScreen(resetState, resetVm::setUsername, resetVm::submit, onBack)
+                    },
                     quality = { onBack ->
                         val qualityVm = quality
                         val qualityState by qualityVm.ui.collectAsStateWithLifecycle()

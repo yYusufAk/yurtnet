@@ -46,7 +46,7 @@ fun ToolsScreen(onNavigate: (Route) -> Unit, modifier: Modifier = Modifier) {
         }
         SectionLabel(stringResource(R.string.tools_group_network))
         GroupCard {
-            ToolRow(YurtIcons.Key, R.string.link_forgot_password, R.string.tool_link_caption) { openUrl(context, SettingsLinks.FORGOT_PASSWORD) }
+            ToolRow(YurtIcons.Key, R.string.link_forgot_password, R.string.tool_reset_caption) { onNavigate(Route.RESET) }
             RowDivider()
             ToolRow(YurtIcons.Lock, R.string.link_change_password, R.string.tool_link_caption) { openUrl(context, SettingsLinks.CHANGE_PASSWORD) }
         }

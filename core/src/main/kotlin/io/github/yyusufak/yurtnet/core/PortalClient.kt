@@ -119,6 +119,29 @@ class PortalClient(
         LoginResult.Error(e)
     }
 
+    override suspend fun resetPassword(username: String, temporary: String, new: String): ResetResult {
+        var sent = false
+        return try {
+            withContext(Dispatchers.IO) {
+                val session = Session()
+                val page = session.get(baseUrl.resolve("forgetPasswordEdevlet.html")!!)
+                val post = JsfForm.resetPost(page.body, username, temporary, new)
+                val url = post?.let { page.url.resolve(it.action) }
+                if (post == null || url == null) {
+                    ResetResult.Error(IllegalStateException("no reset form"))
+                } else {
+                    sent = true
+                    val answer = session.post(url, post.body)
+                    if (answer.code in 200..299) JsfForm.resetAnswer(answer.body) else ResetResult.Unconfirmed
+                }
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            if (sent) ResetResult.Unconfirmed else ResetResult.Error(e)
+        }
+    }
+
     private fun loginForm(tc: String, password: String): FormBody = FormBody.Builder()
         .add("j_username", tc)
         .add("j_password", password)
