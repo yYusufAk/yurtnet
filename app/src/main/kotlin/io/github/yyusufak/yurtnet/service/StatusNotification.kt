@@ -6,6 +6,7 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.provider.Settings
 import io.github.yyusufak.yurtnet.MainActivity
 import io.github.yyusufak.yurtnet.R
 
@@ -62,6 +63,29 @@ object StatusNotification {
 
     fun updateStatus(context: Context, status: ServiceStatus) {
         manager(context).notify(STATUS_ID, status(context, status))
+    }
+
+    /** False when the user turned the ongoing status notification off in the system settings; the service runs on either way. */
+    fun isStatusShown(context: Context): Boolean {
+        ensureChannels(context)
+        val m = manager(context)
+        return m.areNotificationsEnabled() &&
+            m.getNotificationChannel(CHANNEL_STATUS)?.importance != NotificationManager.IMPORTANCE_NONE
+    }
+
+    /**
+     * The system screens where the status notification can be turned off, best first. An app cannot hide the
+     * notification of its own foreground service; only the user can, per channel, so alerts and meals stay on.
+     */
+    fun statusSettings(context: Context): List<Intent> {
+        ensureChannels(context)
+        return listOf(
+            Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS)
+                .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+                .putExtra(Settings.EXTRA_CHANNEL_ID, CHANNEL_STATUS),
+            Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName),
+            Intent(Settings.ACTION_SETTINGS),
+        )
     }
 
     fun cancelStatus(context: Context) = manager(context).cancel(STATUS_ID)

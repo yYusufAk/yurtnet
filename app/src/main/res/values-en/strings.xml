@@ -126,6 +126,9 @@
     <string name="autostart_text">On Xiaomi, Redmi and POCO phones the system stops the app if the “Autostart” permission is off. The button below opens the Autostart list; find YurtNet in it and switch it on.</string>
     <string name="battery_open">Remove from battery optimization</string>
     <string name="battery_hint">In the list that opens, choose “Don\'t optimize” for YurtNet. This doesn\'t request a permission; it only opens the settings screen.</string>
+    <string name="settings_status_notif">Ongoing connection notification</string>
+    <string name="settings_status_notif_on">On · tap, then turn the notification off on the screen that opens</string>
+    <string name="settings_status_notif_off">Off · automatic connection keeps working</string>
     <string name="settings_quota_alerts">Quota alerts</string>
     <string name="settings_quota_alerts_desc">Notifies you when your quota runs low</string>
     <string name="settings_quota_threshold">Warn me when this much is left</string>
@@ -241,6 +244,9 @@
 
     <!-- Home screen widget -->
     <string name="widget_description">Shows your remaining quota and connects with one tap</string>
+    <string name="widget_add_row">Add the widget to your home screen</string>
+    <string name="widget_add_desc">See your quota and connect without opening the app. If nothing happens: long-press the home screen › Widgets › YurtNet</string>
+    <string name="widget_add_manual">Long-press the home screen and pick YurtNet under Widgets</string>
     <string name="widget_label_total">Total</string>
     <string name="widget_label_social">Social</string>
     <string name="widget_label_other">Other</string>

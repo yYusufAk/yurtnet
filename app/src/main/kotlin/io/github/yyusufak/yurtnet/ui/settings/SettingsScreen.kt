@@ -21,8 +21,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import android.app.TimePickerDialog
 import android.os.Build
+import android.widget.Toast
 import androidx.annotation.StringRes
 import androidx.compose.foundation.shape.RoundedCornerShape
 import io.github.yyusufak.yurtnet.data.MealKind
@@ -31,6 +33,7 @@ import java.time.LocalTime
 import io.github.yyusufak.yurtnet.BuildConfig
 import io.github.yyusufak.yurtnet.R
 import io.github.yyusufak.yurtnet.core.QuotaAlerts
+import io.github.yyusufak.yurtnet.service.StatusNotification
 import io.github.yyusufak.yurtnet.ui.Route
 import io.github.yyusufak.yurtnet.ui.components.GroupCard
 import io.github.yyusufak.yurtnet.ui.components.NavRow
@@ -43,8 +46,10 @@ import io.github.yyusufak.yurtnet.ui.components.TabScreen
 import io.github.yyusufak.yurtnet.ui.components.YCard
 import io.github.yyusufak.yurtnet.ui.openUrl
 import io.github.yyusufak.yurtnet.ui.shareText
+import io.github.yyusufak.yurtnet.ui.startSafely
 import io.github.yyusufak.yurtnet.ui.theme.ThemeMode
 import io.github.yyusufak.yurtnet.ui.theme.YurtNetTheme
+import io.github.yyusufak.yurtnet.widget.WidgetPin
 
 /** The "Ayarlar" tab: short groups. The tools that used to live here (speed test, DNS, links) are in "Araçlar". */
 @Composable
@@ -66,12 +71,17 @@ fun SettingsScreen(
     val colors = YurtNetTheme.colors
     TabScreen(R.string.nav_settings, modifier) {
         ShareCard()
+        WidgetCard()
 
         SectionLabel(stringResource(R.string.settings_group_connection))
         GroupCard {
             SwitchRow(R.string.settings_auto_reconnect, R.string.settings_auto_reconnect_desc, state.autoReconnect, onAutoReconnect)
             RowDivider()
             SwitchRow(R.string.settings_auto_connect_closed, R.string.settings_auto_connect_closed_desc, state.autoConnectWhenClosed, onAutoConnectWhenClosed)
+            if (state.autoReconnect) {
+                RowDivider()
+                StatusNotificationRow()
+            }
             if (state.closedAppAutoLogin) {
                 RowDivider()
                 val xiaomi = AutostartGuide.appliesTo(Build.MANUFACTURER, Build.BRAND)
@@ -143,12 +153,49 @@ fun SettingsScreen(
     }
 }
 
+/** Opens the system switch of the ongoing "Bağlı" notification; the caption says how it stands, read again on return. */
+@Composable
+private fun StatusNotificationRow() {
+    val context = LocalContext.current
+    var shown by remember { mutableStateOf(StatusNotification.isStatusShown(context)) }
+    LifecycleResumeEffect(Unit) {
+        shown = StatusNotification.isStatusShown(context)
+        onPauseOrDispose { }
+    }
+    NavRow(
+        R.string.settings_status_notif,
+        onClick = { startSafely(context, StatusNotification.statusSettings(context), R.string.msg_no_app_settings) },
+        caption = if (shown) R.string.settings_status_notif_on else R.string.settings_status_notif_off,
+    )
+}
+
 @Composable
 private fun ShareCard() {
     val context = LocalContext.current
     val message = stringResource(R.string.share_message, SettingsLinks.DOWNLOAD)
     GroupCard {
         NavRow(R.string.share_row, onClick = { shareText(context, message) }, caption = R.string.share_row_desc)
+    }
+}
+
+/** "Widget'ı ana ekrana ekle"; gone once the widget is on the home screen (looked up again on every return). */
+@Composable
+private fun WidgetCard() {
+    val context = LocalContext.current
+    var added by remember { mutableStateOf(WidgetPin.isAdded(context)) }
+    LifecycleResumeEffect(Unit) {
+        added = WidgetPin.isAdded(context)
+        onPauseOrDispose { }
+    }
+    if (added) return
+    GroupCard {
+        NavRow(
+            R.string.widget_add_row,
+            onClick = {
+                if (!WidgetPin.request(context)) Toast.makeText(context, R.string.widget_add_manual, Toast.LENGTH_LONG).show()
+            },
+            caption = R.string.widget_add_desc,
+        )
     }
 }
 

@@ -126,6 +126,9 @@
     <string name="autostart_text">Xiaomi, Redmi ve POCO telefonlarda “Otomatik başlatma” izni kapalıysa sistem uygulamayı durdurur. Aşağıdaki düğme “Arka planda otomatik başlatma” listesini açar; listede YurtNet\'i bulup aç.</string>
     <string name="battery_open">Pil optimizasyonundan çıkar</string>
     <string name="battery_hint">Açılan listede YurtNet için “Optimize etme” seç. İzin istemez, sadece ayar ekranını açar.</string>
+    <string name="settings_status_notif">Sürekli bağlantı bildirimi</string>
+    <string name="settings_status_notif_on">Açık · kapatmak için dokun, açılan ekranda bildirimi kapat</string>
+    <string name="settings_status_notif_off">Kapalı · otomatik bağlanma çalışmaya devam eder</string>
     <string name="settings_quota_alerts">Kota uyarıları</string>
     <string name="settings_quota_alerts_desc">Kota azalınca bildirim gösterir</string>
     <string name="settings_quota_threshold">Kaç GB kalınca haber verilsin?</string>
@@ -241,6 +244,9 @@
 
     <!-- Ana ekran widget'ı -->
     <string name="widget_description">Bağlantı durumunu ve kalan kotayı gösterir, tek dokunuşla bağlanır</string>
+    <string name="widget_add_row">Widget\'ı ana ekrana ekle</string>
+    <string name="widget_add_desc">Kotanı gör, uygulamaya girmeden bağlan. Eklenmezse: ana ekrana basılı tut › Widget\'lar › YurtNet</string>
+    <string name="widget_add_manual">Ana ekrana basılı tut, Widget\'lar\'dan YurtNet\'i seç</string>
     <string name="widget_label_total">Toplam</string>
     <string name="widget_label_social">Sosyal</string>
     <string name="widget_label_other">Diğer</string>
