@@ -8,13 +8,13 @@ import android.content.Context
 object WidgetPin {
     private fun provider(context: Context) = ComponentName(context, QuotaWidgetReceiver::class.java)
 
-    fun isAdded(context: Context): Boolean =
-        AppWidgetManager.getInstance(context).getAppWidgetIds(provider(context)).isNotEmpty()
+    /** The widgets the system knows of. It may still list removed ones (MIUI does), so only a new id says something. */
+    fun ids(context: Context): Set<Int> =
+        AppWidgetManager.getInstance(context).getAppWidgetIds(provider(context)).toSet()
 
     /**
-     * False when the launcher cannot do it; the caller then explains the manual way. True only means the request was
-     * passed on: MIUI drops it silently while its "home screen shortcuts" permission is off, so the row names the
-     * manual way too.
+     * False when the launcher cannot do it. True only means the request was passed on: MIUI drops it silently while
+     * its "home screen shortcuts" permission is off, so the caller compares [ids] afterwards.
      */
     fun request(context: Context): Boolean {
         val manager = AppWidgetManager.getInstance(context)

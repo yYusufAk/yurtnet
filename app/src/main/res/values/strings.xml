@@ -246,6 +246,10 @@
     <string name="widget_description">Bağlantı durumunu ve kalan kotayı gösterir, tek dokunuşla bağlanır</string>
     <string name="widget_add_row">Widget\'ı ana ekrana ekle</string>
     <string name="widget_add_desc">Kotanı gör, uygulamaya girmeden bağlan. Eklenmezse: ana ekrana basılı tut › Widget\'lar › YurtNet</string>
+    <string name="widget_add_done">Widget ana ekrana eklendi. Göremezsen son sayfaya bak.</string>
+    <string name="widget_failed_title">Widget eklenmedi</string>
+    <string name="widget_failed_xiaomi">Telefonun buna izin vermiyor olabilir. “İzni aç”a dokun, Diğer izinler\'den “Ana ekran kısayolları”nı aç, sonra tekrar dene.\n\nYa da elle ekle: ana ekrana basılı tut › Widget\'lar › YurtNet.</string>
+    <string name="widget_failed_open">İzni aç</string>
     <string name="widget_add_manual">Ana ekrana basılı tut, Widget\'lar\'dan YurtNet\'i seç</string>
     <string name="widget_label_total">Toplam</string>
     <string name="widget_label_social">Sosyal</string>

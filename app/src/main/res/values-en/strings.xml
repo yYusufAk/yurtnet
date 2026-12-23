@@ -246,6 +246,10 @@
     <string name="widget_description">Shows your remaining quota and connects with one tap</string>
     <string name="widget_add_row">Add the widget to your home screen</string>
     <string name="widget_add_desc">See your quota and connect without opening the app. If nothing happens: long-press the home screen › Widgets › YurtNet</string>
+    <string name="widget_add_done">Widget added. If you don\'t see it, check the last home screen page.</string>
+    <string name="widget_failed_title">Widget not added</string>
+    <string name="widget_failed_xiaomi">Your phone may not allow it. Tap “Open permission”, go to Other permissions and allow “Home screen shortcuts”, then try again.\n\nOr add it by hand: long-press the home screen › Widgets › YurtNet.</string>
+    <string name="widget_failed_open">Open permission</string>
     <string name="widget_add_manual">Long-press the home screen and pick YurtNet under Widgets</string>
     <string name="widget_label_total">Total</string>
     <string name="widget_label_social">Social</string>
