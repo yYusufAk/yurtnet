@@ -8,6 +8,7 @@ import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.preferencesDataStoreFile
+import io.github.yyusufak.yurtnet.core.BizClient
 import io.github.yyusufak.yurtnet.core.PortalApi
 import io.github.yyusufak.yurtnet.core.PortalClient
 import io.github.yyusufak.yurtnet.core.Probe
@@ -18,6 +19,7 @@ import io.github.yyusufak.yurtnet.data.AppSettings
 import io.github.yyusufak.yurtnet.data.AutoAttempts
 import io.github.yyusufak.yurtnet.data.CredentialLock
 import io.github.yyusufak.yurtnet.data.KeystoreCrypto
+import io.github.yyusufak.yurtnet.data.LeaveStore
 import io.github.yyusufak.yurtnet.data.MenuSettings
 import io.github.yyusufak.yurtnet.data.MealPrefs
 import io.github.yyusufak.yurtnet.core.Favorites
@@ -63,6 +65,7 @@ import io.github.yyusufak.yurtnet.widget.QuotaWidget
 import io.github.yyusufak.yurtnet.widget.WidgetStatus
 import androidx.glance.appwidget.updateAll
 import java.io.File
+import java.util.concurrent.TimeUnit
 import java.io.IOException
 import android.os.SystemClock
 import kotlinx.coroutines.CancellationException
@@ -111,6 +114,15 @@ class AppContainer(context: Context) {
     val appSettings: AppSettings by lazy { AppSettings(dataStore) }
     val menuSettings: MenuSettings by lazy { MenuSettings(dataStore) }
     val mealPrefs: MealPrefs by lazy { MealPrefs(dataStore) }
+
+    /** GSB BİZ (dorm leave). A plain client: no portal cookies and no Wi-Fi binding. */
+    val biz: BizClient by lazy {
+        // Checking a sign-in has been seen to take GSB longer than the 15 seconds the portal gets.
+        BizClient(PortalClient.defaultHttp().newBuilder().readTimeout(45, TimeUnit.SECONDS).callTimeout(60, TimeUnit.SECONDS).build())
+    }
+    val leaveStore: LeaveStore by lazy {
+        LeaveStore(File(appContext.filesDir, "biz_session.bin"), File(appContext.filesDir, "leave_profiles.bin"), KeystoreCrypto("yurtnet_leave"))
+    }
 
     /** Month menus: files in `filesDir/menus`, the copy bundled in the APK, and the top-up from GitHub and the site. */
     val menuRepository: MenuRepository by lazy {

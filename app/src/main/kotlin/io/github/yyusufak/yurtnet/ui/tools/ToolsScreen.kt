@@ -44,6 +44,8 @@ fun ToolsScreen(onNavigate: (Route) -> Unit, modifier: Modifier = Modifier) {
             RowDivider()
             ToolRow(YurtIcons.History, R.string.nav_activity, R.string.tool_activity_caption, accent = true) { onNavigate(Route.ACTIVITY) }
         }
+        SectionLabel(stringResource(R.string.tools_group_dorm))
+        GroupCard { ToolRow(YurtIcons.Suitcase, R.string.leave_title, R.string.tool_leave_caption, accent = true) { onNavigate(Route.LEAVE) } }
         SectionLabel(stringResource(R.string.tools_group_home))
         GroupCard { WidgetRow() }
         SectionLabel(stringResource(R.string.tools_group_network))

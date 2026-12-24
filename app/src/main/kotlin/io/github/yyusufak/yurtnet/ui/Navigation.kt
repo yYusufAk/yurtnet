@@ -49,6 +49,7 @@ enum class Route(@StringRes val title: Int, val icon: ImageVector? = null) {
 
     BG(R.string.nav_bg),
     RESET(R.string.link_forgot_password),
+    LEAVE(R.string.leave_title),
     ;
 
     val isTab: Boolean get() = icon != null
@@ -74,6 +75,7 @@ fun YurtNetNavHost(
 
     background: @Composable (onBack: () -> Unit) -> Unit,
     reset: @Composable (onBack: () -> Unit) -> Unit = {},
+    leave: @Composable (onBack: () -> Unit) -> Unit = {},
     onNavigated: (Route) -> Unit = {},
 ) {
     var tab by rememberSaveable { mutableStateOf(Route.HOME) }
@@ -101,6 +103,7 @@ fun YurtNetNavHost(
 
         Route.BG -> background(closeSub)
         Route.RESET -> reset(closeSub)
+        Route.LEAVE -> leave(closeSub)
         else -> Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
             // The bar below takes the navigation-bar inset; the screen must not pad for it a second time.
             Box(Modifier.weight(1f).fillMaxWidth().consumeWindowInsets(WindowInsets.navigationBars)) {

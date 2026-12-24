@@ -70,5 +70,6 @@ object YurtIcons {
     val Pencil: ImageVector by lazy { icon("pencil", 1.9f, "M4 20h4L19 9l-4-4L4 16z") }
     val Trash: ImageVector by lazy { icon("trash", 1.9f, "M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13") }
     val Calendar: ImageVector by lazy { icon("calendar", 2f, rect(4f, 5f, 16f, 15f, 2f), "M4 10h16M9 3v4M15 3v4") }
+    val Suitcase: ImageVector by lazy { icon("suitcase", 1.9f, rect(3f, 8f, 18f, 12f, 2f), "M9 8V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v3M3 13h18") }
     val History: ImageVector by lazy { icon("history", 1.9f, circle(12f, 12f, 9f), "M12 7v5l3 2") }
 }

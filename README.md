@@ -176,6 +176,7 @@ Hayır, şimdilik yalnızca Android.
 | Adres | Ne için |
 | --- | --- |
 | `wifi.gsb.gov.tr` | Giriş, çıkış, kota, geçmiş oturumlar. TC ve şifre **yalnızca** buraya gider |
+| `gsbbizapi.gsb.gov.tr`, `giris.gsb.gov.tr` ve e-Devlet giriş sayfası | Yurt izni, sadece sen giriş yaparsan. e-Devlet şifreni resmî sayfaya yazarsın, uygulama görmez ve saklamaz. Oturum telefonunda şifreli durur |
 | `connectivitycheck.gstatic.com` | "İnternet var mı?" kontrolü |
 | `speed.cloudflare.com` | Hız testi, sadece sen başlatınca |
 | `github.com` ve GitHub'ın dosya adresleri | Yeni sürüm var mı diye bakmak, APK ve yemek menüsü indirmek |

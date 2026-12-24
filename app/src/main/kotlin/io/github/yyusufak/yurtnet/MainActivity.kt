@@ -56,6 +56,9 @@ import io.github.yyusufak.yurtnet.ui.profiles.ProfilesScreen
 import io.github.yyusufak.yurtnet.ui.quality.QualityScreen
 import io.github.yyusufak.yurtnet.ui.quality.QualityViewModel
 import io.github.yyusufak.yurtnet.ui.quality.dayMedianLatencyMs
+import io.github.yyusufak.yurtnet.ui.leave.LeaveScreen
+import io.github.yyusufak.yurtnet.ui.leave.LeaveViewModel
+import io.github.yyusufak.yurtnet.ui.leave.clearSignInBrowser
 import io.github.yyusufak.yurtnet.ui.reset.ResetScreen
 import io.github.yyusufak.yurtnet.ui.reset.ResetViewModel
 import io.github.yyusufak.yurtnet.ui.profiles.ProfilesViewModel
@@ -140,6 +143,21 @@ class MainActivity : ComponentActivity() {
                     onPasswordEdited = c::clearCredentialLock,
                     lockedIds = c.credentialLock.lockedIds,
                     onLoginRefused = c::onLoginRefused,
+                )
+            }
+        }
+    }
+
+    private val leave: LeaveViewModel by viewModels {
+        viewModelFactory {
+            initializer {
+                val c = (application as YurtNetApp).container
+                LeaveViewModel(
+                    api = c.biz,
+                    store = c.leaveStore,
+                    today = { java.time.LocalDate.now() },
+                    nowMs = System::currentTimeMillis,
+                    clearBrowser = ::clearSignInBrowser,
                 )
             }
         }
@@ -540,6 +558,12 @@ class MainActivity : ComponentActivity() {
                         val resetState by resetVm.ui.collectAsStateWithLifecycle()
                         LaunchedEffect(Unit) { resetVm.onOpen() }
                         ResetScreen(resetState, resetVm::setUsername, resetVm::submit, onBack)
+                    },
+                    leave = { onBack ->
+                        val leaveVm = leave
+                        val leaveState by leaveVm.ui.collectAsStateWithLifecycle()
+                        LaunchedEffect(Unit) { leaveVm.onOpen() }
+                        LeaveScreen(leaveState, leaveVm, onBack)
                     },
                     quality = { onBack ->
                         val qualityVm = quality
