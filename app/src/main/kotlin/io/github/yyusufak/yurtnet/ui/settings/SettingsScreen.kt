@@ -82,11 +82,12 @@ fun SettingsScreen(
             if (state.closedAppAutoLogin) {
                 RowDivider()
                 val xiaomi = AutostartGuide.appliesTo(Build.MANUFACTURER, Build.BRAND)
+                val allSet = rememberBackgroundPermits().allSet
                 NavRow(
                     R.string.settings_bg_row,
                     onClick = { onNavigate(Route.BG) },
-                    caption = if (state.backgroundRestricted) R.string.settings_bg_restricted else if (xiaomi) R.string.settings_bg_row_hint else R.string.battery_open,
-                    captionColor = if (state.backgroundRestricted) colors.bad else if (xiaomi) colors.warn else colors.text2,
+                    caption = if (state.backgroundRestricted) R.string.settings_bg_restricted else if (allSet) R.string.settings_bg_all_set else if (xiaomi) R.string.settings_bg_row_hint else R.string.battery_open,
+                    captionColor = if (state.backgroundRestricted) colors.bad else if (allSet) colors.ok else if (xiaomi) colors.warn else colors.text2,
                 )
             }
         }

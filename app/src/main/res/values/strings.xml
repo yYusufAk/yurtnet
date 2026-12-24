@@ -293,11 +293,13 @@
     <string name="speed_label_ping">Gecikme</string>
     <string name="bg_step_autostart">Otomatik başlatmayı aç</string>
     <string name="bg_step_battery">Pil optimizasyonundan çıkar</string>
+    <string name="bg_done">Tamam, yapman gereken bir şey yok</string>
     <string name="bg_open">Ayarı aç</string>
     <string name="settings_group_connection">Bağlantı</string>
     <string name="settings_group_account">Hesap ve bildirim</string>
     <string name="settings_group_appearance">Görünüm</string>
     <string name="settings_bg_row">Arka planda çalışma izni</string>
+    <string name="settings_bg_all_set">İzinler açık</string>
     <string name="settings_bg_row_hint">Xiaomi, Redmi ve POCO\'da gerekli</string>
     <string name="settings_profiles_row">Profiller</string>
     <string name="update_check_now">Şimdi denetle</string>

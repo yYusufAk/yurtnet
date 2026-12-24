@@ -293,11 +293,13 @@
     <string name="speed_label_ping">Latency</string>
     <string name="bg_step_autostart">Turn on autostart</string>
     <string name="bg_step_battery">Exclude from battery optimization</string>
+    <string name="bg_done">Done, nothing left to do</string>
     <string name="bg_open">Open setting</string>
     <string name="settings_group_connection">Connection</string>
     <string name="settings_group_account">Account and notifications</string>
     <string name="settings_group_appearance">Appearance</string>
     <string name="settings_bg_row">Background running permission</string>
+    <string name="settings_bg_all_set">Permissions are on</string>
     <string name="settings_bg_row_hint">Needed on Xiaomi, Redmi and POCO</string>
     <string name="settings_profiles_row">Profiles</string>
     <string name="update_check_now">Check now</string>
