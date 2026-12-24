@@ -230,8 +230,6 @@ private fun NoDorm(state: LeaveUiState) {
 
 @Composable
 private fun ColumnScope.Form(state: LeaveUiState, vm: LeaveViewModel, onEdit: (String) -> Unit) {
-    state.leaveDays?.let { DaysCard(it) }
-
     val (current, past) = remember(state.leaves, state.today) { state.leaves.partition { it.isCurrent(state.today) } }
     // What came of a cancellation is said next to the list, not down by the "İzin iste" button.
     var fromList by rememberSaveable { mutableStateOf(false) }
@@ -270,6 +268,8 @@ private fun ColumnScope.Form(state: LeaveUiState, vm: LeaveViewModel, onEdit: (S
         height = 52.dp,
     )
     if (!fromList) state.message?.let { MessageLine(it) }
+
+    state.leaveDays?.let { DaysCard(it) }
 
     if (past.isNotEmpty()) {
         var all by rememberSaveable { mutableStateOf(false) }

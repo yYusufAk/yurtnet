@@ -509,4 +509,5 @@
     <string name="leave_past">Geçmiş izinlerim</string>
     <string name="leave_past_all">Tümünü göster (%1$d)</string>
     <string name="leave_past_less">Daha az göster</string>
+    <string name="leave_no_webview">Giriş sayfası bu telefonda açılamıyor. Play Store\'dan \"Android System WebView\" uygulamasını güncelleyip tekrar dene.</string>
 </resources>

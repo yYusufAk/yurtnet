@@ -4,6 +4,7 @@ import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.Bitmap
 import android.net.Uri
+import android.view.View
 import android.webkit.CookieManager
 import android.webkit.RenderProcessGoneDetail
 import android.webkit.WebResourceError
@@ -53,8 +54,10 @@ import io.github.yyusufak.yurtnet.ui.theme.YurtNetTheme
 
 /** Cookies and page storage of the sign-in page: the app has no other WebView. */
 fun clearSignInBrowser() {
-    CookieManager.getInstance().removeAllCookies(null)
-    WebStorage.getInstance().deleteAllData()
+    runCatching { // throws on a phone without a WebView, which then has nothing to forget
+        CookieManager.getInstance().removeAllCookies(null)
+        WebStorage.getInstance().deleteAllData()
+    }
 }
 
 @SuppressLint("SetJavaScriptEnabled") // the sign-in page does not work without scripts; nothing of ours is exposed to it
@@ -65,6 +68,7 @@ private fun signInWebView(
     onStart: (host: String) -> Unit,
     onFinish: () -> Unit,
     onError: () -> Unit,
+    onGone: () -> Unit,
 ): WebView = WebView(context).apply {
     settings.javaScriptEnabled = true
     settings.domStorageEnabled = true
@@ -98,7 +102,7 @@ private fun signInWebView(
         }
 
         override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
-            onError()
+            onGone() // this view can never load a page again
             return true
         }
     }
@@ -112,9 +116,11 @@ private fun signInWebView(
 @Composable
 fun LeaveSignIn(url: String, onToken: (String) -> Unit, onClose: () -> Unit, modifier: Modifier = Modifier) {
     val token by rememberUpdatedState(onToken)
+    val close by rememberUpdatedState(onClose)
     var host by remember { mutableStateOf("") }
     var loading by remember { mutableStateOf(true) }
     var failed by remember { mutableStateOf(false) }
+    var noWebView by remember { mutableStateOf(false) }
     var web by remember { mutableStateOf<WebView?>(null) }
     BackHandler { web?.takeIf { it.canGoBack() }?.goBack() ?: onClose() }
 
@@ -141,27 +147,35 @@ fun LeaveSignIn(url: String, onToken: (String) -> Unit, onClose: () -> Unit, mod
             AndroidView(
                 modifier = Modifier.fillMaxSize(),
                 factory = { context ->
-                    signInWebView(
-                        context, url,
-                        onToken = { token(it) },
-                        onStart = { host = it; loading = true },
-                        onFinish = { loading = false },
-                        onError = { failed = true },
-                    ).also { web = it }
+                    // Creating one throws while the phone has no WebView, for example during its update.
+                    runCatching {
+                        signInWebView(
+                            context, url,
+                            onToken = { token(it) },
+                            onStart = { host = it; loading = true },
+                            onFinish = { loading = false },
+                            onError = { failed = true },
+                            onGone = { close() },
+                        )
+                    }.onSuccess { web = it }.getOrElse {
+                        noWebView = true
+                        loading = false
+                        View(context)
+                    }
                 },
                 onRelease = {
                     web = null
-                    it.destroy()
+                    (it as? WebView)?.destroy()
                 },
             )
-            if (failed) {
+            if (failed || noWebView) {
                 Column(
                     Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).padding(24.dp),
                     verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    Text(stringResource(R.string.leave_offline), style = MaterialTheme.typography.bodyMedium)
-                    PillButton(stringResource(R.string.leave_retry), { failed = false; web?.loadUrl(url) })
+                    Text(stringResource(if (noWebView) R.string.leave_no_webview else R.string.leave_offline), style = MaterialTheme.typography.bodyMedium)
+                    if (!noWebView) PillButton(stringResource(R.string.leave_retry), { failed = false; web?.loadUrl(url) })
                 }
             }
         }

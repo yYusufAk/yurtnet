@@ -509,4 +509,5 @@
     <string name="leave_past">Past leaves</string>
     <string name="leave_past_all">Show all (%1$d)</string>
     <string name="leave_past_less">Show fewer</string>
+    <string name="leave_no_webview">The sign-in page cannot be opened on this phone. Update \"Android System WebView\" from the Play Store and try again.</string>
 </resources>

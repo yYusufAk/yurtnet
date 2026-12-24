@@ -176,7 +176,7 @@ No, Android only for now.
 | Address | What for |
 | --- | --- |
 | `wifi.gsb.gov.tr` | Login, logout, quota, past sessions. Your ID number and password go **only** here |
-| `gsbbizapi.gsb.gov.tr`, `giris.gsb.gov.tr` and the e-Devlet sign-in page | Dorm leave, only if you sign in. You type your e-Devlet password on the official page; the app does not see or store it. The session is kept encrypted on your phone |
+| `gsbbizapi.gsb.gov.tr`, `giris.gsb.gov.tr` and the e-Devlet sign-in page | Dorm leave, only if you sign in. You type your e-Devlet password on the official page; the app does not see or store it. The session and your saved places stay encrypted on your phone; address, phone and note go to GSB only when you ask for a leave |
 | `connectivitycheck.gstatic.com` | Checking whether there is internet |
 | `speed.cloudflare.com` | Speed test, only when you start it |
 | `github.com` and GitHub's file hosts | Checking for a new version, downloading the APK and the meal menus |
