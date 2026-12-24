@@ -89,6 +89,9 @@ fun HomeScreen(
     onNavigate: (Route) -> Unit,
     modifier: Modifier = Modifier,
     onDismissDisclaimer: () -> Unit = {},
+    /** The star card: "Yıldız ver" (opens GitHub) and "Şimdi değil". */
+    onStar: () -> Unit = {},
+    onStarLater: () -> Unit = {},
     /** Only called after the user confirmed in the dialog. */
     onEndOtherSession: (ActiveSession) -> Unit = {},
     onOpenWifiSettings: () -> Unit = {},
@@ -131,6 +134,7 @@ fun HomeScreen(
         )
         QuotaCard(state.quotas, state.updatedAtMs, state.cacheLoaded, busy = state.busy, onRefresh = onRefresh)
         MealRow(state.menuLines, state.menuBreakfast, state.menuFavorite, onClick = { onNavigate(Route.MENU) })
+        if (state.showStar && state.status == Status.CONNECTED) StarCard(onStar, onStarLater)
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             ShortcutTile(
                 label = stringResource(R.string.home_latency_label),
@@ -617,6 +621,23 @@ private fun LockedBanner(alias: String, onFix: () -> Unit) {
             )
             TextButton(onClick = onFix, modifier = Modifier.align(Alignment.End)) {
                 Text(stringResource(R.string.profile_locked_action))
+            }
+        }
+    }
+}
+
+/** Asks for a GitHub star, only while the app is doing its job (connected). See [StarPrompt] for how often. */
+@Composable
+private fun StarCard(onStar: () -> Unit, onLater: () -> Unit) {
+    YCard(Modifier.fillMaxWidth()) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(stringResource(R.string.star_title), style = MaterialTheme.typography.titleMedium)
+            Text(stringResource(R.string.star_text), style = MaterialTheme.typography.bodyMedium, color = YurtNetTheme.colors.text2)
+            Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                TextButton(onClick = onLater, modifier = Modifier.weight(1f)) {
+                    Text(stringResource(R.string.star_later), color = YurtNetTheme.colors.text2)
+                }
+                PillButton(stringResource(R.string.star_yes), onStar, Modifier.weight(1f), height = 44.dp, leadingIcon = YurtIcons.Star)
             }
         }
     }

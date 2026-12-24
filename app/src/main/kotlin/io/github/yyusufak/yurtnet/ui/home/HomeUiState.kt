@@ -48,6 +48,8 @@ data class HomeUiState(
     val lockedProfiles: List<ProfileChoice> = emptyList(),
     /** The first-run "not official" notice is still to be shown. */
     val showDisclaimer: Boolean = false,
+    /** It is time to ask for a GitHub star ([StarPrompt]); the screen shows the card only while connected. */
+    val showStar: Boolean = false,
     /** The first two items of the meal on the home card; null until the menu was looked up, empty when there is none. */
     val menuLines: List<String>? = null,
     /** The home card shows breakfast rather than dinner. */

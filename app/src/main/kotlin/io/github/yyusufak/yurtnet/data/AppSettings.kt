@@ -5,7 +5,9 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.longPreferencesKey
 import io.github.yyusufak.yurtnet.core.QuotaAlerts
+import io.github.yyusufak.yurtnet.ui.home.StarAsks
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
@@ -89,7 +91,26 @@ class AppSettings(private val dataStore: DataStore<Preferences>) {
         dataStore.edit { it[DISCLAIMER_DISMISSED] = true }
     }
 
+    /** What the user did with the card that asks for a GitHub star. */
+    val starAsks: Flow<StarAsks> = dataStore.data.map {
+        StarAsks(it[STAR_DISMISSALS] ?: 0, it[STAR_DISMISSED_AT] ?: 0, it[STAR_DONE] ?: false)
+    }.distinctUntilChanged()
+
+    suspend fun dismissStar(nowMs: Long) {
+        dataStore.edit {
+            it[STAR_DISMISSALS] = (it[STAR_DISMISSALS] ?: 0) + 1
+            it[STAR_DISMISSED_AT] = nowMs
+        }
+    }
+
+    suspend fun markStarDone() {
+        dataStore.edit { it[STAR_DONE] = true }
+    }
+
     private companion object {
+        val STAR_DISMISSALS = intPreferencesKey("star_dismissals")
+        val STAR_DISMISSED_AT = longPreferencesKey("star_dismissed_at")
+        val STAR_DONE = booleanPreferencesKey("star_done")
         val BACKGROUND_RESTRICTED = booleanPreferencesKey("background_restricted")
         val USER_PAUSED = booleanPreferencesKey("user_paused")
         val QUOTA_ALERTS = booleanPreferencesKey("quota_alerts")

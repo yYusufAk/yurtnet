@@ -97,6 +97,9 @@ class HomeViewModel(
     /** True once the user dismissed the first-run "not official" notice (default: nothing to show). */
     disclaimerDismissed: Flow<Boolean> = flowOf(true),
     private val onDisclaimerDismissed: suspend () -> Unit = {},
+    /** Whether it is time to ask for a GitHub star, and the user's answer to the card (true = took them to GitHub). */
+    starDue: Flow<Boolean> = flowOf(false),
+    private val onStarAnswer: suspend (starred: Boolean) -> Unit = {},
     /** The meal for the home card; reads files only (no network). */
     private val menuPreview: suspend () -> HomeMenu = { HomeMenu() },
     /** Tops today's menu up (GitHub and the site, throttled by the repository); true when something new came. */
@@ -136,6 +139,9 @@ class HomeViewModel(
         viewModelScope.launch { observeProfiles() }
         viewModelScope.launch {
             disclaimerDismissed.catch { emit(true) }.collect { done -> _ui.update { it.copy(showDisclaimer = !done) } }
+        }
+        viewModelScope.launch {
+            starDue.catch { emit(false) }.collect { due -> _ui.update { it.copy(showStar = due) } }
         }
         viewModelScope.launch { portalChanged.collect { refresh(force = true) } }
         if (checkOnStart) {
@@ -340,6 +346,19 @@ class HomeViewModel(
                 return@launch
             }
             _ui.update { it.copy(menuLines = fresh.lines, menuBreakfast = fresh.breakfast, menuFavorite = fresh.favorite) }
+        }
+    }
+
+    fun answerStar(starred: Boolean) {
+        _ui.update { it.copy(showStar = false) }
+        viewModelScope.launch {
+            try {
+                onStarAnswer(starred)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                // Only the "remember it" part failed; the card is gone for this session.
+            }
         }
     }
 

@@ -49,6 +49,10 @@ object YurtIcons {
         icon("settings", 1.9f, "M4 7h10M18 7h2M4 17h4M12 17h8", circle(16f, 7f, 2f), circle(10f, 17f, 2f))
     }
 
+    /** A wide widget above two app icons. */
+    val Widget: ImageVector by lazy { icon("widget", 1.9f, rect(4f, 4f, 16f, 7f, 2f), rect(4f, 14f, 6f, 6f, 2f), rect(14f, 14f, 6f, 6f, 2f)) }
+    val Star: ImageVector by lazy { icon("star", 1.9f, "M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.9L12 16.9l-5.2 2.8 1-5.9L3.5 9.7l5.9-.8z") }
+
     val Back: ImageVector by lazy { icon("back", 2f, "M15 6l-6 6 6 6") }
     val ChevronRight: ImageVector by lazy { icon("chevron_right", 2f, "M9 6l6 6-6 6") }
     val ChevronDown: ImageVector by lazy { icon("chevron_down", 2f, "M6 9l6 6 6-6") }

@@ -6,26 +6,47 @@ import android.content.Intent
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.net.NetworkRequest
+import io.github.yyusufak.yurtnet.net.isWifiUplink
 
 /**
- * Wakes the app when the phone joins (or leaves) a Wi-Fi network, even when no process of ours is running.
+ * What the system is asked to wake us for. ConnectivityService tells registrations apart by the Intent alone
+ * (filterEquals; the request code does not count), so each needs an [action] of its own: with equal Intents the
+ * second registration silently replaces the first. Never change them.
+ */
+internal enum class Watch(val requestCode: Int, val action: String) {
+    /** The phone joins a Wi-Fi network. */
+    JOIN(17, "io.github.yyusufak.yurtnet.WIFI_JOINED"),
+
+    /** Android finds a login page on the connected Wi-Fi: the portal session ended, or a new network wants a login. */
+    PORTAL(18, "io.github.yyusufak.yurtnet.WIFI_PORTAL"),
+}
+
+/** The watches that do not match right now. One that does would fire at once, and the work it starts arms again: a loop. */
+internal fun watchesToArm(wifiConnected: Boolean, captive: Boolean): Set<Watch> = buildSet {
+    if (!wifiConnected) add(Watch.JOIN)
+    if (!captive) add(Watch.PORTAL)
+}
+
+/**
+ * Wakes the app when the phone joins a Wi-Fi network or its Wi-Fi asks for a login, even when no process of ours is
+ * running. It registers PendingIntent network callbacks: the system keeps them after our process dies and delivers a
+ * broadcast to [NetworkEventReceiver], which starts the process again.
  *
- * It registers a PendingIntent network callback: unlike a [ConnectivityManager.NetworkCallback] the system keeps
- * it (in system_server) after our process dies and delivers a broadcast to [NetworkEventReceiver], which starts
- * the process again. The registration does NOT survive a reboot (hence [BootReceiver]), an app update (hence
- * MY_PACKAGE_REPLACED) or a force stop.
+ * Each registration is ONE-SHOT: ConnectivityService releases it about 5 s after the broadcast (see
+ * sendPendingIntentForRequest and onSendFinished in AOSP). The PendingIntent object lives on, so its existence says
+ * nothing about the registration. That is why [arm] has to be called again after every event, when the service ends
+ * (the Wi-Fi is gone then, so [Watch.JOIN] can be armed) and at boot, app update and app start.
  *
- * Registering again with an equal PendingIntent (same operation type, request code and an Intent that is
- * `filterEquals`) REPLACES the earlier registration: ConnectivityManager documents that a PendingIntent
- * registration is identified by the PendingIntent, and ConnectivityService removes the existing request for an
- * equal PendingIntent before adding the new one. So registering is idempotent. A side effect to keep in mind: the
- * system then delivers an event for the networks that already match, so a forced [register] must never be called
- * from the work an event starts (that would make an endless loop of events); only boot and app update force it,
- * and app start registers only when [isRegistered] says it is not.
+ * On a network that already matches a watch cannot be armed ([watchesToArm]); the periodic check of
+ * [AutoLoginWorker] covers what is left (e.g. leaving a cafe's login page for the dorm).
+ *
+ * Registering again with an equal PendingIntent REPLACES the earlier registration, so [arm] may be called freely.
  */
 object WifiWatch {
-    /** Stable: the registration is identified by it, so it must never change between app versions. */
-    private const val REQUEST_CODE = 17
+    /** Whether this process armed [Watch.PORTAL] and no event came since. False in a fresh process: arming again is harmless. */
+    @Volatile
+    var portalArmed = false
+        private set
 
     /**
      * FLAG_IMMUTABLE with an explicit component. Immutable means the system cannot add extras to the Intent on
@@ -34,60 +55,60 @@ object WifiWatch {
      * never trusts the intent's content. A mutable PendingIntent would be a needless risk (and the platform
      * requires one of the two flags on API 31+).
      */
-    private fun pendingIntent(context: Context): PendingIntent = PendingIntent.getBroadcast(
+    private fun pendingIntent(context: Context, watch: Watch): PendingIntent = PendingIntent.getBroadcast(
         context,
-        REQUEST_CODE,
-        Intent(context, NetworkEventReceiver::class.java),
+        watch.requestCode,
+        Intent(context, NetworkEventReceiver::class.java).setAction(watch.action),
         PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
     )
 
-    /** Any Wi-Fi that is not a VPN. A captive (not yet validated) network matches too: no INTERNET/VALIDATED required. */
-    private fun request(): NetworkRequest = NetworkRequest.Builder()
+    /** Any Wi-Fi that is not a VPN. A captive (not yet validated) network matches [Watch.JOIN] too: no VALIDATED required. */
+    private fun request(watch: Watch): NetworkRequest = NetworkRequest.Builder()
         .addTransportType(NetworkCapabilities.TRANSPORT_WIFI)
         .addCapability(NetworkCapabilities.NET_CAPABILITY_NOT_VPN)
+        .apply { if (watch == Watch.PORTAL) addCapability(NetworkCapabilities.NET_CAPABILITY_CAPTIVE_PORTAL) }
         .build()
 
-    /**
-     * True while our PendingIntent exists in the system (FLAG_NO_CREATE finds it without creating it). It is
-     * created only by [register], cancelled by [unregister] or a failed [register], and lost on reboot, force
-     * stop and update together with the registration itself, so it stands in for "registered".
-     */
-    fun isRegistered(context: Context): Boolean = PendingIntent.getBroadcast(
-        context.applicationContext,
-        REQUEST_CODE,
-        Intent(context.applicationContext, NetworkEventReceiver::class.java),
-        PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_NO_CREATE,
-    ) != null
+    /** An event arrived: that registration is used up. */
+    fun onFired() {
+        portalArmed = false
+    }
 
     /**
-     * Registers the watch. Without [force] nothing happens when it is registered already: re-registering makes the
-     * system deliver events for the networks that match right now, i.e. a needless worker run at every app start.
-     * Boot and app update pass [force] (the system may have forgotten the registration). False when the system
-     * refuses (too many requests, no permission): closed-app login then only has the 15-minute fallback.
+     * Registers every watch that would not fire at once. False when the system refuses (too many requests, no
+     * permission): closed-app login then only has the 15-minute fallback.
      */
-    fun register(context: Context, force: Boolean = false): Boolean {
+    @Suppress("DEPRECATION") // allNetworks: see WifiNetworks.all
+    fun arm(context: Context): Boolean {
         val app = context.applicationContext
-        if (!force && isRegistered(app)) return true
-        val pending = pendingIntent(app)
+        val cm = app.getSystemService(ConnectivityManager::class.java)
         return try {
-            app.getSystemService(ConnectivityManager::class.java).registerNetworkCallback(request(), pending)
+            val wifi = cm.allNetworks.mapNotNull(cm::getNetworkCapabilities)
+                .filter { isWifiUplink(it::hasTransport, it::hasCapability) }
+            val captive = wifi.any { it.hasCapability(NetworkCapabilities.NET_CAPABILITY_CAPTIVE_PORTAL) }
+            for (watch in watchesToArm(wifi.isNotEmpty(), captive)) {
+                if (watch == Watch.PORTAL) portalArmed = true // before the call: an event right after it wins
+                cm.registerNetworkCallback(request(watch), pendingIntent(app, watch))
+            }
             true
         } catch (e: RuntimeException) { // SecurityException, ConnectivityManager.TooManyRequestsException
-            pending.cancel() // so isRegistered() does not claim a registration that never happened
+            portalArmed = false
             false
         }
     }
 
     fun unregister(context: Context) {
         val app = context.applicationContext
-        val pending = pendingIntent(app)
-        try {
-            app.getSystemService(ConnectivityManager::class.java).unregisterNetworkCallback(pending)
-        } catch (e: IllegalArgumentException) {
-            // Not registered (never, or the phone rebooted since).
-        } catch (e: RuntimeException) {
-            // Nothing sensible left to do: the worker checks the setting anyway.
+        val cm = app.getSystemService(ConnectivityManager::class.java)
+        portalArmed = false
+        for (watch in Watch.entries) {
+            val pending = pendingIntent(app, watch)
+            try {
+                cm.unregisterNetworkCallback(pending)
+            } catch (e: RuntimeException) {
+                // Not registered, or nothing sensible left to do: the worker checks the setting anyway.
+            }
+            pending.cancel()
         }
-        pending.cancel()
     }
 }

@@ -41,12 +41,15 @@ import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import io.github.yyusufak.yurtnet.speed.SpeedTest
+import io.github.yyusufak.yurtnet.service.ReconnectService
 import io.github.yyusufak.yurtnet.ui.YurtNetNavHost
 import io.github.yyusufak.yurtnet.ui.activity.ActivityScreen
 import io.github.yyusufak.yurtnet.ui.activity.ActivityViewModel
 import io.github.yyusufak.yurtnet.ui.home.HomeEffect
 import io.github.yyusufak.yurtnet.ui.home.HomeScreen
 import io.github.yyusufak.yurtnet.ui.home.HomeViewModel
+import io.github.yyusufak.yurtnet.ui.openUrl
+import io.github.yyusufak.yurtnet.ui.settings.SettingsLinks
 import io.github.yyusufak.yurtnet.ui.menu.MenuScreen
 import io.github.yyusufak.yurtnet.ui.menu.MenuViewModel
 import io.github.yyusufak.yurtnet.ui.profiles.ProfilesScreen
@@ -105,6 +108,10 @@ class MainActivity : ComponentActivity() {
                     lockedIds = c.credentialLock.lockedIds,
                     disclaimerDismissed = c.appSettings.disclaimerDismissed,
                     onDisclaimerDismissed = c.appSettings::dismissDisclaimer,
+                    starDue = c.starDue,
+                    onStarAnswer = { starred ->
+                        if (starred) c.appSettings.markStarDone() else c.appSettings.dismissStar(System.currentTimeMillis())
+                    },
                     // Files only, on IO, and only after Home asked for it (see reloadMenuPreview): not part of the cold start.
                     menuPreview = { withContext(Dispatchers.IO) { c.todayHomeMenu() } },
                     menuRefresh = { c.refreshTodayMenu() },
@@ -319,6 +326,13 @@ class MainActivity : ComponentActivity() {
         super.onStart()
         home.onHomeStarted(true)
         watchWifi()
+        // Every time the app is opened, not only in a fresh process: the service ends when the Wi-Fi drops. With a fresh
+        // cache nothing else calls onGsbConfirmed, so look here, off the main thread, whether we are on GSB Wi-Fi and
+        // let the trigger start the service. This is a passive sighting: opening the app is not a reason to log back in
+        // after Kes; only an explicit Bağlan / profile connect (onUserConnect) lifts the pause.
+        lifecycleScope.launch(Dispatchers.IO) {
+            if (!ReconnectService.isActive() && container.gsbDetector.gsbNetwork() != null) container.reconnectTrigger.onGsbSeen()
+        }
     }
 
     override fun onStop() {
@@ -332,16 +346,6 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        if (container.coldStartPending.compareAndSet(true, false)) {
-            // Cold start of the PROCESS (not of every Activity instance). The start probe path (fresh cache) never
-            // calls onGsbConfirmed, so check once here, off the main thread, whether we are on GSB Wi-Fi and let
-            // the trigger start the reconnect service. This is a passive sighting: opening the app is not a
-            // reason to log back in after Kes, and the pause is persisted now, so only an explicit Bağlan /
-            // profile connect (onUserConnect) lifts it.
-            lifecycleScope.launch(Dispatchers.IO) {
-                if (container.gsbDetector.gsbNetwork() != null) container.reconnectTrigger.onGsbSeen()
-            }
-        }
         // The closed-app login's Wi-Fi watch follows both auto-login switches (and survives this activity).
         lifecycleScope.launch(Dispatchers.IO) {
             delay(1_000)
@@ -415,6 +419,11 @@ class MainActivity : ComponentActivity() {
                             onSelectProfile = vm::selectProfile,
                             onNavigate = navigate,
                             onDismissDisclaimer = vm::dismissDisclaimer,
+                            onStar = {
+                                vm.answerStar(starred = true)
+                                openUrl(this@MainActivity, SettingsLinks.GITHUB)
+                            },
+                            onStarLater = { vm.answerStar(starred = false) },
                             onEndOtherSession = vm::takeOver,
                             onRefresh = { vm.refresh(force = true) },
                             connectedSince = connectedSince,

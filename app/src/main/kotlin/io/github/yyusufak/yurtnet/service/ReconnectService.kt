@@ -59,6 +59,10 @@ class ReconnectService : Service() {
     private var lostCallback: ConnectivityManager.NetworkCallback? = null
     private var destroyed = false
 
+    /** The GSB Wi-Fi itself went away (not a stop by the user or a refused login). */
+    @Volatile
+    private var wifiLost = false
+
     @Volatile
     private var shownStatus: ServiceStatus = ServiceStatus.Checking
 
@@ -118,7 +122,9 @@ class ReconnectService : Service() {
         synchronized(this) { destroyed = true }
         clearWatchers()
         scope.cancel()
-        (application as YurtNetApp).container.flushQuality()
+        val container = (application as YurtNetApp).container
+        container.flushQuality()
+        container.onReconnectServiceEnded(wifiLost)
         StatusNotification.cancelStatus(this)
         super.onDestroy()
     }
@@ -159,6 +165,7 @@ class ReconnectService : Service() {
             finish()
             return
         }
+        wifiLost = false
         val lock = container.credentialLock
         // A login request whose outcome was never recorded (process died): treat that profile as locked.
         // Inside the portal gate: the closed-app worker may be mid-login right now, and its live marker must
@@ -194,7 +201,10 @@ class ReconnectService : Service() {
         // Rate limit and back-off continue from the last automatic attempt of any process (the closed-app worker).
         val loop = buildLoop(container, container.autoAttempts.get())
         while (true) {
-            when (val result = loop.step()) {
+            val result = loop.step()
+            // Should the ROM kill this process, the next login page still wakes the app. Not while the page is up.
+            if (!WifiWatch.portalArmed && container.appSettings.closedAppAutoLogin.first()) WifiWatch.arm(this)
+            when (result) {
                 StepResult.Continue -> delay(loop.nextDelayMs(INTERVAL_MS))
                 is StepResult.Stop -> {
                     when (result.reason) {
@@ -212,6 +222,8 @@ class ReconnectService : Service() {
     private fun buildLoop(container: AppContainer, previous: AutoAttempt): ReconnectLoop {
         val login = container.reconnectLogin()
         val policy = previous.policy(SystemClock.elapsedRealtime(), System.currentTimeMillis())
+        // Only the first login of this Wi-Fi join may meet the phone's own old session.
+        var waits = OLD_SESSION_WAITS_MS
         return ReconnectLoop(
             policy = policy,
             probe = { withContext(Dispatchers.IO) { container.connectivityProbe.probe() } },
@@ -220,7 +232,11 @@ class ReconnectService : Service() {
             lock = { container.credentialLock.lock(it) },
             isRefused = { container.credentialLock.isRefused(it) },
             blockAuto = { container.onLoginRefused(it) },
-            login = { profile -> login.login(profile).also { container.recordAutoAttempt(it) } },
+            login = { profile ->
+                val result = checkNotNull(loginPastOldSession(waits) { login.login(profile) })
+                waits = emptyList()
+                result.also { container.recordAutoAttempt(it) }
+            },
             onDeviceLimit = { StatusNotification.showDeviceLimit(this) },
             onLoggedIn = {
                 StatusNotification.cancelDeviceLimit(this)
@@ -248,7 +264,10 @@ class ReconnectService : Service() {
         val cm = getSystemService(ConnectivityManager::class.java)
         val callback = object : ConnectivityManager.NetworkCallback() {
             override fun onLost(network: Network) {
-                if (network == gsb) finish()
+                if (network == gsb) {
+                    wifiLost = true
+                    finish()
+                }
             }
         }
         val request = NetworkRequest.Builder().addTransportType(NetworkCapabilities.TRANSPORT_WIFI).build()

@@ -49,11 +49,7 @@ class AutoLoginWorker(context: Context, params: WorkerParameters) : CoroutineWor
     private suspend fun run(container: AppContainer): Result {
         if (inputData.getBoolean(KEY_MANUAL, false)) return runManual(container)
         val settings = container.appSettings
-        // Boot and app update: the system forgot the Wi-Fi watch. Never on an ordinary event (that would loop).
-        if (inputData.getBoolean(KEY_REREGISTER, false) && settings.closedAppAutoLogin.first()) {
-            // No watch means no wake-ups: the 15-minute check has to stand in for it.
-            if (!WifiWatch.register(applicationContext, force = true)) scheduleFallback(applicationContext, settings)
-        }
+        var serviceStarted = false
         val lock = container.credentialLock
         val runner = AutoLoginRunner(
             settingOn = { settings.closedAppAutoLogin.first() },
@@ -66,11 +62,12 @@ class AutoLoginWorker(context: Context, params: WorkerParameters) : CoroutineWor
             probe = { withContext(Dispatchers.IO) { container.connectivityProbe.probe() } },
             tryLogin = { profile ->
                 // The stale-marker check runs inside the portal gate (see ReconnectLogin).
-                container.reconnectLogin(
+                val login = container.reconnectLogin(
                     failClosedOnStale = {
                         failClosedOnPendingLogin(lock::pendingAutoLogin, lock::lock, lock::clearPendingAutoLogin)
                     },
-                ).tryLogin(profile)
+                )
+                loginPastOldSession { login.tryLogin(profile) }
             },
             startService = { ReconnectService.start(applicationContext) },
             onWrongPassword = { StatusNotification.showWrongPassword(applicationContext) },
@@ -84,22 +81,31 @@ class AutoLoginWorker(context: Context, params: WorkerParameters) : CoroutineWor
                 container.portalChanged.tryEmit(Unit)
             },
             onServiceStart = { started ->
-                when {
-                    !started -> scheduleFallback(applicationContext, settings)
-                    // The fallback also stands in for a missing Wi-Fi watch: keep it then.
-                    WifiWatch.isRegistered(applicationContext) -> dropFallback(applicationContext, settings)
-                }
+                serviceStarted = started
+                if (!started) scheduleFallback(applicationContext, settings)
             },
             loadAttempt = container.autoAttempts::get,
             saveAttempt = container.autoAttempts::set,
             wallClock = System::currentTimeMillis,
         )
-        return when (runner.run()) {
+        val outcome = try {
+            runner.run()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            armWatch(applicationContext, settings) // this event is used up whatever happened
+            throw e
+        }
+        if (outcome != AutoLoginOutcome.DISABLED) {
+            val armed = armWatch(applicationContext, settings)
+            // The fallback also stands in for a refused Wi-Fi watch: keep it then. Last: this may cancel our own work.
+            if (armed && serviceStarted) dropFallback(applicationContext, settings)
+        }
+        return when (outcome) {
             AutoLoginOutcome.DONE -> Result.success()
             AutoLoginOutcome.RETRY -> if (runAttemptCount < MAX_RETRIES) Result.retry() else Result.success()
             AutoLoginOutcome.DISABLED -> {
-                WifiWatch.unregister(applicationContext)
-                dropFallback(applicationContext, settings, force = true)
+                disarmWatch(applicationContext, settings, force = true)
                 Result.success()
             }
         }
@@ -173,27 +179,27 @@ class AutoLoginWorker(context: Context, params: WorkerParameters) : CoroutineWor
     }
 
     companion object {
-        private const val KEY_REREGISTER = "reregister"
         private const val KEY_MANUAL = "manual"
         private const val MANUAL_NAME = "manual-connect"
         private const val HINT_MS = 10_000L
         private const val EVENT_NAME = "auto-login-event"
         private const val BOOT_NAME = "auto-login-boot"
         private const val PERIODIC_NAME = "auto-login-periodic"
+        private const val RECHECK_NAME = "auto-login-recheck"
+        private const val RECHECK_MINUTES = 30L
         private const val MAX_RETRIES = 3
 
         /**
          * One expedited run (unique, KEEP: events that arrive while one is queued or running are not piled up).
-         * [reregister] (boot, app update) uses a name of its own so that it is never dropped in favour of an
+         * [boot] (also app update) uses a name of its own so that it is never dropped in favour of an
          * ordinary event run. Over the expedited quota it still runs, just not immediately.
          */
-        fun enqueue(context: Context, reregister: Boolean = false) {
+        fun enqueue(context: Context, boot: Boolean = false) {
             val request = OneTimeWorkRequestBuilder<AutoLoginWorker>()
-                .setInputData(workDataOf(KEY_REREGISTER to reregister))
                 .setExpedited(OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST)
                 .build()
             WorkManager.getInstance(context)
-                .enqueueUniqueWork(if (reregister) BOOT_NAME else EVENT_NAME, ExistingWorkPolicy.KEEP, request)
+                .enqueueUniqueWork(if (boot) BOOT_NAME else EVENT_NAME, ExistingWorkPolicy.KEEP, request)
         }
 
         /**
@@ -206,6 +212,26 @@ class AutoLoginWorker(context: Context, params: WorkerParameters) : CoroutineWor
                 .setExpedited(OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST)
                 .build()
             WorkManager.getInstance(context).enqueueUniqueWork(MANUAL_NAME, ExistingWorkPolicy.KEEP, request)
+        }
+
+        /**
+         * Arms the one-shot [WifiWatch] and keeps the slow periodic check that covers what it cannot see (and a
+         * process the ROM killed). False when the system refuses the watch; the 15-minute fallback is then on.
+         */
+        suspend fun armWatch(context: Context, settings: AppSettings): Boolean {
+            val recheck = PeriodicWorkRequestBuilder<AutoLoginWorker>(RECHECK_MINUTES, TimeUnit.MINUTES).build()
+            WorkManager.getInstance(context)
+                .enqueueUniquePeriodicWork(RECHECK_NAME, ExistingPeriodicWorkPolicy.KEEP, recheck)
+            val armed = WifiWatch.arm(context)
+            if (!armed) scheduleFallback(context, settings)
+            return armed
+        }
+
+        /** The closed-app login is off: nothing may wake the app for it. [force]: see [dropFallback]. */
+        suspend fun disarmWatch(context: Context, settings: AppSettings, force: Boolean = false) {
+            WifiWatch.unregister(context)
+            dropFallback(context, settings, force)
+            WorkManager.getInstance(context).cancelUniqueWork(RECHECK_NAME)
         }
 
         /**

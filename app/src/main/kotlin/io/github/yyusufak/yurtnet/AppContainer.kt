@@ -22,6 +22,8 @@ import io.github.yyusufak.yurtnet.data.MealPrefs
 import io.github.yyusufak.yurtnet.core.Favorites
 import io.github.yyusufak.yurtnet.core.homeMeal
 import io.github.yyusufak.yurtnet.ui.home.HomeMenu
+import io.github.yyusufak.yurtnet.ui.home.StarPrompt
+import kotlinx.coroutines.flow.map
 import java.time.LocalDateTime
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import io.github.yyusufak.yurtnet.menu.MenuRepository
@@ -305,7 +307,7 @@ class AppContainer(context: Context) {
      * Keeps the Wi-Fi watch (closed-app login, [WifiWatch]) in step with "Düşünce otomatik bağlan" AND "Uygulama
      * kapalıyken de bağlan": registered while both are on, unregistered (and the 15-minute fallback dropped) as
      * soon as either goes off. Called at app start; the collector lives as long as the process, so a switch in
-     * the settings screen is picked up here too. An existing registration is left alone (see [WifiWatch.register]).
+     * the settings screen is picked up here too.
      * Boot and app update are handled by BootReceiver.
      */
     fun startClosedAppAutoLoginSync() {
@@ -314,11 +316,9 @@ class AppContainer(context: Context) {
             appSettings.closedAppAutoLogin.collect { enabled ->
                 try {
                     if (enabled) {
-                        // Nothing to do when already registered; if the system refuses, check every 15 minutes instead.
-                        if (!WifiWatch.register(appContext)) AutoLoginWorker.scheduleFallback(appContext, appSettings)
+                        AutoLoginWorker.armWatch(appContext, appSettings)
                     } else {
-                        WifiWatch.unregister(appContext)
-                        AutoLoginWorker.dropFallback(appContext, appSettings)
+                        AutoLoginWorker.disarmWatch(appContext, appSettings)
                     }
                 } catch (e: CancellationException) {
                     throw e
@@ -326,6 +326,34 @@ class AppContainer(context: Context) {
                     // The next change (or the worker, which checks the setting itself) repairs it.
                 }
             }
+        }
+    }
+
+    /**
+     * The reconnect service is gone, and with it the only thing that watched the Wi-Fi: arm the one-shot watch again.
+     * After [wifiLost] the network needs a moment to leave the system's list; a phone that is already back on a Wi-Fi
+     * by then gets the event run at once, since no watch can be armed for a network that is there.
+     */
+    fun onReconnectServiceEnded(wifiLost: Boolean) {
+        scope.launch {
+            try {
+                delay(SERVICE_END_SETTLE_MS)
+                if (ReconnectService.isActive() || !appSettings.closedAppAutoLogin.first()) return@launch
+                if (wifiLost && wifi.current() != null) AutoLoginWorker.enqueue(appContext)
+                else AutoLoginWorker.armWatch(appContext, appSettings)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                // The periodic check arms it.
+            }
+        }
+    }
+
+    /** Time to ask for a GitHub star; the install date is the system's, so it survives updates. */
+    val starDue: kotlinx.coroutines.flow.Flow<Boolean> by lazy {
+        appSettings.starAsks.map {
+            val installedAt = appContext.packageManager.getPackageInfo(appContext.packageName, 0).firstInstallTime
+            StarPrompt.shouldShow(it, installedAt, System.currentTimeMillis())
         }
     }
 
@@ -365,9 +393,6 @@ class AppContainer(context: Context) {
         clearPending = { credentialLock.clearPendingAutoLogin() },
         failClosedOnStale = failClosedOnStale,
     )
-
-    /** True until the first Activity of this process asked: the cold-start GSB check runs once per process. */
-    val coldStartPending = java.util.concurrent.atomic.AtomicBoolean(true)
 
     /**
      * Any login (service, widget, Connect, profile switch) was refused for a reason that is not a recognised wrong
@@ -455,5 +480,6 @@ class AppContainer(context: Context) {
 
     private companion object {
         const val WIDGET_COALESCE_MS = 500L
+        const val SERVICE_END_SETTLE_MS = 1_500L
     }
 }

@@ -44,6 +44,8 @@ fun ToolsScreen(onNavigate: (Route) -> Unit, modifier: Modifier = Modifier) {
             RowDivider()
             ToolRow(YurtIcons.History, R.string.nav_activity, R.string.tool_activity_caption, accent = true) { onNavigate(Route.ACTIVITY) }
         }
+        SectionLabel(stringResource(R.string.tools_group_home))
+        GroupCard { WidgetRow() }
         SectionLabel(stringResource(R.string.tools_group_network))
         GroupCard {
             ToolRow(YurtIcons.Key, R.string.link_forgot_password, R.string.tool_reset_caption) { onNavigate(Route.RESET) }
@@ -61,7 +63,7 @@ fun ToolsScreen(onNavigate: (Route) -> Unit, modifier: Modifier = Modifier) {
 
 /** One tool: icon tile, title, caption, chevron. [accent] tints the tile with the accent container. */
 @Composable
-private fun ToolRow(
+internal fun ToolRow(
     icon: ImageVector,
     @StringRes title: Int,
     @StringRes caption: Int,

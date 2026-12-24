@@ -7,14 +7,11 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -24,22 +21,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import androidx.core.net.toUri
-import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleResumeEffect
-import androidx.lifecycle.compose.LocalLifecycleOwner
-import androidx.lifecycle.compose.currentStateAsState
 import android.app.TimePickerDialog
-import android.content.Intent
 import android.os.Build
-import android.provider.Settings
-import android.widget.Toast
 import androidx.annotation.StringRes
 import androidx.compose.foundation.shape.RoundedCornerShape
 import io.github.yyusufak.yurtnet.data.MealKind
 import io.github.yyusufak.yurtnet.data.Reminder
 import java.time.LocalTime
-import kotlinx.coroutines.delay
 import io.github.yyusufak.yurtnet.BuildConfig
 import io.github.yyusufak.yurtnet.R
 import io.github.yyusufak.yurtnet.core.QuotaAlerts
@@ -59,7 +48,6 @@ import io.github.yyusufak.yurtnet.ui.shareText
 import io.github.yyusufak.yurtnet.ui.startSafely
 import io.github.yyusufak.yurtnet.ui.theme.ThemeMode
 import io.github.yyusufak.yurtnet.ui.theme.YurtNetTheme
-import io.github.yyusufak.yurtnet.widget.WidgetPin
 
 /** The "Ayarlar" tab: short groups. The tools that used to live here (speed test, DNS, links) are in "Araçlar". */
 @Composable
@@ -81,7 +69,6 @@ fun SettingsScreen(
     val colors = YurtNetTheme.colors
     TabScreen(R.string.nav_settings, modifier) {
         ShareCard()
-        WidgetCard()
 
         SectionLabel(stringResource(R.string.settings_group_connection))
         GroupCard {
@@ -186,74 +173,6 @@ private fun ShareCard() {
     GroupCard {
         NavRow(R.string.share_row, onClick = { shareText(context, message) }, caption = R.string.share_row_desc)
     }
-}
-
-/** "Widget'ı ana ekrana ekle". Always shown: MIUI keeps listing a widget after the user removed it, so "already added" cannot be trusted. */
-@Composable
-private fun WidgetCard() {
-    val context = LocalContext.current
-    val lifecycle by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
-    var idsBefore by remember { mutableStateOf<Set<Int>?>(null) }
-    var failed by remember { mutableStateOf(false) }
-    // The launcher answers neither way, so look again once we are back in front (its own dialog may be over us).
-    LaunchedEffect(idsBefore, lifecycle) {
-        val before = idsBefore ?: return@LaunchedEffect
-        if (lifecycle != Lifecycle.State.RESUMED) return@LaunchedEffect
-        delay(WIDGET_CHECK_MS)
-        if ((WidgetPin.ids(context) - before).isNotEmpty()) {
-            Toast.makeText(context, R.string.widget_add_done, Toast.LENGTH_LONG).show()
-        } else {
-            failed = true
-        }
-        idsBefore = null
-    }
-    GroupCard {
-        NavRow(
-            R.string.widget_add_row,
-            onClick = {
-                val before = WidgetPin.ids(context)
-                if (WidgetPin.request(context)) idsBefore = before else failed = true
-            },
-            caption = R.string.widget_add_desc,
-        )
-    }
-    if (failed) WidgetFailedDialog(onDismiss = { failed = false })
-}
-
-private const val WIDGET_CHECK_MS = 1_200L
-
-/** Why nothing was added: on Xiaomi nearly always its own permission, which only the user can switch on. */
-@Composable
-private fun WidgetFailedDialog(onDismiss: () -> Unit) {
-    val context = LocalContext.current
-    val xiaomi = AutostartGuide.appliesTo(Build.MANUFACTURER, Build.BRAND)
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.widget_failed_title)) },
-        text = { Text(stringResource(if (xiaomi) R.string.widget_failed_xiaomi else R.string.widget_add_manual)) },
-        confirmButton = {
-            TextButton(
-                onClick = {
-                    onDismiss()
-                    if (xiaomi) {
-                        startSafely(
-                            context,
-                            listOf(
-                                Intent("miui.intent.action.APP_PERM_EDITOR").putExtra("extra_pkgname", context.packageName),
-                                Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, "package:${context.packageName}".toUri()),
-                            ),
-                            R.string.msg_no_app_settings,
-                        )
-                    }
-                },
-            ) { Text(stringResource(if (xiaomi) R.string.widget_failed_open else R.string.disclaimer_ok)) }
-        },
-        dismissButton = if (xiaomi) {
-            { TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) } }
-        } else {
-            null
-        },
-    )
 }
 
 /** One meal's switch and, while it is on, the row that opens the clock to pick its time. */

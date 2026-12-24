@@ -15,17 +15,18 @@ import kotlinx.coroutines.launch
  */
 class NetworkEventReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent?) {
-        enqueueOffMainThread(context, reregister = false)
+        WifiWatch.onFired()
+        enqueueOffMainThread(context, boot = false)
     }
 }
 
 /** Enqueues [AutoLoginWorker] on the IO dispatcher; the broadcast stays alive until that is done. */
-internal fun BroadcastReceiver.enqueueOffMainThread(context: Context, reregister: Boolean) {
+internal fun BroadcastReceiver.enqueueOffMainThread(context: Context, boot: Boolean) {
     val pending = goAsync()
     val app = context.applicationContext
     CoroutineScope(Dispatchers.IO).launch {
         try {
-            AutoLoginWorker.enqueue(app, reregister)
+            AutoLoginWorker.enqueue(app, boot)
         } finally {
             pending.finish()
         }
