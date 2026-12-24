@@ -508,4 +508,7 @@
     <string name="leave_autofill">Şifreni her seferinde yazma: telefonunun şifre yöneticisi doldursun.</string>
     <string name="leave_autofill_open">Otomatik doldurmayı aç</string>
     <string name="leave_ended_not_sent">Oturumun bitti, isteğin gönderilmedi. Tekrar iste.</string>
+    <string name="leave_past">Geçmiş izinlerim</string>
+    <string name="leave_past_all">Tümünü göster (%1$d)</string>
+    <string name="leave_past_less">Daha az göster</string>
 </resources>

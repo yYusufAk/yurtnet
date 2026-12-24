@@ -508,4 +508,7 @@
     <string name="leave_autofill">Do not type your password every time: let your phone\'s password manager fill it in.</string>
     <string name="leave_autofill_open">Turn on autofill</string>
     <string name="leave_ended_not_sent">Your session ended and your request was not sent. Ask again.</string>
+    <string name="leave_past">Past leaves</string>
+    <string name="leave_past_all">Show all (%1$d)</string>
+    <string name="leave_past_less">Show fewer</string>
 </resources>

@@ -84,6 +84,20 @@ class BizClientTest {
         assertEquals(BizResult.Ok(Student(false, "Yurt kaydı yok", emptyList())), client.student("t"))
     }
 
+    /** The shape seen on 24 December 2026: ids are UUIDs and the status is a decimal. */
+    @Test fun statusWrittenAsDecimal() = runBlocking<Unit> {
+        answer("""{"data":[{"id":"00000000-0000-4000-8000-000000000001","baslangictarihi":"2027-01-09T00:00:00","bitistarihi":"2027-01-10T00:00:00","durum":1.0,"tip":12.0}],"resultType":0}""")
+        val row = (client.leaves("t") as BizResult.Ok).value.single()
+        assertEquals(LeaveStatus.PENDING, row.status)
+        assertEquals("00000000-0000-4000-8000-000000000001", row.requestId)
+        assertEquals(true, row.canCancel())
+    }
+
+    @Test fun unreadableListIsNotAnEmptyOne() = runBlocking<Unit> {
+        answer("""{"data":[{"id":"1","durum":"yeni"}],"resultType":0}""")
+        assertEquals(BizResult.Failed, client.leaves("t"))
+    }
+
     @Test fun leavesAreReadAndSorted() = runBlocking {
         answer(
             """{"data":[

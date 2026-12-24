@@ -32,6 +32,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -231,6 +232,20 @@ private fun NoDorm(state: LeaveUiState) {
 private fun ColumnScope.Form(state: LeaveUiState, vm: LeaveViewModel, onEdit: (String) -> Unit) {
     state.leaveDays?.let { DaysCard(it) }
 
+    val (current, past) = remember(state.leaves, state.today) { state.leaves.partition { it.isCurrent(state.today) } }
+    // What came of a cancellation is said next to the list, not down by the "İzin iste" button.
+    var fromList by rememberSaveable { mutableStateOf(false) }
+    if (current.isNotEmpty()) {
+        SectionLabel(stringResource(R.string.leave_mine))
+        LeaveList(
+            current.sortedBy { it.range.start },
+            state.today,
+            onCancel = { fromList = true; vm.cancel(it) },
+            onEnd = { fromList = true; vm.end(it) },
+        )
+    }
+    if (fromList) state.message?.let { MessageLine(it) }
+
     SectionLabel(stringResource(R.string.leave_where))
     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         for (p in state.profiles) ProfileTile(p, p.id == state.selectedId) { vm.select(p.id) }
@@ -249,25 +264,36 @@ private fun ColumnScope.Form(state: LeaveUiState, vm: LeaveViewModel, onEdit: (S
 
     PillButton(
         stringResource(if (state.busy && state.signIn == SignIn.IN) R.string.leave_sending else R.string.leave_ask),
-        { if (state.profiles.isEmpty()) onEdit("") else vm.ask() },
+        { fromList = false; if (state.profiles.isEmpty()) onEdit("") else vm.ask() },
         Modifier.fillMaxWidth(),
         enabled = !state.busy && !state.canFinishSignIn,
         height = 52.dp,
     )
-    state.message?.let { MessageLine(it) }
+    if (!fromList) state.message?.let { MessageLine(it) }
 
-    if (state.leaves.isNotEmpty()) {
-        SectionLabel(stringResource(R.string.leave_mine))
-        GroupCard {
-            state.leaves.take(MAX_ROWS).forEachIndexed { i, leave ->
-                if (i > 0) RowDivider()
-                LeaveRow(leave, state.today, vm::cancel, vm::end)
+    if (past.isNotEmpty()) {
+        var all by rememberSaveable { mutableStateOf(false) }
+        SectionLabel(stringResource(R.string.leave_past))
+        LeaveList(if (all) past else past.take(PAST_ROWS), state.today, onCancel = {}, onEnd = {})
+        if (past.size > PAST_ROWS) {
+            TextButton(onClick = { all = !all }) {
+                Text(stringResource(if (all) R.string.leave_past_less else R.string.leave_past_all, past.size), color = Color.Unspecified)
             }
         }
     }
 }
 
-private const val MAX_ROWS = 10
+private const val PAST_ROWS = 3
+
+@Composable
+private fun LeaveList(leaves: List<Leave>, today: LocalDate, onCancel: (Leave) -> Unit, onEnd: (Leave) -> Unit) {
+    GroupCard {
+        leaves.forEachIndexed { i, leave ->
+            if (i > 0) RowDivider()
+            key(leave.requestId ?: i) { LeaveRow(leave, today, onCancel, onEnd) }
+        }
+    }
+}
 
 @Composable
 private fun DaysCard(days: LeaveDays) {

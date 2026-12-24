@@ -19,7 +19,7 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
-import kotlinx.serialization.json.intOrNull
+import kotlinx.serialization.json.doubleOrNull
 import kotlinx.serialization.json.longOrNull
 import kotlinx.serialization.json.put
 import okhttp3.HttpUrl
@@ -56,7 +56,11 @@ class BizClient(http: OkHttpClient, private val base: HttpUrl = BASE) : BizApi {
 
     override suspend fun leaves(token: String): BizResult<List<Leave>> = call("KYK/IzinTalepListesi", token) { root ->
         when (val data = root["data"]) {
-            is JsonArray -> BizResult.Ok(data.mapNotNull(::leave).sortedByDescending { it.range.start })
+            is JsonArray -> {
+                val leaves = data.mapNotNull(::leave).sortedByDescending { it.range.start }
+                // Rows we cannot read must not pass for "no leaves".
+                if (leaves.isEmpty() && data.isNotEmpty()) BizResult.Failed else BizResult.Ok(leaves)
+            }
             null, JsonNull -> BizResult.Ok(emptyList())
             else -> BizResult.Failed
         }
@@ -117,7 +121,7 @@ class BizClient(http: OkHttpClient, private val base: HttpUrl = BASE) : BizApi {
     }
 
     private fun refused(root: JsonObject): Boolean =
-        (root["data"] as? JsonObject)?.flag("success") == false || ((root["resultType"] as? JsonPrimitive)?.intOrNull ?: 0) != 0
+        (root["data"] as? JsonObject)?.flag("success") == false || (root.number("resultType") ?: 0) != 0
 
     private fun message(root: JsonObject): String? = (root["data"] as? JsonObject)?.text("message") ?: root.text("resultMessage")
 
@@ -151,11 +155,15 @@ class BizClient(http: OkHttpClient, private val base: HttpUrl = BASE) : BizApi {
         }
     }
 
+    /** A whole number; GSB writes some of them as `1.0`. */
+    private fun JsonObject.number(key: String): Int? =
+        (this[key] as? JsonPrimitive)?.doubleOrNull?.takeIf { it % 1.0 == 0.0 }?.toInt()
+
     private fun leave(row: JsonElement): Leave? {
         val o = row as? JsonObject ?: return null
         val start = day(o.text("baslangictarihi")) ?: return null
         val end = day(o.text("bitistarihi")) ?: return null
-        val status = when ((o["durum"] as? JsonPrimitive)?.intOrNull) {
+        val status = when (o.number("durum")) {
             1 -> LeaveStatus.PENDING
             2 -> LeaveStatus.APPROVED
             4 -> LeaveStatus.CANCELLED

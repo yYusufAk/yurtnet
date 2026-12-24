@@ -11,6 +11,10 @@ enum class LeaveStatus { PENDING, APPROVED, REJECTED, CANCELLED }
 
 /** One row of the student's leave list. [requestId] cancels a pending request, [leaveId] ends an approved leave. */
 data class Leave(val requestId: String?, val leaveId: String?, val range: LeaveRange, val status: LeaveStatus) {
+    /** Waiting or granted, and not over yet. */
+    fun isCurrent(today: LocalDate): Boolean =
+        (status == LeaveStatus.PENDING || status == LeaveStatus.APPROVED) && range.end >= today
+
     fun canCancel(): Boolean = status == LeaveStatus.PENDING && requestId != null
 
     /** GSB allows ending an approved leave only while it is running. */
