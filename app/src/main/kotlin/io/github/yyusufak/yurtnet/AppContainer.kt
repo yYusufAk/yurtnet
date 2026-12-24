@@ -13,6 +13,7 @@ import io.github.yyusufak.yurtnet.core.PortalClient
 import io.github.yyusufak.yurtnet.core.Probe
 import io.github.yyusufak.yurtnet.core.Sample
 import io.github.yyusufak.yurtnet.core.LoginResult
+import io.github.yyusufak.yurtnet.core.LogoutClock
 import io.github.yyusufak.yurtnet.data.AppSettings
 import io.github.yyusufak.yurtnet.data.AutoAttempts
 import io.github.yyusufak.yurtnet.data.CredentialLock
@@ -459,6 +460,9 @@ class AppContainer(context: Context) {
 
     suspend fun profiles(): ProfileRepository = profilesDeferred.await()
 
+    /** One for the whole app: Kes, a profile switch, the service and the widget all log in through [portal]. */
+    private val logoutClock = LogoutClock()
+
     /** A portal client bound to the GSB Wi-Fi network, or null when no Wi-Fi network reaches the portal. */
     val portal: suspend () -> PortalApi? = {
         gsbDetector.gsbNetwork()?.let { network ->
@@ -474,7 +478,7 @@ class AppContainer(context: Context) {
                     }
                 }
                 .build()
-            PortalClient(http, cookies)
+            PortalClient(http, cookies, logoutClock = logoutClock)
         }
     }
 

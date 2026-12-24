@@ -40,6 +40,7 @@ class PortalClient(
     private val takeOverSchedule: List<Long> = TAKE_OVER_SCHEDULE_MS,
     /** Waits between the retries; tests record instead of sleeping. */
     private val wait: suspend (Long) -> Unit = { delay(it) },
+    private val logoutClock: LogoutClock = LogoutClock(),
 ) : PortalApi {
 
     /** The legacy-JSESSIONID purge runs once, on the first operation (an IO thread), under the cookie lock. */
@@ -148,8 +149,12 @@ class PortalClient(
         .add("submit", "Giriş")
         .build()
 
-    private suspend fun postLogin(session: Session, tc: String, password: String): Page =
-        session.postForm(baseUrl.resolve("j_spring_security_check")!!, loginForm(tc, password))
+    /** Every login goes through here: none is sent while the portal is still closing our last session. */
+    private suspend fun postLogin(session: Session, tc: String, password: String): Page {
+        val left = logoutClock.waitMs()
+        if (left > 0) wait(left)
+        return session.postForm(baseUrl.resolve("j_spring_security_check")!!, loginForm(tc, password))
+    }
 
     private suspend fun loginBlocking(tc: String, password: String): LoginResult {
         val result = loginResultOf(postLogin(Session(), tc, password))
@@ -258,8 +263,12 @@ class PortalClient(
         val home = session.get(baseUrl)
         val body = JsfForm.ajaxBody(home.body, JsfForm.END_SESSION)
             ?: return@io isLoggedOut(parsePage(home))
-        session.post(baseUrl.resolve("index.html")!!, body)
-        val done = session.get(baseUrl.resolve("logout")!!)
+        val done = try {
+            session.post(baseUrl.resolve("index.html")!!, body)
+            session.get(baseUrl.resolve("logout")!!)
+        } finally {
+            logoutClock.markEnded() // also when an answer got lost: the portal may have ended the session
+        }
         done.url.toString().contains("logout=1") ||
             done.body.contains("logout=1") ||
             isLoggedOut(parsePage(Session().get(baseUrl)))

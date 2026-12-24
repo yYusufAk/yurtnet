@@ -198,6 +198,51 @@ class PortalClientTest {
         assertTrue(portal.logout())
     }
 
+    // ---- a login right after our own logout ----
+
+    private var now = 100_000L
+    private fun clocked() = PortalClient(
+        PortalClient.defaultHttp(), store, server.url("/"), wait = { waits += it }, logoutClock = LogoutClock { now },
+    )
+
+    private fun enqueueLogoutThenLogin() {
+        server.enqueue(html("home_tr.html"))
+        server.enqueue(html("logout_done.html"))
+        server.enqueue(redirect("/cikisSon.html?logout=1"))
+        server.enqueue(html("logout_done.html"))
+        server.enqueue(redirect("/"))
+        server.enqueue(html("home_tr.html"))
+    }
+
+    /** Seen live: the portal closes a login sent within a second of our logout together with the old session. */
+    @Test
+    fun aLoginRightAfterOurLogoutWaitsUntilThePortalHasClosedTheOldSession() = runBlocking {
+        val client = clocked()
+        enqueueLogoutThenLogin()
+        assertTrue(client.logout())
+        now += 400
+        assertEquals(LoginResult.Success, client.login("12345678901", "pw"))
+        assertEquals(listOf(LogoutClock.SETTLE_MS - 400), waits)
+    }
+
+    @Test
+    fun aLoginLongAfterOurLogoutIsSentAtOnce() = runBlocking {
+        val client = clocked()
+        enqueueLogoutThenLogin()
+        assertTrue(client.logout())
+        now += LogoutClock.SETTLE_MS
+        assertEquals(LoginResult.Success, client.login("12345678901", "pw"))
+        assertEquals(emptyList<Long>(), waits)
+    }
+
+    @Test
+    fun aLoginWithoutAnEarlierLogoutIsSentAtOnce() = runBlocking {
+        server.enqueue(redirect("/"))
+        server.enqueue(html("home_tr.html"))
+        assertEquals(LoginResult.Success, clocked().login("12345678901", "pw"))
+        assertEquals(emptyList<Long>(), waits)
+    }
+
     @Test
     fun logoutWhenAlreadyLoggedOutIsTrue() = runBlocking {
         server.enqueue(html("login_page.html"))
