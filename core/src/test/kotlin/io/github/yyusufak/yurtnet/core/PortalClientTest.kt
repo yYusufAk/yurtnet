@@ -198,6 +198,52 @@ class PortalClientTest {
         assertTrue(portal.logout())
     }
 
+    // ---- requests the dorm Wi-Fi swallows ----
+
+    private fun impatient() = PortalClient(PortalClient.defaultHttp(), store, server.url("/"), stallMs = 300)
+    private fun swallowed() = MockResponse().setSocketPolicy(SocketPolicy.NO_RESPONSE)
+
+    @Test
+    fun aSwallowedPageRequestIsAskedAgainInsteadOfHangingUntilTheTimeout() = runBlocking {
+        server.enqueue(swallowed())
+        server.enqueue(html("home_tr.html"))
+        val state = withTimeout(5_000) { impatient().state() }
+        assertTrue(state.toString(), state is PortalState.LoggedIn)
+    }
+
+    @Test
+    fun aSlowPageStillGetsTheFullTimeoutOnTheSecondTry() = runBlocking {
+        server.enqueue(swallowed())
+        server.enqueue(html("home_tr.html").setHeadersDelay(1, TimeUnit.SECONDS))
+        assertTrue(impatient().state() is PortalState.LoggedIn)
+    }
+
+    @Test
+    fun aSwallowedEndRequestIsSentAgainWhenWeAreStillLoggedIn() = runBlocking {
+        server.enqueue(html("home_tr.html"))
+        server.enqueue(swallowed())
+        server.enqueue(html("logout_done.html"))
+        server.enqueue(html("home_tr.html")) // still logged in: the end request never arrived
+        server.enqueue(html("home_tr.html"))
+        server.enqueue(MockResponse().setBody("<partial-response/>"))
+        server.enqueue(redirect("/cikisSon.html?logout=1"))
+        server.enqueue(html("logout_done.html"))
+        assertTrue(withTimeout(5_000) { impatient().logout() })
+        val sent = List(server.requestCount) { next() }
+        assertEquals(2, sent.count { it.method == "POST" })
+    }
+
+    @Test
+    fun aSwallowedAnswerToTheEndRequestIsNotSentAgainWhenWeAreLoggedOut() = runBlocking {
+        server.enqueue(html("home_tr.html"))
+        server.enqueue(swallowed())
+        server.enqueue(html("logout_done.html"))
+        server.enqueue(html("login_page.html"))
+        assertTrue(withTimeout(5_000) { impatient().logout() })
+        val sent = List(server.requestCount) { next() }
+        assertEquals(1, sent.count { it.method == "POST" })
+    }
+
     // ---- a login right after our own logout ----
 
     private var now = 100_000L

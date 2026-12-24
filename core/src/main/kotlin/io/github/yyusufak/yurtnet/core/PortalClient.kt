@@ -5,6 +5,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import okhttp3.Call
 import okhttp3.Callback
 import okhttp3.FormBody
@@ -41,6 +42,8 @@ class PortalClient(
     /** Waits between the retries; tests record instead of sleeping. */
     private val wait: suspend (Long) -> Unit = { delay(it) },
     private val logoutClock: LogoutClock = LogoutClock(),
+    /** A page that has not come after this long is asked for again on a new connection. */
+    private val stallMs: Long = STALL_MS,
 ) : PortalApi {
 
     /** The legacy-JSESSIONID purge runs once, on the first operation (an IO thread), under the cookie lock. */
@@ -70,7 +73,15 @@ class PortalClient(
 
         private val http: OkHttpClient = base.newBuilder().cookieJar(OperationCookieJar(cookies)).build()
 
-        suspend fun get(url: HttpUrl): Page = send(Request.Builder().url(url).get().build())
+        /**
+         * The dorm Wi-Fi now and then swallows a request, mostly while the portal opens or closes a session; the
+         * connection then hangs until the read timeout although a new one is answered at once. So the first try is
+         * short (giving up closes its connection), the second has the full timeouts for a portal that is just slow.
+         */
+        suspend fun get(url: HttpUrl): Page {
+            val request = Request.Builder().url(url).get().build()
+            return withTimeoutOrNull(stallMs) { send(request) } ?: send(request)
+        }
 
         suspend fun post(url: HttpUrl, body: RequestBody): Page = send(
             Request.Builder().url(url).post(body)
@@ -259,19 +270,26 @@ class PortalClient(
     }
 
     override suspend fun logout(): Boolean = io(false) {
+        // A second round only when the end request got no answer and the portal still shows us logged in.
+        endOwnSession() ?: endOwnSession() ?: false
+    }
+
+    /** Whether we are logged out now; null when the end request got lost, i.e. it is worth sending again. */
+    private suspend fun endOwnSession(): Boolean? {
         val session = Session()
         val home = session.get(baseUrl)
-        val body = JsfForm.ajaxBody(home.body, JsfForm.END_SESSION)
-            ?: return@io isLoggedOut(parsePage(home))
+        val body = JsfForm.ajaxBody(home.body, JsfForm.END_SESSION) ?: return isLoggedOut(parsePage(home))
+        val answered: Boolean
         val done = try {
-            session.post(baseUrl.resolve("index.html")!!, body)
+            answered = withTimeoutOrNull(stallMs) { session.post(baseUrl.resolve("index.html")!!, body) } != null
             session.get(baseUrl.resolve("logout")!!)
         } finally {
             logoutClock.markEnded() // also when an answer got lost: the portal may have ended the session
         }
-        done.url.toString().contains("logout=1") ||
-            done.body.contains("logout=1") ||
-            isLoggedOut(parsePage(Session().get(baseUrl)))
+        // The goodbye page proves nothing when the end request itself may never have arrived.
+        if (answered && (done.url.toString().contains("logout=1") || done.body.contains("logout=1"))) return true
+        if (isLoggedOut(parsePage(Session().get(baseUrl)))) return true
+        return if (answered) false else null
     }
 
     private fun isLoggedOut(state: PortalState) = state == PortalState.LoginRequired
@@ -314,6 +332,8 @@ class PortalClient(
 
     companion object {
         const val ACCEPT_LANGUAGE = "tr-TR,tr"
+
+        const val STALL_MS = 3_000L
 
         /** Rows per page of the site's activity table. */
         const val ACTIVITY_PAGE_SIZE = 10
