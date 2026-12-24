@@ -477,8 +477,6 @@
     <string name="leave_profile_address">İzin adresi</string>
     <string name="leave_profile_phone">Telefon</string>
     <string name="leave_profile_note">Açıklama</string>
-    <string name="leave_profile_dates">Genelde ne zaman?</string>
-    <string name="leave_profile_dates_hint">Bu yere dokununca bu seçim hazır gelir, istersen o an değiştirirsin.</string>
     <string name="leave_profile_save">Kaydet</string>
     <string name="leave_profile_delete">Bu yeri sil</string>
     <string name="leave_profile_delete_text">%1$s silinsin mi? GSB BİZ\'deki adresin ve izinlerin etkilenmez.</string>

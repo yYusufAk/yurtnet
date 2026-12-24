@@ -374,14 +374,14 @@ private fun ProfileDetails(profile: LeaveProfile, onEdit: () -> Unit) {
 }
 
 @Composable
-internal fun LeaveModeChoice(mode: LeaveMode, onSelect: (LeaveMode) -> Unit) = SegmentedChoice(
+private fun LeaveModeChoice(mode: LeaveMode, onSelect: (LeaveMode) -> Unit) = SegmentedChoice(
     listOf(LeaveMode.WEEKEND to R.string.leave_mode_weekend, LeaveMode.DAYS to R.string.leave_mode_days, LeaveMode.DATES to R.string.leave_mode_dates),
     mode,
     onSelect,
 )
 
 @Composable
-internal fun DayStepper(days: Int, onChange: (Int) -> Unit) {
+private fun DayStepper(days: Int, onChange: (Int) -> Unit) {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
         Step("−", R.string.leave_days_less, days > LeaveDates.MIN_DAYS) { onChange(days - 1) }
         Text(

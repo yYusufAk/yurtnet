@@ -477,8 +477,6 @@
     <string name="leave_profile_address">Leave address</string>
     <string name="leave_profile_phone">Phone</string>
     <string name="leave_profile_note">Note</string>
-    <string name="leave_profile_dates">Usually when?</string>
-    <string name="leave_profile_dates_hint">Tapping this place fills this in; you can change it each time.</string>
     <string name="leave_profile_save">Save</string>
     <string name="leave_profile_delete">Delete this place</string>
     <string name="leave_profile_delete_text">Delete %1$s? Your address and leaves at GSB BİZ stay as they are.</string>

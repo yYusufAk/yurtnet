@@ -1,8 +1,6 @@
 package io.github.yyusufak.yurtnet.data
 
 import io.github.yyusufak.yurtnet.core.BizSession
-import io.github.yyusufak.yurtnet.core.LeaveDates
-import io.github.yyusufak.yurtnet.core.LeaveMode
 import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
@@ -11,7 +9,7 @@ import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
 
-/** A leave the student takes again and again ("Ev"): where to, and how the dates are usually chosen. */
+/** A leave the student takes again and again ("Ev"): everything but the dates. */
 data class LeaveProfile(
     val id: String,
     val name: String,
@@ -20,8 +18,6 @@ data class LeaveProfile(
     val address: String,
     val phone: String,
     val note: String,
-    val mode: LeaveMode = LeaveMode.WEEKEND,
-    val days: Int = LeaveDates.MIN_DAYS,
 )
 
 /**
@@ -58,7 +54,7 @@ class LeaveStore(private val sessionFile: File, private val profilesFile: File, 
         for (p in list) {
             rows.put(
                 JSONObject().put("id", p.id).put("name", p.name).put("addressId", p.addressId).put("address", p.address)
-                    .put("phone", p.phone).put("note", p.note).put("mode", p.mode.name).put("days", p.days),
+                    .put("phone", p.phone).put("note", p.note),
             )
         }
         write(profilesFile, JSONObject().put("v", 1).put("profiles", rows))
@@ -72,8 +68,6 @@ class LeaveStore(private val sessionFile: File, private val profilesFile: File, 
         address = o.getString("address"),
         phone = o.getString("phone"),
         note = o.getString("note"),
-        mode = LeaveMode.entries.firstOrNull { it.name == o.optString("mode") } ?: LeaveMode.WEEKEND,
-        days = o.optInt("days", LeaveDates.MIN_DAYS),
     )
 
     /** Null when [block] fails: a full disk, a corrupt file or a lost key must not crash the app. */

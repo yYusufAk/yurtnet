@@ -1,7 +1,6 @@
 package io.github.yyusufak.yurtnet.data
 
 import io.github.yyusufak.yurtnet.core.BizSession
-import io.github.yyusufak.yurtnet.core.LeaveMode
 import java.io.File
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -26,7 +25,7 @@ class LeaveStoreTest {
     private val session by lazy { File(tmp.root, "s.bin") }
     private val places by lazy { File(tmp.root, "p.bin") }
     private fun store() = LeaveStore(session, places, crypto)
-    private val home = LeaveProfile("1", "Ev", "77", "Örnek Mah.", "05550000000", "Aile ziyareti", LeaveMode.DAYS, 4)
+    private val home = LeaveProfile("1", "Ev", "77", "Örnek Mah.", "05550000000", "Aile ziyareti")
 
     @Test fun bothSurviveARestart() = runTest {
         assertTrue(store().saveSession(BizSession("tok", 5L)))

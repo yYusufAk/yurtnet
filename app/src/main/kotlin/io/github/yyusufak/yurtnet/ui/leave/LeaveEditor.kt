@@ -25,7 +25,6 @@ import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -37,8 +36,6 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import io.github.yyusufak.yurtnet.R
-import io.github.yyusufak.yurtnet.core.LeaveDates
-import io.github.yyusufak.yurtnet.core.LeaveMode
 import io.github.yyusufak.yurtnet.data.LeaveProfile
 import io.github.yyusufak.yurtnet.ui.components.GroupCard
 import io.github.yyusufak.yurtnet.ui.components.PillButton
@@ -73,8 +70,6 @@ internal fun LeaveEditor(
     var addressId by rememberSaveable { mutableStateOf(profile?.addressId ?: addresses.singleOrNull()?.id) }
     var phone by rememberSaveable { mutableStateOf(profile?.phone ?: state.profiles.firstOrNull()?.phone ?: "") }
     var note by rememberSaveable { mutableStateOf(profile?.note ?: if (state.profiles.isEmpty()) firstNote else "") }
-    var mode by rememberSaveable { mutableStateOf(profile?.mode ?: LeaveMode.WEEKEND) }
-    var days by rememberSaveable { mutableIntStateOf(profile?.days ?: LeaveDates.MIN_DAYS) }
     var adding by rememberSaveable { mutableStateOf(false) }
     var tried by rememberSaveable { mutableStateOf(false) }
     var askDelete by rememberSaveable { mutableStateOf(false) }
@@ -125,22 +120,12 @@ internal fun LeaveEditor(
         if (tried && cleanPhone == null) Problem(R.string.leave_need_phone)
         Field(R.string.leave_profile_note, note, tried && note.isBlank(), NOTE_MAX) { note = it }
 
-        SectionLabel(stringResource(R.string.leave_profile_dates))
-        LeaveModeChoice(mode) { mode = it }
-        if (mode == LeaveMode.DAYS) DayStepper(days) { days = it }
-        Text(
-            stringResource(R.string.leave_profile_dates_hint),
-            Modifier.padding(horizontal = 4.dp),
-            style = MaterialTheme.typography.bodySmall,
-            color = YurtNetTheme.colors.text3,
-        )
-
         PillButton(
             stringResource(R.string.leave_profile_save),
             {
                 tried = true
                 if (complete && address != null && cleanPhone != null) {
-                    onSave(LeaveProfile(profile?.id.orEmpty(), name.trim(), address.id, address.text, cleanPhone, note.trim(), mode, days))
+                    onSave(LeaveProfile(profile?.id.orEmpty(), name.trim(), address.id, address.text, cleanPhone, note.trim()))
                     onClose()
                 }
             },

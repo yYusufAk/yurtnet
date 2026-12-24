@@ -244,8 +244,7 @@ class LeaveViewModel(
     // ---- profiles ----
 
     fun select(id: String) = _ui.update { state ->
-        val p = state.profiles.firstOrNull { it.id == id } ?: return@update state
-        state.copy(selectedId = id, mode = p.mode, days = p.days, pick = LeavePick(), message = null)
+        if (state.profiles.none { it.id == id }) state else state.copy(selectedId = id, message = null)
     }
 
     /** Saves a new profile (blank id) or a changed one, and selects it. */
