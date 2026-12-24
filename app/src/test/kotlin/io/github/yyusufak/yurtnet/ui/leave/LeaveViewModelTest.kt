@@ -69,8 +69,7 @@ class LeaveViewModelTest {
         var open: BizResult<BizSession> = BizResult.Ok(BizSession("tok", null))
         override suspend fun signInUrl(): BizResult<String> = BizResult.Ok("https://giris.gsb.gov.tr/")
         val opened = mutableListOf<String>()
-        var onOpen: () -> Unit = {}
-        override suspend fun openSession(signInToken: String) = open.also { opened += signInToken; onOpen() }
+        override suspend fun openSession(signInToken: String) = open.also { opened += signInToken }
         override suspend fun student(token: String) = student
         override suspend fun leaves(token: String) = list.also { reads++ }
         override suspend fun leaveDays(token: String): BizResult<LeaveDays?> = BizResult.Ok(LeaveDays(12, 45))
@@ -164,67 +163,60 @@ class LeaveViewModelTest {
         vm.ask()
         vm.confirm()
         val s = vm.until { it.signIn == SignIn.EXPIRED }
+        assertEquals(1, biz.sent.size)
+        assertEquals(LeaveMessage(R.string.leave_ended_not_sent), vm.until { it.message != null }.message)
         assertEquals(5, s.days)
         assertEquals("Ev", s.selected?.name)
         assertFalse(s.busy)
         assertNull(store.session())
     }
 
-    @Test fun endedSessionIsRenewedWithTheSignInToken() = runBlocking {
-        store.saveSession(BizSession("old", 999L, "key"))
+    @Test fun askingSignedOutGoesOnToTheSummaryAfterSigningIn() = runBlocking {
+        store.saveSession(BizSession("old", 999L))
         store.saveProfiles(listOf(home.copy(id = "h")))
-        biz.open = BizResult.Ok(BizSession("new", 9_000_000L, "key"))
         val vm = vm()
         vm.onOpen()
-        vm.until { it.signIn == SignIn.IN && it.addresses != null }
-        assertEquals("new", store.session()?.token)
-    }
-
-    @Test fun sessionTurnedAwayWhileReadingIsRenewed() = runBlocking {
-        store.saveSession(BizSession("old", null, "key"))
-        biz.student = BizResult.SignedOut
-        biz.onOpen = { biz.student = BizResult.Ok(Student(true, null, listOf(LeaveAddress("77", "Adres", "55")))) }
-        biz.open = BizResult.Ok(BizSession("new", 9_000_000L, "key"))
-        val vm = vm()
-        vm.onOpen()
-        vm.until { it.signIn == SignIn.IN && it.addresses != null && !it.loading }
-        assertEquals(listOf("key"), biz.opened)
-    }
-
-    @Test fun askingWithAnEndedSessionGoesOnAfterRenewing() = runBlocking {
-        store.saveSession(BizSession("old", 999L, "key"))
-        store.saveProfiles(listOf(home.copy(id = "h")))
-        biz.open = BizResult.Failed
-        val vm = vm()
-        vm.onOpen()
-        vm.until { it.canFinishSignIn }
-        assertEquals("old", store.session()?.token) // no answer is not a lost sign-in
-        biz.open = BizResult.Ok(BizSession("new", 1_000L + 60_000L, "key")) // about to end again
-        vm.startSignIn()
-        vm.until { it.signIn == SignIn.IN && it.addresses != null }
-        biz.open = BizResult.Ok(BizSession("newer", 9_000_000L, "key"))
+        vm.until { it.signIn == SignIn.EXPIRED }
         vm.ask()
+        vm.until { it.signInUrl != null }
+        biz.open = BizResult.Failed // GSB is slow: the request is not forgotten
+        vm.onSignInToken("one")
+        vm.until { it.canFinishSignIn && !it.busy }
+        biz.open = BizResult.Ok(BizSession("new", 9_000_000L))
+        vm.startSignIn()
         val s = vm.until { it.draft != null }
         assertFalse(s.waitingToAsk)
         assertTrue(biz.sent.isEmpty())
     }
 
-    @Test fun requestTurnedAwayIsNotSentAgainByItself() = runBlocking {
-        store.saveSession(BizSession("old", null, "key"))
+    @Test fun closingTheSignInPageDropsTheRequest() = runBlocking {
         store.saveProfiles(listOf(home.copy(id = "h")))
-        biz.open = BizResult.Ok(BizSession("new", 9_000_000L, "key"))
         val vm = vm()
         vm.onOpen()
-        vm.until { it.addresses != null && !it.loading }
-        biz.answer = BizResult.SignedOut
+        vm.until { it.signIn == SignIn.OUT }
         vm.ask()
-        vm.confirm()
-        assertEquals(LeaveMessage(R.string.leave_renewed_retry), vm.until { it.message != null }.message)
-        assertEquals(1, biz.sent.size)
+        vm.until { it.signInUrl != null }
+        vm.closeSignIn()
+        vm.onSignInToken("later")
+        assertNull(vm.until { it.signIn == SignIn.IN && it.addresses != null && !it.loading }.draft)
     }
 
-    @Test fun aRenewedSessionThatIsRefusedDoesNotLoop() = runBlocking {
-        store.saveSession(BizSession("old", 999L, "key"))
+    @Test fun sessionAboutToEndIsNotUsedForARequest() = runBlocking {
+        store.saveSession(BizSession("tok", null))
+        store.saveProfiles(listOf(home.copy(id = "h")))
+        biz.open = BizResult.Ok(BizSession("short", 1_000L + 60_000L))
+        val vm = vm()
+        vm.onSignInToken("one")
+        vm.until { it.signIn == SignIn.IN && it.addresses != null && !it.loading }
+        vm.saveProfile(home)
+        vm.until { it.selected != null }
+        vm.ask()
+        vm.until { it.signInUrl != null }
+        assertNull(vm.ui.value.draft)
+    }
+
+    @Test fun turnedAwayWhileReadingIsExpired() = runBlocking {
+        store.saveSession(BizSession("old", null))
         biz.student = BizResult.SignedOut
         val vm = vm()
         vm.onOpen()

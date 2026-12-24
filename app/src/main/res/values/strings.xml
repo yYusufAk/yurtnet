@@ -418,7 +418,7 @@
     <string name="leave_expired_title">Oturumun sona erdi</string>
     <string name="leave_expired_text">GSB güvenlik için oturumu kapattı. Tekrar giriş yap, kayıtlı yerlerin duruyor.</string>
     <string name="leave_sign_in">e-Devlet ile giriş yap</string>
-    <string name="leave_sign_in_privacy">Şifreni resmî e-Devlet sayfasına yazarsın. YurtNet şifreni görmez ve saklamaz, yalnızca giriş anahtarını bu telefonda şifreli tutar. Çıkış yapınca silinir.</string>
+    <string name="leave_sign_in_privacy">Şifreni resmî e-Devlet sayfasına yazarsın. YurtNet şifreni görmez ve saklamaz, yalnızca oturumu bu telefonda şifreli tutar.</string>
     <string name="leave_sign_in_failed">Giriş tamamlanamadı, tekrar dene</string>
     <string name="leave_session_not_saved">Oturum kaydedilemedi, uygulama kapanınca tekrar giriş yapman gerekir</string>
     <string name="leave_offline">GSB BİZ\'e ulaşılamadı. İnternetini kontrol edip tekrar dene.</string>
@@ -491,9 +491,8 @@
     <string name="leave_address_hint">Adres GSB BİZ hesabına kaydedilir. YurtNet\'ten silinemez ya da değiştirilemez, kaydetmeden önce kontrol et.</string>
     <string name="leave_address_save">GSB BİZ\'e kaydet</string>
     <string name="leave_address_added">Adres eklendi</string>
-    <string name="leave_session_open">Girişin bu telefonda kayıtlı</string>
+    <string name="leave_session_open">Oturumun açık, yaklaşık yarım saat sürer</string>
     <string name="leave_sign_out">Çıkış yap</string>
-    <string name="leave_renewing">Oturumun yenileniyor, yarım dakika sürebilir…</string>
     <string name="leave_days_free">Hafta sonları ve resmî tatiller bu haktan düşülmez.</string>
     <string name="leave_pick_start">Çıkış gününe dokun</string>
     <string name="leave_pick_from">Çıkış: %1$s</string>
@@ -504,6 +503,9 @@
     <string name="leave_unanswered_title">GSB BİZ cevap vermedi</string>
     <string name="leave_unanswered_text">Biraz sonra tekrar dene. Şifreni yeniden yazman gerekmez.</string>
     <string name="leave_sign_in_again">Baştan giriş yap</string>
-    <string name="leave_renewing_wait">Oturumun yenileniyor, bitince tekrar dene.</string>
-    <string name="leave_renewed_retry">Oturumun yenilendi. İsteğin gönderilmedi, tekrar dene.</string>
+    <string name="leave_form_first">Yerini ve tarihini seç. e-Devlet girişi, izin isterken sorulur ve yaklaşık yarım saat açık kalır.</string>
+    <string name="leave_sign_in_now">İzinlerimi görmek için giriş yap</string>
+    <string name="leave_autofill">Şifreni her seferinde yazma: telefonunun şifre yöneticisi doldursun.</string>
+    <string name="leave_autofill_open">Otomatik doldurmayı aç</string>
+    <string name="leave_ended_not_sent">Oturumun bitti, isteğin gönderilmedi. Tekrar iste.</string>
 </resources>

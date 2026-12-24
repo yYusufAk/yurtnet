@@ -26,12 +26,7 @@ data class Student(val inDorm: Boolean, val message: String?, val addresses: Lis
 data class LeaveRequest(val range: LeaveRange, val note: String, val phone: String, val addressId: String)
 
 /** The access token of a signed-in student. */
-data class BizSession(
-    val token: String,
-    val expiresAtMs: Long?,
-    /** The sign-in token this came from: the short session may be opened again with it. */
-    val renewWith: String? = null,
-) {
+data class BizSession(val token: String, val expiresAtMs: Long?) {
     /** The token must not end up in a log through string building. */
     override fun toString() = "BizSession(expiresAtMs=$expiresAtMs)"
 }

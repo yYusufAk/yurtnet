@@ -42,7 +42,7 @@ class BizClient(http: OkHttpClient, private val base: HttpUrl = BASE) : BizApi {
     override suspend fun openSession(signInToken: String): BizResult<BizSession> =
         call("Account/VerifyToken", body = buildJsonObject { put("token", signInToken) }) { root ->
             val token = root.text("token")
-            if (token == null) BizResult.Refused(root.text("resultMessage")) else BizResult.Ok(BizSession(token, expiry(token), signInToken))
+            if (token == null) BizResult.Refused(root.text("resultMessage")) else BizResult.Ok(BizSession(token, expiry(token)))
         }
 
     override suspend fun student(token: String): BizResult<Student> = call("KYK/OgrenciDetay", token) { root ->

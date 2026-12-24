@@ -491,9 +491,8 @@
     <string name="leave_address_hint">The address is saved to your GSB BİZ account. It cannot be changed or deleted from YurtNet, so check it first.</string>
     <string name="leave_address_save">Save to GSB BİZ</string>
     <string name="leave_address_added">Address added</string>
-    <string name="leave_session_open">Your sign-in is saved on this phone</string>
+    <string name="leave_session_open">Signed in, for about half an hour</string>
     <string name="leave_sign_out">Sign out</string>
-    <string name="leave_renewing">Renewing your session, this can take half a minute…</string>
     <string name="leave_days_free">Weekends and public holidays do not count towards it.</string>
     <string name="leave_pick_start">Tap the day you leave</string>
     <string name="leave_pick_from">Leaving: %1$s</string>
@@ -504,6 +503,9 @@
     <string name="leave_unanswered_title">GSB BİZ did not answer</string>
     <string name="leave_unanswered_text">Try again in a while. You do not need to retype your password.</string>
     <string name="leave_sign_in_again">Sign in from the start</string>
-    <string name="leave_renewing_wait">Your session is being renewed, try again when it is done.</string>
-    <string name="leave_renewed_retry">Your session was renewed. Your request was not sent, try again.</string>
+    <string name="leave_form_first">Pick your place and dates. You sign in with e-Devlet when you ask for the leave; it lasts about half an hour.</string>
+    <string name="leave_sign_in_now">Sign in to see my leaves</string>
+    <string name="leave_autofill">Do not type your password every time: let your phone\'s password manager fill it in.</string>
+    <string name="leave_autofill_open">Turn on autofill</string>
+    <string name="leave_ended_not_sent">Your session ended and your request was not sent. Ask again.</string>
 </resources>

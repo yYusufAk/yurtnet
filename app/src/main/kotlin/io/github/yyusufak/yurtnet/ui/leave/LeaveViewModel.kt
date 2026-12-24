@@ -31,7 +31,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
-enum class SignIn { UNKNOWN, OUT, EXPIRED, RENEWING, IN }
+enum class SignIn { UNKNOWN, OUT, EXPIRED, IN }
 
 /** A line under the button. [detail] is GSB's own wording. */
 data class LeaveMessage(@StringRes val text: Int, val detail: String? = null, val good: Boolean = false)
@@ -45,7 +45,7 @@ data class LeaveUiState(
     val signInUrl: String? = null,
     /** The student has signed in but GSB did not answer: the next try needs no typing. */
     val canFinishSignIn: Boolean = false,
-    /** [LeaveViewModel.ask] was called while the session is being renewed; it goes on by itself. */
+    /** [LeaveViewModel.ask] was called without a session: it goes on by itself after the sign-in. */
     val waitingToAsk: Boolean = false,
     val loading: Boolean = false,
     /** A request that changes something is on its way. */
@@ -98,9 +98,6 @@ class LeaveViewModel(
     private var session: BizSession? = null
     private val loadLock = Mutex()
 
-    /** True from an attempt to renew until GSB accepts the new session, so a refused one cannot loop. */
-    private var renewTried = false
-
     /** A sign-in GSB has not answered yet. In memory only. */
     private var unanswered: String? = null
 
@@ -116,7 +113,7 @@ class LeaveViewModel(
             val current = session
             when {
                 current == null -> _ui.update { if (it.signIn == SignIn.EXPIRED) it else it.copy(signIn = SignIn.OUT) }
-                over(current) -> renewOrExpire()
+                over(current) -> expire()
                 else -> {
                     _ui.update { it.copy(signIn = SignIn.IN) }
                     load()
@@ -133,11 +130,11 @@ class LeaveViewModel(
         _ui.update { it.copy(busy = true, message = null) }
         viewModelScope.launch {
             val url = (api.signInUrl() as? BizResult.Ok)?.value
-            _ui.update { it.copy(busy = false, signInUrl = url, message = if (url == null) LeaveMessage(R.string.leave_offline) else null) }
+            _ui.update { it.copy(busy = false, signInUrl = url, waitingToAsk = it.waitingToAsk && url != null, message = if (url == null) LeaveMessage(R.string.leave_offline) else null) }
         }
     }
 
-    fun closeSignIn() = _ui.update { it.copy(signInUrl = null) }
+    fun closeSignIn() = _ui.update { it.copy(signInUrl = null, waitingToAsk = false) }
 
     /** Lets go of a sign-in GSB does not answer, for a new one. */
     fun startSignInAgain() {
@@ -157,9 +154,9 @@ class LeaveViewModel(
             _ui.update { it.copy(canFinishSignIn = unanswered != null) }
             when (result) {
                 is BizResult.Ok -> enter(result.value)
-                is BizResult.Refused -> _ui.update { it.copy(busy = false, message = LeaveMessage(R.string.leave_sign_in_failed, result.message)) }
+                is BizResult.Refused -> _ui.update { it.copy(busy = false, waitingToAsk = false, message = LeaveMessage(R.string.leave_sign_in_failed, result.message)) }
                 BizResult.Failed -> _ui.update { it.copy(busy = false) } // the screen says so and offers another try
-                BizResult.SignedOut -> _ui.update { it.copy(busy = false, message = LeaveMessage(R.string.leave_sign_in_failed)) }
+                BizResult.SignedOut -> _ui.update { it.copy(busy = false, waitingToAsk = false, message = LeaveMessage(R.string.leave_sign_in_failed)) }
             }
         }
     }
@@ -182,28 +179,6 @@ class LeaveViewModel(
     }
 
     private fun over(s: BizSession): Boolean = s.expiresAtMs?.let { it - EXPIRY_MARGIN_MS <= nowMs() } == true
-
-    /**
-     * GSB's sessions last half an hour. The sign-in token opens a new one without the student, but GSB takes some
-     * twenty seconds over it. What was filled in stays, and can be changed meanwhile.
-     */
-    private suspend fun renewOrExpire() {
-        if (_ui.value.signIn == SignIn.RENEWING) return
-        val key = session?.renewWith
-        if (key == null || renewTried) return expire()
-        renewTried = true
-        _ui.update { it.copy(signIn = SignIn.RENEWING, loading = false, busy = false, draft = null) }
-        when (val result = api.openSession(key)) {
-            is BizResult.Ok -> enter(result.value)
-            BizResult.Failed -> {
-                // No answer says nothing about the sign-in: keep it for "Tekrar dene" and for the next visit.
-                renewTried = false
-                unanswered = key
-                _ui.update { it.copy(signIn = SignIn.EXPIRED, canFinishSignIn = true, waitingToAsk = false) }
-            }
-            else -> expire()
-        }
-    }
 
     fun signOut() {
         if (_ui.value.busy) return
@@ -236,14 +211,10 @@ class LeaveViewModel(
     }
 
     /** One at a time: a read asked for after a change must start after it, not join an older one. */
-    private suspend fun load() {
-        // Renewing reads again itself, so it must wait until the lock is free.
-        if (!loadLock.withLock { loadNow() }) renewOrExpire()
-    }
+    private suspend fun load() = loadLock.withLock { loadNow() }
 
-    /** False when GSB no longer accepts the session. */
-    private suspend fun loadNow(): Boolean {
-        val token = session?.token ?: return true
+    private suspend fun loadNow() {
+        val token = session?.token ?: return
         _ui.update { it.copy(loading = true) }
         val (student, leaves, days) = coroutineScope {
             val s = async { api.student(token) }
@@ -253,10 +224,9 @@ class LeaveViewModel(
         }
         if (session?.token != token) {
             _ui.update { it.copy(loading = false) } // signed out meanwhile
-            return true
+            return
         }
-        if (listOf(student, leaves, days).any { it == BizResult.SignedOut }) return false
-        if (student is BizResult.Ok) renewTried = false
+        if (listOf(student, leaves, days).any { it == BizResult.SignedOut }) return expire()
         _ui.update { old ->
             val ok = (student as? BizResult.Ok)?.value
             old.copy(
@@ -269,7 +239,6 @@ class LeaveViewModel(
                 message = if (old.message == null && (ok == null || leaves !is BizResult.Ok)) LeaveMessage(R.string.leave_load_failed) else old.message,
             )
         }
-        return true
     }
 
     // ---- profiles ----
@@ -312,7 +281,7 @@ class LeaveViewModel(
         viewModelScope.launch {
             when (val result = api.cities(token)) {
                 is BizResult.Ok -> _ui.update { it.copy(cities = result.value) }
-                BizResult.SignedOut -> renewOrExpire()
+                BizResult.SignedOut -> expire()
                 else -> _ui.update { it.copy(message = LeaveMessage(R.string.leave_load_failed)) }
             }
         }
@@ -335,12 +304,16 @@ class LeaveViewModel(
 
     // ---- asking for a leave ----
 
-    /** Checks what is filled in and shows it for [confirm]. */
+    /** Checks what is filled in and shows it for [confirm]. Signs in first where that is needed. */
     fun ask() {
-        // Do not let the session run out between the summary and the request.
-        if (_ui.value.signIn == SignIn.RENEWING || session?.let(::over) == true) {
-            _ui.update { it.copy(waitingToAsk = true, message = null) }
-            viewModelScope.launch { renewOrExpire() }
+        val now = _ui.value
+        // A session about to end would not outlive the summary.
+        if (!now.busy && now.selected != null && now.range != null && session?.let(::over) != false) {
+            viewModelScope.launch {
+                if (session != null) expire()
+                _ui.update { it.copy(waitingToAsk = true) }
+                startSignIn()
+            }
             return
         }
         _ui.update { state ->
@@ -395,10 +368,6 @@ class LeaveViewModel(
     private fun change(reloaded: () -> Unit = {}, block: suspend (token: String) -> Pair<BizResult<*>, LeaveMessage>) {
         val token = session?.token ?: return
         if (_ui.value.busy) return
-        if (_ui.value.signIn == SignIn.RENEWING) {
-            _ui.update { it.copy(message = LeaveMessage(R.string.leave_renewing_wait)) }
-            return
-        }
         _ui.update { it.copy(busy = true, message = null, newAddressId = null) }
         viewModelScope.launch {
             val (result, done) = block(token)
@@ -408,8 +377,8 @@ class LeaveViewModel(
                 BizResult.Failed -> LeaveMessage(R.string.leave_unknown)
                 BizResult.SignedOut -> {
                     // Turned away before anything was done. It is not sent again without the student.
-                    renewOrExpire()
-                    if (_ui.value.signIn == SignIn.IN) _ui.update { it.copy(message = LeaveMessage(R.string.leave_renewed_retry)) }
+                    expire()
+                    _ui.update { it.copy(message = LeaveMessage(R.string.leave_ended_not_sent)) }
                     return@launch
                 }
             }
@@ -420,7 +389,7 @@ class LeaveViewModel(
     }
 }
 
-/** A session this close to its end is renewed before it is used. */
+/** A session this close to its end is not used for a new request. */
 private const val EXPIRY_MARGIN_MS = 3 * 60_000L
 
 /** A Turkish phone number as GSB expects it (0 and ten digits), from whatever way it was typed; null when it is not one. */

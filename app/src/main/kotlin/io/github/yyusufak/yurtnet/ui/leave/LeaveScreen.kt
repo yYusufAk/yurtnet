@@ -1,11 +1,16 @@
 package io.github.yyusufak.yurtnet.ui.leave
 
+import android.content.Intent
+import android.net.Uri
+import android.provider.Settings
+import android.view.autofill.AutofillManager
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -36,6 +41,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
@@ -44,6 +50,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import io.github.yyusufak.yurtnet.R
 import io.github.yyusufak.yurtnet.core.Leave
 import io.github.yyusufak.yurtnet.core.LeaveDates
@@ -73,10 +80,10 @@ fun LeaveScreen(state: LeaveUiState, vm: LeaveViewModel, onBack: () -> Unit, mod
     var editing by rememberSaveable { mutableStateOf<String?>(null) }
     val url = state.signInUrl
     if (url != null) {
-        LeaveSignIn(url, vm::onSignInToken, vm::closeSignIn, modifier)
+        LeaveSignIn(url, vm::onSignInToken, { editing = null; vm.closeSignIn() }, modifier)
         return
     }
-    if (editing != null && (state.signIn == SignIn.IN || state.signIn == SignIn.RENEWING)) {
+    if (editing != null && state.signIn == SignIn.IN) {
         LeaveEditor(
             profile = state.profiles.firstOrNull { it.id == editing },
             state = state,
@@ -104,11 +111,12 @@ fun LeaveScreen(state: LeaveUiState, vm: LeaveViewModel, onBack: () -> Unit, mod
     ) {
         when (state.signIn) {
             SignIn.UNKNOWN -> Unit
-            SignIn.RENEWING -> {
-                Renewing()
-                Form(state, vm) { editing = it }
+            SignIn.OUT, SignIn.EXPIRED -> {
+                if (state.profiles.isEmpty() || state.canFinishSignIn) SignedOut(state, vm::startSignIn, vm::startSignInAgain)
+                else SignInLine(state, vm::startSignIn)
+                // The addresses are at GSB, so changing a place signs in first and then opens the editor.
+                if (state.profiles.isNotEmpty()) Form(state, vm) { editing = it; vm.startSignIn() }
             }
-            SignIn.OUT, SignIn.EXPIRED -> SignedOut(state, vm::startSignIn, vm::startSignInAgain)
             SignIn.IN -> if (state.inDorm == false) NoDorm(state) else Form(state, vm) { editing = it }
         }
         if (state.signIn == SignIn.IN) SessionLine(vm::signOut)
@@ -143,10 +151,7 @@ private fun SignedOut(state: LeaveUiState, onSignIn: () -> Unit, onSignInAgain: 
                 color = YurtNetTheme.colors.text2,
             )
             if (state.busy) {
-                Row(Modifier.heightIn(min = 52.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                    CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.dp)
-                    Text(stringResource(R.string.leave_waiting), style = MaterialTheme.typography.bodyMedium)
-                }
+                Waiting()
             } else {
                 PillButton(
                     stringResource(if (state.canFinishSignIn) R.string.leave_retry else R.string.leave_sign_in),
@@ -156,7 +161,8 @@ private fun SignedOut(state: LeaveUiState, onSignIn: () -> Unit, onSignInAgain: 
                     TextButton(onClick = onSignInAgain, Modifier.fillMaxWidth()) { Text(stringResource(R.string.leave_sign_in_again), color = Color.Unspecified) }
                 }
             }
-            state.message?.let { MessageLine(it) }
+            if (state.profiles.isEmpty()) state.message?.let { MessageLine(it) } // otherwise the form shows it
+            AutofillHint()
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Icon(YurtIcons.Lock, contentDescription = null, Modifier.size(16.dp), tint = YurtNetTheme.colors.text3)
                 Text(stringResource(R.string.leave_sign_in_privacy), style = MaterialTheme.typography.bodySmall, color = YurtNetTheme.colors.text3)
@@ -165,14 +171,49 @@ private fun SignedOut(state: LeaveUiState, onSignIn: () -> Unit, onSignInAgain: 
     }
 }
 
+/** With saved places the form comes first; the sign-in is asked for when it is needed. */
 @Composable
-private fun Renewing() {
+private fun SignInLine(state: LeaveUiState, onSignIn: () -> Unit) {
     YCard(Modifier.fillMaxWidth()) {
-        Row(Modifier.padding(20.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-            CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.dp)
-            Text(stringResource(R.string.leave_renewing), style = MaterialTheme.typography.bodyMedium)
+        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            if (state.busy) {
+                Waiting()
+            } else {
+                Text(stringResource(R.string.leave_form_first), style = MaterialTheme.typography.bodyMedium, color = YurtNetTheme.colors.text2)
+                TextButton(onClick = onSignIn, contentPadding = PaddingValues(0.dp)) { Text(stringResource(R.string.leave_sign_in_now), color = Color.Unspecified) }
+                AutofillHint()
+            }
         }
     }
+}
+
+@Composable
+private fun Waiting() {
+    Row(Modifier.heightIn(min = 52.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+        CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.dp)
+        Text(stringResource(R.string.leave_waiting), style = MaterialTheme.typography.bodyMedium)
+    }
+}
+
+/** Offers the phone's own password manager while none is chosen. The app has no part in what it stores or fills. */
+@Composable
+private fun AutofillHint() {
+    val context = LocalContext.current
+    var off by remember { mutableStateOf(false) }
+    LifecycleResumeEffect(Unit) {
+        val manager = context.getSystemService(AutofillManager::class.java)
+        off = manager != null && manager.isAutofillSupported && !manager.isEnabled
+        onPauseOrDispose { }
+    }
+    if (!off) return
+    Text(stringResource(R.string.leave_autofill), style = MaterialTheme.typography.bodySmall, color = YurtNetTheme.colors.text2)
+    TextButton(
+        onClick = {
+            val pick = Intent(Settings.ACTION_REQUEST_SET_AUTOFILL_SERVICE, Uri.parse("package:com.google.android.gms"))
+            runCatching { context.startActivity(pick) }.onFailure { runCatching { context.startActivity(Intent(Settings.ACTION_SETTINGS)) } }
+        },
+        contentPadding = PaddingValues(0.dp),
+    ) { Text(stringResource(R.string.leave_autofill_open), color = Color.Unspecified) }
 }
 
 @Composable
@@ -207,10 +248,10 @@ private fun ColumnScope.Form(state: LeaveUiState, vm: LeaveViewModel, onEdit: (S
     RangeCard(state.range, state.pick, state.today)
 
     PillButton(
-        stringResource(if (state.busy) R.string.leave_sending else if (state.waitingToAsk) R.string.leave_renewing else R.string.leave_ask),
+        stringResource(if (state.busy && state.signIn == SignIn.IN) R.string.leave_sending else R.string.leave_ask),
         { if (state.profiles.isEmpty()) onEdit("") else vm.ask() },
         Modifier.fillMaxWidth(),
-        enabled = !state.busy && !state.waitingToAsk,
+        enabled = !state.busy && !state.canFinishSignIn,
         height = 52.dp,
     )
     state.message?.let { MessageLine(it) }

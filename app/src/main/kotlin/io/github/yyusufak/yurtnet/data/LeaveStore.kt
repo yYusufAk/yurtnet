@@ -33,13 +33,11 @@ class LeaveStore(private val sessionFile: File, private val profilesFile: File, 
 
     suspend fun session(): BizSession? = locked {
         val o = read(sessionFile) ?: return@locked null
-        BizSession(o.getString("token"), if (o.isNull("expires")) null else o.getLong("expires"), o.optString("renew").ifEmpty { null })
+        BizSession(o.getString("token"), if (o.isNull("expires")) null else o.getLong("expires"))
     }
 
     suspend fun saveSession(session: BizSession): Boolean = locked {
-        val json = JSONObject().put("token", session.token).put("expires", session.expiresAtMs ?: JSONObject.NULL)
-        session.renewWith?.let { json.put("renew", it) }
-        write(sessionFile, json)
+        write(sessionFile, JSONObject().put("token", session.token).put("expires", session.expiresAtMs ?: JSONObject.NULL))
         true
     } ?: false
 
