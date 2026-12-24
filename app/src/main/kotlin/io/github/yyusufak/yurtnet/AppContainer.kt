@@ -24,6 +24,9 @@ import io.github.yyusufak.yurtnet.core.Favorites
 import io.github.yyusufak.yurtnet.core.homeMeal
 import io.github.yyusufak.yurtnet.ui.home.HomeMenu
 import io.github.yyusufak.yurtnet.ui.home.StarPrompt
+import io.github.yyusufak.yurtnet.core.isNewer
+import io.github.yyusufak.yurtnet.update.PrefsUpdateMemory
+import io.github.yyusufak.yurtnet.update.UpdateChecker
 import kotlinx.coroutines.flow.map
 import java.time.LocalDateTime
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
@@ -348,6 +351,24 @@ class AppContainer(context: Context) {
                 // The periodic check arms it.
             }
         }
+    }
+
+    /** The release the last update check found (see [loadAvailableUpdate]); null when this version is the latest. */
+    val availableUpdate = kotlinx.coroutines.flow.MutableStateFlow<String?>(null)
+
+    /** The system's question about an update the user started; the activity opens it and clears this. */
+    val installConfirm = kotlinx.coroutines.flow.MutableStateFlow<android.content.Intent?>(null)
+
+    /** An install ended without installing: refused, cancelled or failed. */
+    val installFailed = kotlinx.coroutines.flow.MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+
+    /** "Install unknown apps" was opened for an update: go on with it once the user allowed it. */
+    @Volatile var updateAwaitsPermission = false
+
+    /** Reads what an earlier process found. A small file; call it off the main thread. */
+    fun loadAvailableUpdate() {
+        val tag = PrefsUpdateMemory.of(appContext).available() ?: return
+        if (isNewer(tag, UpdateChecker.runningVersion(BuildConfig.VERSION_NAME))) availableUpdate.compareAndSet(null, tag)
     }
 
     /** Time to ask for a GitHub star; the install date is the system's, so it survives updates. */

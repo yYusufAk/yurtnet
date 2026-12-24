@@ -148,7 +148,13 @@
     <string name="update_title">Güncelleme</string>
     <string name="update_check_running">Denetleniyor…</string>
     <string name="update_check_up_to_date">Son sürümü kullanıyorsun</string>
-    <string name="update_check_installing">Yeni sürüm bulundu, kuruluyor. Onay gerekirse bildirim gelecek</string>
+    <string name="update_check_installing">Yeni sürüm indirildi. Açılan pencerede “Güncelle”ye bas. Google Play Protect sorarsa önce “Uygulamayı tara”yı, sonra “Yükle”yi seç</string>
+    <string name="update_install_failed">Kurulmadı. Yeniden dene ya da GitHub\'dan indirip üstüne kur, eski sürümü silme</string>
+    <string name="update_download">GitHub\'dan indir</string>
+    <string name="update_download_desc">İndirme sayfasını tarayıcıda açar</string>
+    <string name="update_card_title">Yeni sürüm var: %1$s</string>
+    <string name="update_card_text">Buradan güncelleyebilirsin, kayıtlı bilgilerin silinmez</string>
+    <string name="update_card_button">Güncelle</string>
     <string name="update_check_rejected">Yeni sürüm doğrulanamadı, kurulmadı</string>
     <string name="update_check_permission">Kurulum için izin gerekli</string>
     <string name="update_check_failed">Güncelleme denetlenemedi, bağlantını kontrol edip tekrar dene</string>

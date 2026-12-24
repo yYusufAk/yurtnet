@@ -17,14 +17,15 @@ import java.io.OutputStream
 import java.security.MessageDigest
 
 /**
- * Hands a verified APK to [PackageInstaller]. From Android 12 on, the first update the user approves makes this
- * app the installer of record; after that `USER_ACTION_NOT_REQUIRED` lets later updates install without a prompt
- * (the system decides; when it still wants a tap, [InstallResultReceiver] posts a notification).
+ * Hands a verified APK to [PackageInstaller]. In [InstallMode.SILENT] (Android 12+) `USER_ACTION_NOT_REQUIRED` lets the
+ * system install without a prompt; in every other mode the system is told to ask, because a phone that will not install
+ * silently may refuse instead of asking (see [InstallMode.of]). [InstallResultReceiver] passes the question on.
  * The result arrives at [InstallResultReceiver] (not exported), tagged with the session id recorded in [memory].
  * Android's signature check at install time is what actually decides whether the APK is trusted.
  */
 class UpdateInstaller(
     private val context: Context,
+    private val mode: InstallMode,
     private val memory: UpdateMemory = PrefsUpdateMemory.of(context),
 ) {
 
@@ -62,7 +63,10 @@ class UpdateInstaller(
         val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL).apply {
             setAppPackageName(context.packageName)
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED)
+                setRequireUserAction(
+                    if (mode == InstallMode.SILENT) PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED
+                    else PackageInstaller.SessionParams.USER_ACTION_REQUIRED,
+                )
             }
         }
         val id = installer.createSession(params)
@@ -73,7 +77,7 @@ class UpdateInstaller(
                     apk.inputStream().use { copyVerified(it, out, release.sha256) }
                     session.fsync(out)
                 }
-                memory.beginSession(UpdateSession(id, release.tag, apk.name))
+                memory.beginSession(UpdateSession(id, release.tag, apk.name, mode))
                 session.commit(statusReceiver(id))
             }
         }

@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageInstaller
 import androidx.core.content.IntentCompat
+import io.github.yyusufak.yurtnet.YurtNetApp
 import java.io.File
 
 /** What to do about a [PackageInstaller] status. */
@@ -31,18 +32,20 @@ enum class InstallAction {
  * Applies one install status. Only a status of the session recorded in [memory] counts: the late "aborted" of a
  * session the installer replaced must neither delete the fresh verified APK nor cancel its notification.
  * A failed session's release is remembered, so automatic checks skip it until a newer one appears (except after
- * a storage failure, which is not a property of the release).
+ * a storage failure, which is not a property of the release). A refused [InstallMode.SILENT] install says nothing about
+ * the release either: it only means this phone must be asked, which the next check does. [ended] runs after a failure.
  */
 class InstallResultHandler(
     private val memory: UpdateMemory,
     private val cancelReady: () -> Unit,
     private val deleteApk: (fileName: String) -> Unit,
+    private val ended: () -> Unit = {},
 ) {
-    fun handle(sessionId: Int, status: Int, askUser: () -> Unit) {
+    fun handle(sessionId: Int, status: Int, askUser: (InstallMode) -> Unit) {
         val session = memory.session()?.takeIf { it.id == sessionId } ?: return
         val action = InstallAction.of(status)
         if (action == InstallAction.ASK_USER) {
-            askUser()
+            askUser(session.mode)
             return
         }
         cancelReady()
@@ -52,8 +55,10 @@ class InstallResultHandler(
             action == InstallAction.DONE -> memory.clearFailure()
             // Low storage passes: the same release may install fine tomorrow.
             status == PackageInstaller.STATUS_FAILURE_STORAGE -> Unit
+            session.mode == InstallMode.SILENT && status == PackageInstaller.STATUS_FAILURE_ABORTED -> memory.markSilentRefused()
             else -> memory.recordFailure(FailedUpdate(session.tag, status))
         }
+        if (action == InstallAction.DISCARD) ended()
     }
 }
 
@@ -62,14 +67,22 @@ class InstallResultReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val status = intent.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE)
         val sessionId = intent.getIntExtra(PackageInstaller.EXTRA_SESSION_ID, -1)
+        val container = (context.applicationContext as YurtNetApp).container
         val handler = InstallResultHandler(
             memory = PrefsUpdateMemory.of(context),
             cancelReady = { UpdateNotification.cancelReady(context) },
             deleteApk = { name -> File(File(context.cacheDir, UpdateWorker.CACHE_DIR), File(name).name).delete() },
+            ended = {
+                container.installConfirm.value = null
+                container.installFailed.tryEmit(Unit)
+            },
         )
-        handler.handle(sessionId, status) {
-            IntentCompat.getParcelableExtra(intent, Intent.EXTRA_INTENT, Intent::class.java)
-                ?.let { UpdateNotification.showReady(context, it) }
+        handler.handle(sessionId, status) { mode ->
+            val confirm = IntentCompat.getParcelableExtra(intent, Intent.EXTRA_INTENT, Intent::class.java) ?: return@handle
+            val manual = mode == InstallMode.MANUAL
+            // The activity opens it; the (then quiet) notification is the way back for a user who left meanwhile.
+            if (manual) container.installConfirm.value = Intent(confirm)
+            UpdateNotification.showReady(context, confirm, quiet = manual)
         }
     }
 }

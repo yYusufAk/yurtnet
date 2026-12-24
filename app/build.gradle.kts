@@ -35,8 +35,8 @@ android {
         applicationId = "io.github.yyusufak.yurtnet"
         minSdk = 26
         targetSdk = 36
-        versionCode = 9
-        versionName = "1.0.7"
+        versionCode = 10
+        versionName = "1.0.8"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         buildConfigField("String", "MENU_SITE", "\"$menuSite\"")
     }

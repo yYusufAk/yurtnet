@@ -13,6 +13,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
@@ -39,8 +42,9 @@ class SettingsViewModelTest {
     // `speed` stays last so that `vm { ... }` keeps meaning the speed test.
     private fun vm(
         update: suspend () -> UpdateOutcome = { UpdateOutcome.UP_TO_DATE },
+        installFailed: Flow<Unit> = emptyFlow(),
         speed: suspend ((SpeedPhase) -> Unit) -> SpeedResult = { result },
-    ) = SettingsViewModel(AppSettings(store), ThemeSettings(store), speed, { _ -> update() })
+    ) = SettingsViewModel(AppSettings(store), ThemeSettings(store), speed, { _ -> update() }, installFailed)
 
     private fun TestScope.settle() = advanceUntilIdle()
 
@@ -182,6 +186,34 @@ class SettingsViewModelTest {
             settle()
             assertEquals(outcome.name, UpdateUiState.Done(message), v.ui.value.update)
         }
+    }
+
+    @Test fun anInstallThatEndsWithoutInstallingReplacesTheInstallingMessage() = runTest {
+        val failed = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+        val v = vm(update = { UpdateOutcome.INSTALLING }, installFailed = failed); settle()
+        v.checkForUpdates(); settle()
+        assertEquals(UpdateUiState.Done(R.string.update_check_installing), v.ui.value.update)
+        failed.tryEmit(Unit); settle()
+        assertEquals(UpdateUiState.Done(R.string.update_install_failed, failed = true), v.ui.value.update)
+        v.checkForUpdates(); settle() // a retry starts clean
+        assertEquals(UpdateUiState.Done(R.string.update_check_installing), v.ui.value.update)
+    }
+
+    @Test fun anInstallFailureThatOvertakesTheAnswerIsNotLost() = runTest {
+        val failed = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+        val v = vm(update = { failed.tryEmit(Unit); delay(10); UpdateOutcome.INSTALLING }, installFailed = failed); settle()
+        v.checkForUpdates(); settle()
+        assertEquals(UpdateUiState.Done(R.string.update_install_failed, failed = true), v.ui.value.update)
+    }
+
+    @Test fun anInstallFailureChangesNoOtherMessage() = runTest {
+        val failed = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+        val v = vm(installFailed = failed); settle()
+        failed.tryEmit(Unit); settle()
+        assertEquals(UpdateUiState.Idle, v.ui.value.update)
+        v.checkForUpdates(); settle()
+        failed.tryEmit(Unit); settle()
+        assertEquals(UpdateUiState.Done(R.string.update_check_up_to_date), v.ui.value.update)
     }
 
     @Test fun updateCheckErrorShowsFailureAndAllowsRetry() = runTest {

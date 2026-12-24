@@ -21,6 +21,7 @@ import androidx.work.workDataOf
 import io.github.yyusufak.yurtnet.BuildConfig
 import io.github.yyusufak.yurtnet.YurtNetApp
 import io.github.yyusufak.yurtnet.core.PortalClient
+import io.github.yyusufak.yurtnet.ui.settings.AutostartGuide
 import java.io.File
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.flow.first
@@ -40,6 +41,11 @@ class UpdateWorker(context: Context, params: WorkerParameters) : CoroutineWorker
         if (!manual && !container.appSettings.autoUpdate.first()) return Result.success()
 
         val memory = PrefsUpdateMemory.of(applicationContext)
+        val mode = InstallMode.of(
+            manual = manual,
+            xiaomi = AutostartGuide.appliesTo(Build.MANUFACTURER, Build.BRAND),
+            silentRefused = memory.silentRefused(),
+        )
         val runner = UpdateRunner(
             source = UpdateChecker(PortalClient.defaultHttp(), webBase = UpdateChecker.WEB_BASE),
             localVersion = BuildConfig.VERSION_NAME,
@@ -47,9 +53,13 @@ class UpdateWorker(context: Context, params: WorkerParameters) : CoroutineWorker
             manual = manual,
             failedTag = { memory.failed()?.tag },
             rememberFailure = { memory.recordFailure(FailedUpdate(it, PackageInstaller.STATUS_FAILURE_INVALID)) },
-            install = UpdateInstaller(applicationContext, memory)::install,
+            install = UpdateInstaller(applicationContext, mode, memory)::install,
         )
         runner.onDownloading = { setProgress(workDataOf(KEY_DOWNLOADING to true)) }
+        runner.onAvailable = { tag ->
+            memory.setAvailable(tag)
+            container.availableUpdate.value = tag
+        }
         val outcome = runner.run()
         // The button sends the user to the settings screen itself; the daily run can only leave a notification.
         if (outcome == UpdateOutcome.PERMISSION_NEEDED && !manual) UpdateNotification.showNeedsPermission(applicationContext)

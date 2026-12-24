@@ -32,7 +32,8 @@ class InstallActionTest {
 
     private val memory = PrefsUpdateMemory(FakePrefs())
     private val log = mutableListOf<String>()
-    private val handler = InstallResultHandler(memory, { log += "cancel" }, { log += "delete:$it" })
+    private val handler = InstallResultHandler(memory, { log += "cancel" }, { log += "delete:$it" }, { ended++ })
+    private var ended = 0
     private val session = UpdateSession(7, "v1.1.0", "yurtnet-1.1.0.apk")
 
     @Test fun statusOfAnotherSessionChangesNothing() {
@@ -88,6 +89,56 @@ class InstallActionTest {
         log.clear()
         handler.handle(7, PackageInstaller.STATUS_FAILURE_ABORTED) { }
         assertEquals(emptyList<String>(), log)
+    }
+
+    @Test fun modeFollowsWhoAskedAndWhatThePhoneAllows() {
+        for (xiaomi in listOf(true, false)) for (refused in listOf(true, false)) {
+            assertEquals(InstallMode.MANUAL, InstallMode.of(manual = true, xiaomi = xiaomi, silentRefused = refused))
+        }
+        assertEquals(InstallMode.ASK, InstallMode.of(manual = false, xiaomi = true, silentRefused = false))
+        assertEquals(InstallMode.ASK, InstallMode.of(manual = false, xiaomi = false, silentRefused = true))
+        assertEquals(InstallMode.SILENT, InstallMode.of(manual = false, xiaomi = false, silentRefused = false))
+    }
+
+    @Test fun theQuestionKnowsWhoStartedTheUpdate() {
+        for (mode in InstallMode.entries) {
+            memory.beginSession(session.copy(mode = mode))
+            var asked: InstallMode? = null
+            handler.handle(7, PackageInstaller.STATUS_PENDING_USER_ACTION) { asked = it }
+            assertEquals(mode, asked)
+        }
+        assertEquals(0, ended)
+    }
+
+    @Test fun aRefusedSilentInstallMeansAskNextTimeNotABadRelease() {
+        memory.beginSession(session.copy(mode = InstallMode.SILENT))
+        handler.handle(7, PackageInstaller.STATUS_FAILURE_ABORTED) { }
+        assertEquals(true, memory.silentRefused())
+        assertNull(memory.failed())
+        assertEquals(1, ended)
+    }
+
+    @Test fun aRefusedQuestionIsRememberedAndReported() {
+        memory.beginSession(session.copy(mode = InstallMode.MANUAL))
+        handler.handle(7, PackageInstaller.STATUS_FAILURE_ABORTED) { }
+        assertEquals(false, memory.silentRefused())
+        assertEquals(FailedUpdate("v1.1.0", PackageInstaller.STATUS_FAILURE_ABORTED), memory.failed())
+        assertEquals(1, ended)
+    }
+
+    @Test fun aSuccessIsNotReportedAsAFailure() {
+        memory.beginSession(session)
+        handler.handle(7, PackageInstaller.STATUS_SUCCESS) { }
+        assertEquals(0, ended)
+    }
+
+    @Test fun availableReleaseIsKeptUntilCleared() {
+        assertNull(memory.available())
+        memory.setAvailable("v1.1.0")
+        memory.beginSession(session); memory.clearSession(); memory.clearFailure()
+        assertEquals("v1.1.0", memory.available())
+        memory.setAvailable(null)
+        assertNull(memory.available())
     }
 
     @Test fun memoryRoundTrips() {

@@ -148,7 +148,13 @@
     <string name="update_title">Update</string>
     <string name="update_check_running">Checking…</string>
     <string name="update_check_up_to_date">You\'re on the latest version</string>
-    <string name="update_check_installing">A new version was found and is being installed. You\'ll get a notification if it needs your approval</string>
+    <string name="update_check_installing">The new version was downloaded. Tap “Update” in the window that opens. If Google Play Protect asks, choose to scan the app first, then install it</string>
+    <string name="update_install_failed">It wasn\'t installed. Try again, or download it from GitHub and install it over this one; don\'t uninstall first</string>
+    <string name="update_download">Download from GitHub</string>
+    <string name="update_download_desc">Opens the download page in your browser</string>
+    <string name="update_card_title">New version: %1$s</string>
+    <string name="update_card_text">You can update from here, your saved details are kept</string>
+    <string name="update_card_button">Update</string>
     <string name="update_check_rejected">The new version couldn\'t be verified, so it wasn\'t installed</string>
     <string name="update_check_permission">Permission is needed to install</string>
     <string name="update_check_failed">Couldn\'t check for updates, check your connection and try again</string>

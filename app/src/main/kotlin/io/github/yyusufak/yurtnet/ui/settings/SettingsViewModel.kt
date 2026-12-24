@@ -13,10 +13,12 @@ import io.github.yyusufak.yurtnet.update.UpdateOutcome
 import io.github.yyusufak.yurtnet.ui.theme.ThemeMode
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
@@ -32,7 +34,8 @@ sealed interface UpdateUiState {
     data object Running : UpdateUiState
     /** A newer version was found and its APK is on its way. */
     data object Downloading : UpdateUiState
-    data class Done(@StringRes val message: Int) : UpdateUiState
+    /** [failed]: a newer version is there but was not installed; the screens then offer the download page too. */
+    data class Done(@StringRes val message: Int, val failed: Boolean = false) : UpdateUiState
 }
 
 data class SettingsUiState(
@@ -56,13 +59,15 @@ data class SettingsUiState(
  * Turning auto-reconnect off needs nothing more here: the running reconnect service watches the setting and
  * ends itself, and AppContainer.startClosedAppAutoLoginSync follows both auto-login switches (register or
  * unregister the Wi-Fi watch, drop the 15-minute fallback) for as long as the process lives. [speedTest] receives a callback for the phase it is in and throws on failure. [checkUpdate] runs the
- * "check for updates now" work and reports how it ended.
+ * "check for updates now" work and reports how it ended; [installFailed] fires when the install it started then ended
+ * without installing (success needs no message: the app is replaced).
  */
 class SettingsViewModel(
     private val appSettings: AppSettings,
     private val themeSettings: ThemeSettings,
     private val speedTest: suspend (onPhase: (SpeedPhase) -> Unit) -> SpeedResult,
     private val checkUpdate: suspend (onDownloading: () -> Unit) -> UpdateOutcome,
+    private val installFailed: Flow<Unit> = emptyFlow(),
 ) : ViewModel() {
 
     private val _ui = MutableStateFlow(SettingsUiState())
@@ -71,7 +76,16 @@ class SettingsViewModel(
     private var speedJob: Job? = null
     private var updateJob: Job? = null
 
+    /** The install started by the running check already failed (its result can overtake the check's own answer). */
+    private var installEnded = false
+
     init {
+        viewModelScope.launch {
+            installFailed.collect {
+                installEnded = true
+                _ui.update { if (it.update == INSTALLING) it.copy(update = INSTALL_FAILED) else it }
+            }
+        }
         viewModelScope.launch {
             try {
                 appSettings.quotaAlertGb.collect { gb -> _ui.update { it.copy(quotaAlertGb = gb) } }
@@ -148,23 +162,24 @@ class SettingsViewModel(
     /** "Güncellemeleri şimdi denetle"; ignored while a check runs. The work itself outlives a left screen. */
     fun checkForUpdates() {
         if (updateJob?.isActive == true) return
+        installEnded = false
         _ui.update { it.copy(update = UpdateUiState.Running) }
         updateJob = viewModelScope.launch {
-            val message = try {
+            val done = try {
                 when (checkUpdate { _ui.update { it.copy(update = UpdateUiState.Downloading) } }) {
-                    UpdateOutcome.UP_TO_DATE -> R.string.update_check_up_to_date
-                    UpdateOutcome.INSTALLING -> R.string.update_check_installing
-                    UpdateOutcome.REJECTED -> R.string.update_check_rejected
-                    UpdateOutcome.PERMISSION_NEEDED -> R.string.update_check_permission
-                    UpdateOutcome.NETWORK_ERROR, UpdateOutcome.NO_RELEASE, UpdateOutcome.FAILED -> R.string.update_check_failed
+                    UpdateOutcome.UP_TO_DATE -> UpdateUiState.Done(R.string.update_check_up_to_date)
+                    UpdateOutcome.INSTALLING -> if (installEnded) INSTALL_FAILED else INSTALLING
+                    UpdateOutcome.REJECTED -> UpdateUiState.Done(R.string.update_check_rejected)
+                    UpdateOutcome.PERMISSION_NEEDED -> UpdateUiState.Done(R.string.update_check_permission)
+                    UpdateOutcome.NETWORK_ERROR, UpdateOutcome.NO_RELEASE, UpdateOutcome.FAILED -> UpdateUiState.Done(R.string.update_check_failed)
                 }
             } catch (e: CancellationException) {
                 _ui.update { it.copy(update = UpdateUiState.Idle) }
                 throw e
             } catch (e: Exception) {
-                R.string.update_check_failed
+                UpdateUiState.Done(R.string.update_check_failed)
             }
-            _ui.update { it.copy(update = UpdateUiState.Done(message)) }
+            _ui.update { it.copy(update = done) }
         }
     }
 
@@ -176,5 +191,10 @@ class SettingsViewModel(
 
     override fun onCleared() {
         speedJob?.cancel()
+    }
+
+    private companion object {
+        val INSTALLING = UpdateUiState.Done(R.string.update_check_installing)
+        val INSTALL_FAILED = UpdateUiState.Done(R.string.update_install_failed, failed = true)
     }
 }

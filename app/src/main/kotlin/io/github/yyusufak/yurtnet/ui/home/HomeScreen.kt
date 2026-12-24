@@ -5,6 +5,7 @@ import android.provider.Settings
 import androidx.annotation.StringRes
 import androidx.compose.ui.platform.LocalContext
 import io.github.yyusufak.yurtnet.net.NetworkBlocker
+import io.github.yyusufak.yurtnet.ui.settings.UpdateUiState
 import io.github.yyusufak.yurtnet.ui.startSafely
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -103,6 +104,11 @@ fun HomeScreen(
     latencyMs: Int? = null,
     /** Phone settings that may keep the login page from opening; shown while not connected. */
     blockers: Set<NetworkBlocker> = emptySet(),
+    /** The newer version a check found ("1.0.8"), how far its update is, and the card's buttons. */
+    newVersion: String? = null,
+    update: UpdateUiState = UpdateUiState.Idle,
+    onUpdate: () -> Unit = {},
+    onDownloadUpdate: () -> Unit = {},
 ) {
     Column(
         modifier
@@ -132,9 +138,10 @@ fun HomeScreen(
             onDisconnect = onDisconnect,
             onSpeedTest = { onNavigate(Route.SPEED) },
         )
+        if (newVersion != null) UpdateCard(newVersion, update, onUpdate, onDownloadUpdate)
         QuotaCard(state.quotas, state.updatedAtMs, state.cacheLoaded, busy = state.busy, onRefresh = onRefresh)
         MealRow(state.menuLines, state.menuBreakfast, state.menuFavorite, onClick = { onNavigate(Route.MENU) })
-        if (state.showStar && state.status == Status.CONNECTED) StarCard(onStar, onStarLater)
+        if (state.showStar && state.status == Status.CONNECTED && newVersion == null) StarCard(onStar, onStarLater)
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             ShortcutTile(
                 label = stringResource(R.string.home_latency_label),
@@ -621,6 +628,37 @@ private fun LockedBanner(alias: String, onFix: () -> Unit) {
             )
             TextButton(onClick = onFix, modifier = Modifier.align(Alignment.End)) {
                 Text(stringResource(R.string.profile_locked_action))
+            }
+        }
+    }
+}
+
+/** A newer version is out: updates from here, and after a failed install also offers the download page. */
+@Composable
+private fun UpdateCard(version: String, update: UpdateUiState, onUpdate: () -> Unit, onDownload: () -> Unit) {
+    val busy = update == UpdateUiState.Running || update == UpdateUiState.Downloading
+    YCard(Modifier.fillMaxWidth()) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(stringResource(R.string.update_card_title, version), style = MaterialTheme.typography.titleMedium)
+            Text(
+                stringResource(
+                    when (update) {
+                        UpdateUiState.Idle -> R.string.update_card_text
+                        UpdateUiState.Running -> R.string.update_check_running
+                        UpdateUiState.Downloading -> R.string.update_check_downloading
+                        is UpdateUiState.Done -> update.message
+                    },
+                ),
+                style = MaterialTheme.typography.bodyMedium,
+                color = YurtNetTheme.colors.text2,
+            )
+            Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                if ((update as? UpdateUiState.Done)?.failed == true) {
+                    TextButton(onClick = onDownload, modifier = Modifier.weight(1f)) {
+                        Text(stringResource(R.string.update_download), color = YurtNetTheme.colors.text2)
+                    }
+                }
+                PillButton(stringResource(R.string.update_card_button), onUpdate, Modifier.weight(1f), height = 44.dp, enabled = !busy)
             }
         }
     }

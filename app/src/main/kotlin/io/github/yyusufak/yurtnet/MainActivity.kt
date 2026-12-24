@@ -61,6 +61,7 @@ import io.github.yyusufak.yurtnet.ui.reset.ResetViewModel
 import io.github.yyusufak.yurtnet.ui.profiles.ProfilesViewModel
 import io.github.yyusufak.yurtnet.ui.settings.SettingsScreen
 import io.github.yyusufak.yurtnet.ui.settings.SettingsViewModel
+import io.github.yyusufak.yurtnet.ui.settings.UpdateUiState
 import io.github.yyusufak.yurtnet.ui.tools.BackgroundScreen
 import io.github.yyusufak.yurtnet.ui.tools.SpeedScreen
 import io.github.yyusufak.yurtnet.ui.tools.ToolsScreen
@@ -191,6 +192,7 @@ class MainActivity : ComponentActivity() {
                     checkUpdate = { onDownloading ->
                         UpdateWorker.runNow(applicationContext, onDownloading).also { outcome ->
                             // The button was pressed in the foreground: go straight to the permission screen.
+                            c.updateAwaitsPermission = outcome == UpdateOutcome.PERMISSION_NEEDED
                             if (outcome == UpdateOutcome.PERMISSION_NEEDED) {
                                 try {
                                     applicationContext.startActivity(UpdateNotification.unknownAppsSettings(applicationContext))
@@ -200,6 +202,7 @@ class MainActivity : ComponentActivity() {
                             }
                         }
                     },
+                    installFailed = c.installFailed,
                 )
             }
         }
@@ -335,6 +338,27 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    override fun onResume() {
+        super.onResume()
+        // Back from "install unknown apps" with the permission given: go on with the update the user asked for.
+        if (container.updateAwaitsPermission && packageManager.canRequestPackageInstalls()) {
+            container.updateAwaitsPermission = false
+            settings.checkForUpdates()
+        }
+    }
+
+    /** The system's "update this app?" question, for an update started by a tap. */
+    private fun openInstallConfirm(confirm: Intent) {
+        container.installConfirm.value = null
+        try {
+            startActivity(confirm)
+        } catch (e: ActivityNotFoundException) {
+            // The notification opens the same question.
+        } catch (e: SecurityException) {
+            // Same.
+        }
+    }
+
     override fun onStop() {
         unwatchWifi()
         home.onHomeStarted(false)
@@ -360,11 +384,15 @@ class MainActivity : ComponentActivity() {
         // thread and a little after the first frame, so the cold start does not pay for it.
         lifecycleScope.launch(Dispatchers.IO) {
             delay(3_000)
+            container.loadAvailableUpdate()
             container.appSettings.autoUpdate.distinctUntilChanged().collect { UpdateWorker.sync(applicationContext, it) }
         }
         val vm = home
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) { vm.effects.collect(::handleHomeEffect) }
+        }
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) { container.installConfirm.collect { if (it != null) openInstallConfirm(it) } }
         }
         val themeSettings = container.themeSettings
         setContent {
@@ -407,7 +435,14 @@ class MainActivity : ComponentActivity() {
                                 networkBlockers(getSystemService(ConnectivityManager::class.java))
                             }
                         }
+                        val newTag by container.availableUpdate.collectAsStateWithLifecycle()
+                        // The settings view model runs the update; it is not created at cold start just for this card.
+                        val update = if (newTag == null) UpdateUiState.Idle else settings.ui.collectAsStateWithLifecycle().value.update
                         HomeScreen(
+                            newVersion = newTag?.removePrefix("v"),
+                            update = update,
+                            onUpdate = { settings.checkForUpdates() },
+                            onDownloadUpdate = { openUrl(this@MainActivity, SettingsLinks.DOWNLOAD) },
                             blockers = blockers,
                             state = state,
                             onConnect = {

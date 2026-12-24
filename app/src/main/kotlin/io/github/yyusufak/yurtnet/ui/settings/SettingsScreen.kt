@@ -138,6 +138,11 @@ fun SettingsScreen(
             SwitchRow(R.string.settings_auto_update, R.string.settings_auto_update_desc, state.autoUpdate, onAutoUpdate)
             RowDivider()
             UpdateRow(state.update, onCheckUpdate)
+            if ((state.update as? UpdateUiState.Done)?.failed == true) {
+                RowDivider()
+                val context = LocalContext.current
+                NavRow(R.string.update_download, onClick = { openUrl(context, SettingsLinks.DOWNLOAD) }, caption = R.string.update_download_desc)
+            }
         }
         Text(
             stringResource(R.string.update_note),

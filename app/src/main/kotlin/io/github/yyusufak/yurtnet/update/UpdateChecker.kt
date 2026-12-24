@@ -296,10 +296,15 @@ class UpdateRunner(
     /** Called right before the APK download starts: a newer release was found. */
     var onDownloading: suspend () -> Unit = {}
 
+    /** The newer release a check found, also one the automatic run then skips; null when the running version is the latest. */
+    var onAvailable: (tag: String?) -> Unit = {}
+
     suspend fun run(): UpdateOutcome = lock.withLock {
         // Half downloads of a run that was killed; safe to remove here, nobody else is running.
         pruneOldFiles()
-        when (val c = source.check(localVersion)) {
+        val c = source.check(localVersion)
+        if (c is CheckResult.Available) onAvailable(c.release.tag) else if (c == CheckResult.UpToDate) onAvailable(null)
+        when (c) {
             CheckResult.NoRelease -> UpdateOutcome.NO_RELEASE
             CheckResult.UpToDate -> UpdateOutcome.UP_TO_DATE
             CheckResult.Invalid -> UpdateOutcome.REJECTED

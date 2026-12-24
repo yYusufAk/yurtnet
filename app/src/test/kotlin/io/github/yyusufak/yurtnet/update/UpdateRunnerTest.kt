@@ -57,6 +57,16 @@ class UpdateRunnerTest {
         assertEquals(listOf("yurtnet-1.1.0.apk"), tmp.root.list()!!.sorted())
     }
 
+    @Test fun aNewerReleaseIsReportedEvenWhenTheAutomaticRunSkipsIt() = runTest {
+        val seen = mutableListOf<String?>()
+        val skipped = runner(FakeSource({ CheckResult.Available(release) }), failedTag = "v1.1.0").apply { onAvailable = { seen += it } }
+        assertEquals(UpdateOutcome.UP_TO_DATE, skipped.run())
+        runner(FakeSource({ CheckResult.UpToDate })).apply { onAvailable = { seen += it } }.run()
+        // An error says nothing about versions: what was known stays.
+        runner(FakeSource({ CheckResult.Failed(IOException("x")) })).apply { onAvailable = { seen += it } }.run()
+        assertEquals(listOf("v1.1.0", null), seen)
+    }
+
     @Test fun upToDateAndNoReleaseDoNothing() = runTest {
         for ((r, outcome) in listOf(CheckResult.UpToDate to UpdateOutcome.UP_TO_DATE, CheckResult.NoRelease to UpdateOutcome.NO_RELEASE)) {
             val src = FakeSource({ r })
