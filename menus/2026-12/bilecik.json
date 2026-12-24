@@ -1,7 +1,7 @@
 {
  "city": "bilecik",
  "month": "2026-12",
- "updated": "2026-12-19",
+ "updated": "2026-12-24",
  "days": {
   "2026-12-01": {
    "breakfast": [
@@ -317,6 +317,131 @@
     "Belen Tava",
     "Şehriyeli Pirinç Pilavı",
     "Haydari"
+   ]
+  },
+  "2026-12-23": {
+   "breakfast": [
+    "Menemen",
+    "Tepsi Kumpir",
+    "Simit",
+    "Krem Peynir"
+   ],
+   "dinner": [
+    "Tarhana Çorba",
+    "Şinitzel",
+    "Domates Soslu Makarna",
+    "Akdeniz Salata"
+   ]
+  },
+  "2026-12-24": {
+   "breakfast": [
+    "Haşlanmış Yumurta",
+    "Patates Kroket",
+    "Lorlu Ispanaklı Börek",
+    "Kaşar Peynir"
+   ],
+   "dinner": [
+    "Yüksük Çorba",
+    "Pide Köfte",
+    "Şehriyeli Bulgur Pilavı",
+    "Kuru Cacık"
+   ]
+  },
+  "2026-12-25": {
+   "breakfast": [
+    "Sade Omlet",
+    "Su Böreği",
+    "Misket Peynir"
+   ],
+   "dinner": [
+    "Sebze Çorba",
+    "Etsiz Kuru Fasulye",
+    "Pirinç Pilavı",
+    "Yoğurt"
+   ]
+  },
+  "2026-12-26": {
+   "breakfast": [
+    "Haşlanmış Yumurta",
+    "Peynirli Börek",
+    "Beyaz Peynir",
+    "Mevsim Sebzeleri Söğüş"
+   ],
+   "dinner": [
+    "Domates Çorba",
+    "Soya Soslu Tavuk",
+    "Salçalı Makarna",
+    "Mercimek Köftesi"
+   ]
+  },
+  "2026-12-27": {
+   "breakfast": [
+    "Peynirli Omlet",
+    "Patates Salatası",
+    "Milföy Börek",
+    "Kaşar Peynir"
+   ],
+   "dinner": [
+    "Yayla Çorba",
+    "Çoban Kavurma",
+    "Sebzeli Bulgur Pilavı",
+    "Karışık Salata"
+   ]
+  },
+  "2026-12-28": {
+   "breakfast": [
+    "Haşlanmış Yumurta",
+    "Sosis Kızartma",
+    "Dere Otlu Poğaça",
+    "Örgü Peynir"
+   ],
+   "dinner": [
+    "Ezogelin Çorba",
+    "Hamburger",
+    "Patates Kızartması",
+    "Ayran"
+   ]
+  },
+  "2026-12-29": {
+   "breakfast": [
+    "Sucuklu Omlet",
+    "Patates Kavurması",
+    "Pişi",
+    "Beyaz Peynir"
+   ],
+   "dinner": [
+    "Mercimek Çorba",
+    "Etsiz Nohut Yemeği",
+    "Şehriyeli Pirinç Pilavı",
+    "Cevizli Kadayıf"
+   ]
+  },
+  "2026-12-30": {
+   "breakfast": [
+    "Haşlanmış Yumurta",
+    "Yumurtalı Ekmek",
+    "Karışık Pizza",
+    "Labne Peynir"
+   ],
+   "dinner": [
+    "Şehriye Çorba",
+    "Kemiksiz Tavuk Pirzola",
+    "Domates Soslu Makarna",
+    "Çoban Salata"
+   ]
+  },
+  "2026-12-31": {
+   "breakfast": [
+    "Kaşarlı Omlet",
+    "Patates Kızartması",
+    "Peynirli",
+    "Beyaz Peynir"
+   ],
+   "dinner": [
+    "Ezogelin Çorba",
+    "Şehzade Kebabı",
+    "Sebzeli Bulgur Pilavı",
+    "Çikolatalı Puding"
    ]
   }
  }

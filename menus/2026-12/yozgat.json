@@ -1,7 +1,7 @@
 {
  "city": "yozgat",
  "month": "2026-12",
- "updated": "2026-12-21",
+ "updated": "2026-12-24",
  "days": {
   "2026-12-01": {
    "breakfast": [
@@ -455,6 +455,120 @@
     "Şehriyeli Pirinç Pilavı",
     "Ayran"
    ]
+  },
+  "2026-12-23": {
+   "breakfast": [
+    "Menemen",
+    "Çörek",
+    "Simit",
+    "Krem Peynir"
+   ],
+   "dinner": [
+    [
+     "Ezogelin Çorbası",
+     "Tarhana Çorbası"
+    ],
+    [
+     "Çıtır Tavuk + Fırın Patates",
+     "Ispanak"
+    ],
+    "Salçalı Makarna",
+    "Karışık Salata"
+   ],
+   "full": true
+  },
+  "2026-12-24": {
+   "breakfast": [
+    "Haşlanmış Yumurta",
+    "Patates Kroket",
+    [
+     "Peynirli",
+     "Ispanaklı Börek"
+    ],
+    "Kaşar Peynir"
+   ],
+   "dinner": [
+    [
+     "Arabaşı Çorbası",
+     "Kremalı Sebze Çorbası"
+    ],
+    [
+     "Hamburger",
+     "Karışık Dolma"
+    ],
+    [
+     "Patates Kızartması",
+     "Makarna"
+    ],
+    "Rus Salatası"
+   ],
+   "full": true
+  },
+  "2026-12-25": {
+   "breakfast": [
+    "Sade Omlet",
+    "Tepsi Kumpir",
+    "Pankek + Sürülebilir Çikolata",
+    "Yöresel Peynir"
+   ],
+   "dinner": [
+    [
+     "Mercimek Çorbası",
+     "Düğün Çorbası"
+    ],
+    [
+     "Nohut Yemeği",
+     "Karışık Sebze"
+    ],
+    "Şehriyeli Pirinç Pilavı",
+    [
+     "Yoğurt",
+     "Kalburabastı"
+    ]
+   ],
+   "full": true
+  },
+  "2026-12-26": {
+   "breakfast": [
+    "Haşlanmış Yumurta",
+    "Mevsim Sebzeleri Söğüş",
+    "Sade Poğaça + Bal + Tereyağ",
+    "Beyaz Peynir"
+   ],
+   "dinner": [
+    [
+     "Yayla Çorbası",
+     "Şehriye Çorbası"
+    ],
+    [
+     "Sebzeli Fırın Tavuk",
+     "Karnabahar Kızartması"
+    ],
+    "Sade Makarna",
+    "Kuru Dolma"
+   ],
+   "full": true
+  },
+  "2026-12-27": {
+   "breakfast": [
+    "Peynirli Omlet",
+    "Patates Salatası",
+    "Milföy Börek",
+    "Kaşar Peynir"
+   ],
+   "dinner": [
+    [
+     "Ezogelin Çorbası",
+     "Kremalı Mantar Çorbası"
+    ],
+    [
+     "Çoban Kavurma + Fırın Patates",
+     "Mücver"
+    ],
+    "Salçalı Bulgur Pilavı",
+    "Yeşil Salata"
+   ],
+   "full": true
   }
  }
 }
