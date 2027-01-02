@@ -1,0 +1,118 @@
+{
+ "city": "corum",
+ "month": "2027-01",
+ "updated": "2027-01-02",
+ "days": {
+  "2027-01-01": {
+   "breakfast": [
+    "Haşlanmış Yumurta",
+    "Mevsim Sebzeleri Söğüş",
+    "Simit + Sürülebilir Çikolata",
+    "Kaşar Peyniri"
+   ],
+   "dinner": [
+    [
+     "Ezogelin Çorba",
+     "Toyga Çorba"
+    ],
+    [
+     "Chicken Royale",
+     "Ispanak Yemeği"
+    ],
+    [
+     "Patates Kızartması",
+     "Salçalı Makarna"
+    ],
+    "Ayran veya Meyve Suyu"
+   ]
+  },
+  "2027-01-02": {
+   "breakfast": [
+    "Sade Omlet",
+    "Karışık Kızartma",
+    [
+     "Zeytinli",
+     "Peynirli Açma"
+    ],
+    "Beyaz Peynir"
+   ],
+   "dinner": [
+    [
+     "Yayla Çorba",
+     "Alaca Çorba"
+    ],
+    [
+     "Etli Nohut",
+     "Patates Köftesi"
+    ],
+    "Şehriyeli Pirinç Pilavı",
+    "Şekerpare"
+   ]
+  },
+  "2027-01-03": {
+   "breakfast": [
+    "Haşlanmış Yumurta",
+    [
+     "Patates Salatası",
+     "Patates Kavurması"
+    ],
+    "Çikolatalı Milföy Börek",
+    "Sıkma Peynir"
+   ],
+   "dinner": [
+    [
+     "Tarhana Çorba",
+     "Alaca Çorba"
+    ],
+    [
+     "Fırın Tavuk Güveç",
+     "Taze Fasulye"
+    ],
+    "Salçalı Makarna",
+    "Yoğurt"
+   ]
+  },
+  "2027-01-04": {
+   "breakfast": [
+    "Peynirli Omlet",
+    "Mevsim Sebzeleri Söğüş",
+    "Dere Otlu Poğaça",
+    "Beyaz Peynir"
+   ],
+   "dinner": [
+    [
+     "Yayla Çorba",
+     "Mantar Çorba"
+    ],
+    [
+     "Dalyan Köfte",
+     "Fırın Tavuk Pirzola",
+     "Yeşil Mercimek Yemeği"
+    ],
+    "Peynirli Makarna",
+    "Brokoli Karnabahar Salata"
+   ]
+  },
+  "2027-01-05": {
+   "breakfast": [
+    "Haşlanmış Yumurta",
+    "Patates Kızartması",
+    "Pankek + Bal - Tereyağ",
+    "Kaşar Peynir"
+   ],
+   "dinner": [
+    [
+     "Bulgur Çorba",
+     "Toyga Çorba"
+    ],
+    [
+     "Moğolistan Chicken",
+     "Mantarlı Tavuk",
+     "Süzme Yoğurtlu Ispanak Borani"
+    ],
+    "Tel Şehriyeli Pirinç Pilavı",
+    "Karışık Kış Salata"
+   ]
+  }
+ }
+}

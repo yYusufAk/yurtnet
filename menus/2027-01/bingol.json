@@ -1,0 +1,117 @@
+{
+ "city": "bingol",
+ "month": "2027-01",
+ "updated": "2027-01-02",
+ "days": {
+  "2027-01-01": {
+   "breakfast": [
+    "Haşlanmış Yumurta",
+    "Mevsim Sebzeleri Söğüş",
+    "Simit + Sürülebilir Çikolata",
+    "Kaşar Peynir"
+   ],
+   "dinner": [
+    [
+     "Mercimek Çorbası",
+     "Şehriye Çorbası"
+    ],
+    [
+     "Tavuk Kanat",
+     "Taze Fasulye Yemeği"
+    ],
+    "Şehriyeli Pirinç Pilavı",
+    "Haydari"
+   ]
+  },
+  "2027-01-02": {
+   "breakfast": [
+    "Sade Omlet",
+    "Karışık Kızartma",
+    [
+     "Zeytinli",
+     "Peynirli Açma"
+    ],
+    "Beyaz Peynir"
+   ],
+   "dinner": [
+    [
+     "Ezogelin Çorbası",
+     "Kremalı Mantar Çorbası"
+    ],
+    [
+     "Terbiyeli Sulu Köfte",
+     "Pırasa Yemeği"
+    ],
+    "Spagetti",
+    "Karışık Salata"
+   ]
+  },
+  "2027-01-03": {
+   "breakfast": [
+    "Haşlanmış Yumurta",
+    "Patates Salatası",
+    "Peynirli Milföy Börek",
+    "Tel Peynir"
+   ],
+   "dinner": [
+    [
+     "Şehriye Çorbası",
+     "Tarhana Çorbası"
+    ],
+    [
+     "Ekmek Arası Tavuk Tantuni",
+     "Domates Soslu Karışık Kızartma"
+    ],
+    "Salçalı Bulgur Pilavı",
+    [
+     "Ayran",
+     "Meyve Suyu",
+     "Portakal"
+    ]
+   ]
+  },
+  "2027-01-04": {
+   "breakfast": [
+    "Peynirli Omlet",
+    "Mevsim Sebzeleri Söğüş",
+    "Dere Otlu Poğaça",
+    "Beyaz Peynir"
+   ],
+   "dinner": [
+    [
+     "Tavuk Çorbası",
+     "Mısır Çorbası"
+    ],
+    [
+     "Etsiz Nohut Yemeği",
+     "Ratatuy Yemeği"
+    ],
+    "Tel Şehriyeli Pirinç Pilavı",
+    [
+     "Turşu",
+     "Haşhaşlı Revani"
+    ]
+   ]
+  },
+  "2027-01-05": {
+   "breakfast": [
+    "Haşlanmış Yumurta",
+    "Patates Kızartması",
+    "Pankek",
+    "Kaşar Peynir"
+   ],
+   "dinner": [
+    [
+     "Süzme Mercimek Çorbası",
+     "Domates Çorbası"
+    ],
+    [
+     "Çıtır Tavuk",
+     "Karışık Sebze Dolma + Yoğurt"
+    ],
+    "Fırın Makarna",
+    "Kısır"
+   ]
+  }
+ }
+}

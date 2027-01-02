@@ -1,0 +1,116 @@
+{
+ "city": "bolu",
+ "month": "2027-01",
+ "updated": "2027-01-02",
+ "days": {
+  "2027-01-01": {
+   "breakfast": [
+    "Haşlanmış Yumurta",
+    "Mevsim Sebzeleri Söğüş",
+    "Simit",
+    "Kaşar Peynir"
+   ],
+   "dinner": [
+    [
+     "Ezogelin Çorba",
+     "Mısır Çorba"
+    ],
+    [
+     "Pepper Steak",
+     "Ispanak-Patates Graten"
+    ],
+    "Salçalı Bulgur Pilavı",
+    "Tarator"
+   ]
+  },
+  "2027-01-02": {
+   "breakfast": [
+    "Sade Omlet",
+    "Karışık Kızartma",
+    [
+     "Zeytinli",
+     "Peynirli Açma"
+    ],
+    "Beyaz Peynir"
+   ],
+   "dinner": [
+    [
+     "Domates Çorba",
+     "Mantar Çorba"
+    ],
+    [
+     "Ekşili Köfte",
+     "Kapuska"
+    ],
+    "Erişte",
+    "Akdeniz Salata"
+   ]
+  },
+  "2027-01-03": {
+   "breakfast": [
+    "Haşlanmış Yumurta",
+    "Patates Salatası",
+    "Çikolatalı Milföy Börek",
+    "Yöresel Peynir"
+   ],
+   "dinner": [
+    [
+     "Mercimek Çorba",
+     "Köylü Çorba"
+    ],
+    [
+     "Fırın Baget",
+     "Karnabahar Pane"
+    ],
+    "Şehriyeli Pirinç Pilavı",
+    [
+     "Yoğurt",
+     "Portakal"
+    ]
+   ]
+  },
+  "2027-01-04": {
+   "breakfast": [
+    "Peynirli Omlet",
+    "Mevsim Sebzeleri Söğüş",
+    "Dere Otlu Poğaça",
+    "Beyaz Peynir"
+   ],
+   "dinner": [
+    [
+     "Ezogelin Çorba",
+     "Düğün Çorba"
+    ],
+    [
+     "Kurufasulye Yemeği",
+     "Sebze Dizme"
+    ],
+    "Sade Pirinç Pilavı",
+    [
+     "Turşu",
+     "Tulumba Tatlısı"
+    ]
+   ]
+  },
+  "2027-01-05": {
+   "breakfast": [
+    "Haşlanmış Yumurta",
+    "Patates Kızartması",
+    "Pankek",
+    "Kaşar Peynir"
+   ],
+   "dinner": [
+    [
+     "Tarhana Çorba",
+     "Anadolu Çorba"
+    ],
+    [
+     "Köri Soslu Tavuk",
+     "Biber Dolma"
+    ],
+    "Salçalı Makarna",
+    "Çoban Salata"
+   ]
+  }
+ }
+}

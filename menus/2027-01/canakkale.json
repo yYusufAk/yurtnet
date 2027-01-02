@@ -1,0 +1,116 @@
+{
+ "city": "canakkale",
+ "month": "2027-01",
+ "updated": "2027-01-02",
+ "days": {
+  "2027-01-01": {
+   "breakfast": [
+    "Haşlanmış Yumurta",
+    "Simit + Sürülebilir Çikolata",
+    "Kaşar Peyniri",
+    "Mevsim Sebzeleri Söğüş"
+   ],
+   "dinner": [
+    [
+     "Mercimek Çorbası",
+     "Kaşarlı Domates Çorbası"
+    ],
+    [
+     "Izgara Tavuk",
+     "Barbunya Yemeği"
+    ],
+    "Pirinç Pilavı",
+    "Havuç Tarator"
+   ]
+  },
+  "2027-01-02": {
+   "breakfast": [
+    "Sade Omlet",
+    "Patates Kroket",
+    [
+     "Zeytinli",
+     "Peynirli Açma"
+    ],
+    "Beyaz Peynir"
+   ],
+   "dinner": [
+    [
+     "Terbiyeli Şehriye Çorbası",
+     "Mahluta Çorbası"
+    ],
+    [
+     "Çiftlik Köfte",
+     "Karışık Kızartma + Yoğurt"
+    ],
+    "Spagetti Napoliten",
+    "Magnolya"
+   ]
+  },
+  "2027-01-03": {
+   "breakfast": [
+    "Haşlanmış Yumurta",
+    "Sosisli Milföy Börek",
+    "Ezine Peyniri",
+    "Patates Salatası"
+   ],
+   "dinner": [
+    [
+     "Çeşmi Nigar Çorbası",
+     "Şafak Çorbası"
+    ],
+    [
+     "Köri Soslu Tavuk",
+     "Bezelye Yemeği"
+    ],
+    "Bulgur Pilavı",
+    [
+     "Cacık",
+     "Portakal"
+    ]
+   ]
+  },
+  "2027-01-04": {
+   "breakfast": [
+    "Peynirli Omlet",
+    "Dere Otlu Poğaça",
+    "Beyaz Peynir",
+    "Mevsim Sebzeleri Söğüş"
+   ],
+   "dinner": [
+    [
+     "Düğün Çorbası",
+     "Ezogelin Çorbası"
+    ],
+    [
+     "Kuru Fasulye",
+     "Karnabahar Kızartması + Yoğurt"
+    ],
+    "Şehriyeli Pirinç Pilavı",
+    [
+     "Turşu",
+     "Fındıklı Şekerpare"
+    ]
+   ]
+  },
+  "2027-01-05": {
+   "breakfast": [
+    "Haşlanmış Yumurta",
+    "Patates Kızartması",
+    "Kaşar Peyniri",
+    "Simit + Bal + Tereyağ"
+   ],
+   "dinner": [
+    [
+     "Tarhana Çorbası",
+     "Havuç Çorbası"
+    ],
+    [
+     "Lavaşta Tavuk Tantuni",
+     "Pırasa Yemeği"
+    ],
+    "Makarna",
+    "Ayran"
+   ]
+  }
+ }
+}

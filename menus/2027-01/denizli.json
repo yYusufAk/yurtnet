@@ -1,0 +1,47 @@
+{
+ "city": "denizli",
+ "month": "2027-01",
+ "updated": "2027-01-02",
+ "days": {
+  "2027-01-01": {
+   "breakfast": [
+    "Haşlanmış Yumurta",
+    "Mevsim Sebzeleri Söğüş",
+    "Simit + Acuka",
+    "Kaşar Peynir"
+   ]
+  },
+  "2027-01-02": {
+   "breakfast": [
+    "Sade Omlet",
+    "Karışık Kızartma",
+    "Zeytinli ve Peynirli Açma Çeşitleri",
+    "Beyaz Peynir"
+   ]
+  },
+  "2027-01-03": {
+   "breakfast": [
+    "Açık Büfe",
+    "Açık Büfe",
+    "Açık Büfe",
+    "Açık Büfe"
+   ]
+  },
+  "2027-01-04": {
+   "breakfast": [
+    "Peynirli Omlet",
+    "Mevsim Sebzeleri Söğüş",
+    "Dere Otlu Poğaça",
+    "Beyaz Peynir"
+   ]
+  },
+  "2027-01-05": {
+   "breakfast": [
+    "Haşlanmış Yumurta",
+    "Patates Hoplatma",
+    "Pankek",
+    "Kaşar Peynir"
+   ]
+  }
+ }
+}

@@ -1,0 +1,119 @@
+{
+ "city": "yozgat",
+ "month": "2027-01",
+ "updated": "2027-01-02",
+ "days": {
+  "2027-01-01": {
+   "breakfast": [
+    "Haşlanmış Yumurta",
+    "Mevsim Sebzeleri Söğüş",
+    "Simit + Sürülebilir Çikolata",
+    "Kaşar Peyniri"
+   ],
+   "dinner": [
+    [
+     "Mercimek",
+     "Kremalı Sebze Çorba"
+    ],
+    [
+     "Sebzeli Fırın Tavuk",
+     "Nohut Yemeği"
+    ],
+    "Ş. Pirinç Pilavı",
+    "Tarator"
+   ]
+  },
+  "2027-01-02": {
+   "breakfast": [
+    "Sade Omlet",
+    "Karışık Kızartma",
+    [
+     "Zeytinli",
+     "Peynirli Açma"
+    ],
+    "Beyaz Peynir"
+   ],
+   "dinner": [
+    [
+     "Yayla",
+     "Şehriye Çorba"
+    ],
+    [
+     "Hasanpaşa Köfte",
+     "Karnabahar Kzt."
+    ],
+    "Salçalı Makarna",
+    "Karışık Salata"
+   ]
+  },
+  "2027-01-03": {
+   "breakfast": [
+    "Haşlanmış Yumurta",
+    "Patates Salatası",
+    "Milföy Börek",
+    "Yöresel Peynir"
+   ],
+   "dinner": [
+    [
+     "Ezogelin",
+     "Tutmaç Çorba"
+    ],
+    [
+     "Tavuk Şiş - Köz Sebze",
+     "Taze Fasulye"
+    ],
+    "Domatesli Bulgur Pilavı",
+    [
+     "Yoğurt",
+     "Portakal"
+    ]
+   ]
+  },
+  "2027-01-04": {
+   "breakfast": [
+    "Peynirli Omlet",
+    "Mevsim Sebzeleri Söğüş",
+    "Dereotlu Poğaça",
+    "Beyaz Peynir"
+   ],
+   "dinner": [
+    [
+     "Arabaşı",
+     "Tarhana Çorba"
+    ],
+    [
+     "Kuru Fasulye",
+     "İmambayıldı"
+    ],
+    "Pirinç Pilavı",
+    [
+     "Turşu",
+     "Şekerpare"
+    ]
+   ]
+  },
+  "2027-01-05": {
+   "breakfast": [
+    "Haşlanmış Yumurta",
+    "Patates Kızartması",
+    [
+     "Pankek + Bal + Tereyağ",
+     "Portakal"
+    ],
+    "Kaşar Peyniri"
+   ],
+   "dinner": [
+    [
+     "Mercimek",
+     "Toyga Çorba"
+    ],
+    [
+     "Tavuk Çökertme",
+     "Karışık Dolma"
+    ],
+    "Salçalı Makarna",
+    "Çoban Salata"
+   ]
+  }
+ }
+}
