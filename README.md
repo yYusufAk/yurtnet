@@ -180,7 +180,6 @@ Hayır, şimdilik yalnızca Android.
 | `connectivitycheck.gstatic.com` | "İnternet var mı?" kontrolü |
 | `speed.cloudflare.com` | Hız testi, sadece sen başlatınca |
 | `github.com` ve GitHub'ın dosya adresleri | Yeni sürüm var mı diye bakmak, APK ve yemek menüsü indirmek |
-| Yemek menüsü sitesi | Seçtiğin ilin bugünkü ve yarınki menü sayfaları, tüm seçenekleriyle. Üç saatte en fazla 4 sayfa. Seçtiğin il dışında hiçbir bilgi gitmez |
 
 Konum, rehber, kamera, mikrofon ya da depolama izni **istemez**.
 
@@ -204,7 +203,7 @@ export ANDROID_HOME=/yol/android-sdk
 
 İmzalı release için `app/keystore.properties.example` dosyasını `app/keystore.properties` olarak kopyalayıp doldur. Dosya yoksa `:app:assembleRelease` imzasız APK üretir.
 
-Menü betiği (`scripts/fetch_menus.py`) kaynak adreslerini `MENU_SOURCE_1` ve `MENU_SOURCE_2` ortam değişkenlerinden okur (yerelde git'e girmeyen `scripts/sources.local`, GitHub Actions'ta repository secret). Uygulamayı derlemek için gerekmez.
+Menü betiği (`scripts/fetch_menus.py`) kaynak adresini `MENU_SOURCE` ortam değişkeninden okur (yerelde git'e girmeyen `scripts/sources.local`, GitHub Actions'ta repository secret). Uygulamayı derlemek için gerekmez.
 
 Fork'ta `UpdateChecker.kt` içindeki `REPO` sabitini kendi deponla değiştir; yoksa güncelleyici buraya bakar.
 

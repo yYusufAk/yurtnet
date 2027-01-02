@@ -1,31 +1,26 @@
 #!/usr/bin/env python3
-"""Updates the KYK dorm menus in <dir> (default: menus), from two unofficial websites.
+"""Updates the KYK dorm menus in <dir> (default: menus) from an unofficial website.
 
 Usage: python scripts/fetch_menus.py [dir] [--cities ankara,samsun]
 
-The two addresses are not kept in the repository. They come from the environment variables MENU_SOURCE_1 and
-MENU_SOURCE_2 (repository secrets in GitHub Actions), or for a local run from scripts/sources.local (git-ignored),
-one `NAME=https://host` per line.
+The address is not kept in the repository. It comes from the environment variable MENU_SOURCE (a repository secret in
+GitHub Actions), or for a local run from scripts/sources.local (git-ignored), as `MENU_SOURCE=https://host`.
 
-- Source 2 is the one we trust. Its archive page (one request per city and month) gives every published day with
-  the first choice of each item. A city is read again and again, because the site corrects days shortly before them.
-  A stored day that still has the same first choices is kept; any other is replaced. The site refuses robots on its
-  day pages, the only place there with the other choices ("Düğün Çorba / Mahluta Çorba"), so they are not asked.
-- Source 1 has the whole month with all choices on one page per city, for the cities in ALT_CITIES, but its menus
-  are often wrong. It is only used for the other choices: a day of source 2 whose first choices are the same on
-  source 1 takes the day from source 1.
+Each province has two pages, breakfast and dinner, with every published day of this month and the last one and all
+choices of an item ("Düğün Çorba / Mahluta Çorba"). The site answers 429 after about ten requests, and that ends the
+run: the workflow runs several times a day, checked.json remembers when each province was last read, and a run takes
+the ones not read for the longest time and none twice a day. So every province comes around in about two days.
+listed.json keeps which provinces the site has, as linked from its own pages.
 
-Source 2 answers 429 or 403 after a dozen or two requests and waiting half an hour does not help, so a 429 ends the run.
-The workflow runs several times a day; checked.json remembers when each city was last read, and a run takes the
-ones not read for the longest time and none twice a day. listed.json keeps which city has which month on source 2
-(from its sitemap, read once a day), so that no request goes to a month that is not published.
-A file is rewritten only when its days changed. A city that could not be read keeps its old file, and a
-file with "manual": true (a menu contributed by hand) is never touched.
+A source has once started to send made-up menus. Days that are over do not change, so when most of the stored past
+days of a province are different on the page, nothing of that page is kept and the run ends with an error.
+
+A file is rewritten only when its days changed. A province that could not be read keeps its old file, and a file with
+"manual": true (a menu contributed by hand) is never touched.
 """
 
 import argparse
 import datetime
-import html
 import json
 import os
 import re
@@ -36,42 +31,36 @@ import urllib.parse
 import urllib.request
 from pathlib import Path
 
-
-
-def source(name: str) -> str:
-    value = os.environ.get(name, "")
-    local = Path(__file__).with_name("sources.local")
-    if not value and local.exists():
-        for line in local.read_text(encoding="utf-8").splitlines():
-            key, _, rest = line.partition("=")
-            if key.strip() == name:
-                value = rest.strip()
-    if not value.startswith("https://"):
-        sys.exit(f"{name} is not set (environment or scripts/sources.local)")
-    value = value.rstrip("/")
-    if os.environ.get("GITHUB_ACTIONS"):
-        print(f"::add-mask::{value}")
-        print(f"::add-mask::{urllib.parse.urlsplit(value).hostname}")
-    return value
-
-
-FIRST = SECOND = ""  # set in main()
-MONTHS = "ocak subat mart nisan mayis haziran temmuz agustos eylul ekim kasim aralik".split()
 CITIES = set("""adana adiyaman afyonkarahisar agri aksaray amasya ankara antalya ardahan artvin aydin balikesir bartin
 batman bayburt bilecik bingol bitlis bolu burdur bursa canakkale cankiri corum denizli diyarbakir duzce edirne elazig
 erzincan erzurum eskisehir gaziantep giresun gumushane hakkari hatay igdir isparta istanbul izmir kahramanmaras karabuk
 karaman kars kastamonu kayseri kilis kirikkale kirklareli kirsehir kocaeli konya kutahya malatya manisa mardin mersin
 mugla mus nevsehir nigde ordu osmaniye rize sakarya samsun sanliurfa siirt sinop sivas sirnak tekirdag tokat trabzon
 tunceli usak van yalova yozgat zonguldak""".split())
-ALT_CITIES = set("""ankara antalya balikesir bolu burdur bursa canakkale denizli diyarbakir duzce
-edirne erzincan erzurum eskisehir gaziantep isparta istanbul izmir kahramanmaras karabuk karaman kayseri kirklareli konya
-kutahya malatya mersin mugla nevsehir nigde rize sakarya siirt sivas tokat trabzon usak yozgat""".split())
-MEALS = (("breakfast", "kahvalti"), ("dinner", "aksam"))
+MEALS = (("breakfast", "kahvalti", 0), ("dinner", "aksam", 1))
 DELAY = float(os.environ.get("MENU_DELAY") or 4)  # seconds between two requests
+MIN_PAST_MEALS = 4  # fewer stored past meals than this say nothing about a page
 
 
 class RateLimited(Exception):
     pass
+
+
+def read_source() -> str:
+    value = os.environ.get("MENU_SOURCE", "")
+    local = Path(__file__).with_name("sources.local")
+    if not value and local.exists():
+        for line in local.read_text(encoding="utf-8").splitlines():
+            key, _, rest = line.partition("=")
+            if key.strip() == "MENU_SOURCE":
+                value = rest.strip()
+    if not value.startswith("https://"):
+        sys.exit("MENU_SOURCE is not set (environment or scripts/sources.local)")
+    value = value.rstrip("/")
+    if os.environ.get("GITHUB_ACTIONS"):
+        print(f"::add-mask::{value}")
+        print(f"::add-mask::{urllib.parse.urlsplit(value).hostname}")
+    return value
 
 
 def get(url: str, delay: float = DELAY) -> str:
@@ -86,193 +75,99 @@ def get(url: str, delay: float = DELAY) -> str:
         raise
 
 
-def month_number(name: str) -> int:
-    folded = name.replace("I", "ı").replace("İ", "i").lower().translate(str.maketrans("çğıöşü", "cgiosu"))
-    return MONTHS.index(folded) + 1
-
-
-def parse_net(page: str) -> dict:
-    """{"2026-12": {"2026-12-16": {"breakfast": [...], "dinner": [...], "full": True}}} from a city page of source 1."""
-    months = {}
-    for section in re.split(r'<section class="kyk-day-box', page)[1:]:
-        label = re.search(r'aria-label="(\d{1,2}) (\S+) (\d{4})', section)
-        if not label:
-            continue
-        try:
-            date = datetime.date(int(label.group(3)), month_number(label.group(2)), int(label.group(1)))
-        except ValueError:
-            continue
-        day = {}
-        for key, slug in MEALS:
-            found = re.search(rf'data-meal="{slug}".*?<ul class="kyk-dishes">(.*?)</ul>', section, flags=re.S)
-            if not found:
-                continue
-            meal = []
-            for li in re.findall(r"<li[^>]*>(.*?)</li>", found.group(1), flags=re.S):
-                text = html.unescape(re.sub(r"<[^>]+>", "", li))
-                # "A/B" is a choice, "1/4 Ekmek" is not.
-                choices = [re.sub(r"\s+", " ", c).strip() for c in re.split(r"(?<!\d)\s*/\s*(?!\d)", text)]
-                choices = [c for c in choices if c]
-                if choices:
-                    meal.append(choices[0] if len(choices) == 1 else choices)
-            if meal:
-                day[key] = meal
-        if day:
-            day["full"] = True
-            months.setdefault(f"{date:%Y-%m}", {})[date.isoformat()] = day
-    return months
-
-
-def parse_archive(page: str, month: str) -> dict:
+def parse_page(page: str, city: str, meal_type: int) -> dict:
+    """{"2027-01-02": ["Omlet", ["Zeytinli", "Peynirli Açma"]]} from a page; ValueError if it is not that page."""
+    chunks = re.findall(r'self\.__next_f\.push\(\[1,("(?:[^"\\]|\\.)*")\]\)', page, flags=re.S)
+    data = "".join(json.loads(chunk) for chunk in chunks)
+    if f'"initialCitySlug":"{city}","initialMealType":{meal_type},' not in data:
+        raise ValueError("not the page that was asked for")
+    start = data.index('"initialMenus":') + len('"initialMenus":')
     days = {}
-    # Each day is a card that starts with its "?date=" link and holds two lists: breakfast, then dinner.
-    parts = re.split(r'href="/[a-z]+\?date=(\d{4}-\d{2}-\d{2})"', page)
-    for date, body in zip(parts[1::2], parts[2::2]):
-        lists = re.findall(r"<ul[^>]*>(.*?)</ul>", body, flags=re.S)
-        if len(lists) < 2 or not date.startswith(month + "-") or date in days:
+    for menu in json.JSONDecoder().raw_decode(data[start:])[0]:
+        date = str(menu.get("date", ""))[:10]
+        if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", date) or menu.get("mealType") != meal_type:
             continue
-        day = {}
-        for (key, _), ul in zip(MEALS, lists):
-            items = re.findall(r"<li[^>]*>(.*?)</li>", ul, flags=re.S)
-            items = [html.unescape(re.sub(r"<[^>]+>", "", i)).strip() for i in items]
-            items = [i for i in items if i]
-            if items:
-                day[key] = items
-        if day:
-            days[date] = day
+        items = []
+        for key in ("first", "second", "third", "fourth"):
+            choices = [re.sub(r"\s+", " ", c).strip() for c in (menu.get(key) or "").split(" / ")]
+            choices = [c for c in choices if c]
+            if choices:
+                items.append(choices[0] if len(choices) == 1 else choices)
+        if items:
+            days[date] = items
     return days
 
 
-def first_choices(day: dict) -> dict:
-    """The day as the archive page shows it, in a form where spelling details do not count as a change."""
-    return {
-        key: [re.sub(r"\W", "", (item[0] if isinstance(item, list) else item).lower()) for item in day.get(key, [])]
-        for key, _ in MEALS
-    }
+def linked_cities(page: str) -> set:
+    return set(re.findall(r'href="/([a-z]+)/(?:aksam|kahvalti)"', page)) & CITIES
 
 
-def merge_archive(days: dict, found: dict, today: datetime.date) -> dict:
-    """Stored days updated from an archive page: a day whose menu changed is replaced, the rest stay as they are.
-    A coming day the page does not have is dropped: it can only be from source 1, which is often wrong."""
-    days = {date: day for date, day in days.items() if date in found or date < today.isoformat()}
-    changed = {
-        date: day
+def first_choices(items: list) -> list:
+    """A meal in a form where spelling details and the other choices do not count as a change."""
+    return [re.sub(r"\W", "", (i[0] if isinstance(i, list) else i).lower()) for i in items]
+
+
+def looks_made_up(stored: dict, found: dict, today: datetime.date) -> bool:
+    """True when most meals of the days that are over differ from what was stored."""
+    pairs = [
+        (stored[date][key], day[key])
         for date, day in found.items()
-        if first_choices(day) != first_choices(days.get(date, {})) or (day.get("full") and day != days.get(date))
-    }
-    return {**days, **changed}
+        if date < today.isoformat() and date in stored
+        for key, _, _ in MEALS
+        if key in day and key in stored[date]
+    ]
+    same = sum(first_choices(a) == first_choices(b) for a, b in pairs)
+    return len(pairs) >= MIN_PAST_MEALS and same * 2 < len(pairs)
 
 
-def listed_months(page: str, host: str) -> dict:
-    """{"samsun": ["2026-12", ...]} from the sitemap of source 2."""
-    months = {}
-    for city, name, year in re.findall(re.escape(host) + r"/([a-z]+)/arsiv/([a-z]+)-(\d{4})", page):
-        if city in CITIES and name in MONTHS:
-            months.setdefault(city, set()).add(f"{year}-{MONTHS.index(name) + 1:02d}")
-    return {city: sorted(found) for city, found in sorted(months.items())}
+def read_json(path: Path, default):
+    return json.loads(path.read_text(encoding="utf-8")) if path.exists() else default
 
 
-def read_listed(root: Path, today: datetime.date) -> dict:
-    """The cached listing, or the sitemap again when the cache is not from today."""
-    path = root / "listed.json"
-    cached = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
-    if cached.get("read") == today.isoformat():
-        return cached["months"]
-    months = listed_months(get(SECOND + "/sitemap.xml"), urllib.parse.urlsplit(SECOND).hostname)
-    if not months:
-        raise ValueError("the sitemap lists no city")
-    data = {"read": today.isoformat(), "months": months}
-    path.write_text(json.dumps(data, indent=1) + "\n", encoding="utf-8", newline="\n")
-    return months
-
-
-def months_to_read(listed: list, today: datetime.date) -> list:
-    """This month and the next, as far as they are published."""
-    this = f"{today:%Y-%m}"
-    following = f"{(today.replace(day=1) + datetime.timedelta(days=32)):%Y-%m}"
-    return [m for m in (this, following) if m in listed]
-
-
-def read_checked(root: Path) -> dict:
-    path = root / "checked.json"
-    return json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
-
-
-def mark_checked(root: Path, city: str, today: datetime.date) -> None:
-    checked = {**read_checked(root), city: today.isoformat()}
-    (root / "checked.json").write_text(json.dumps(checked, indent=1, sort_keys=True) + "\n", encoding="utf-8", newline="\n")
-
-
-def read_days(path: Path) -> dict:
-    return json.loads(path.read_text(encoding="utf-8"))["days"] if path.exists() else {}
-
-
-def is_manual(path: Path) -> bool:
-    return path.exists() and json.loads(path.read_text(encoding="utf-8")).get("manual") is True
+def write_json(path: Path, data) -> None:
+    path.write_text(json.dumps(data, indent=1, sort_keys=True) + "\n", encoding="utf-8", newline="\n")
 
 
 def write_month(root: Path, city: str, month: str, days: dict, today: datetime.date) -> None:
     path = root / month / f"{city}.json"
-    if is_manual(path) or days == read_days(path):
+    old = read_json(path, {})
+    if old.get("manual") is True or days == old.get("days"):
         return
-    menu = {
-        "city": city,
-        "month": month,
-        "updated": today.isoformat(),
-        "days": dict(sorted(days.items())),
-    }
+    menu = {"city": city, "month": month, "updated": today.isoformat(), "days": dict(sorted(days.items()))}
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(menu, ensure_ascii=False, indent=1) + "\n", encoding="utf-8", newline="\n")
     index_path = root / "index.json"
-    index = json.loads(index_path.read_text(encoding="utf-8")) if index_path.exists() else {"cities": {}}
+    index = read_json(index_path, {"cities": {}})
     index["cities"][city] = sorted(set(index["cities"].get(city, [])) | {month})
     index_path.write_text(json.dumps(index, sort_keys=True) + "\n", encoding="utf-8", newline="\n")
 
 
-def alternatives(city: str) -> dict:
-    """{"2026-12-16": day} from source 1, or nothing if the city is not there or the page cannot be read."""
-    if city not in ALT_CITIES:
-        return {}
-    try:
-        months = parse_net(get(f"{FIRST}/{city}/", delay=1))
-    except (OSError, ValueError, RateLimited):
-        return {}
-    return {date: day for found in months.values() for date, day in found.items()}
-
-
-def with_alternatives(found: dict, other: dict) -> dict:
-    """The days of source 2, each taken from source 1 when its first choices are the same there."""
-    return {
-        date: other[date] if date in other and first_choices(other[date]) == first_choices(day) else day
-        for date, day in found.items()
-    }
-
-
-def archives(root: Path, cities: list, listed: dict, today: datetime.date) -> None:
-    for number, city in enumerate(cities, 1):
-        parts = []
-        failed = False
-        other = None
-        for month in months_to_read(listed.get(city, []), today):
-            year, number_of_month = map(int, month.split("-"))
-            try:
-                found = parse_archive(get(f"{SECOND}/{city}/arsiv/{MONTHS[number_of_month - 1]}-{year}"), month)
-            except (OSError, ValueError) as error:
-                if getattr(error, "code", None) != 404:
-                    failed = True
-                    parts.append(f"{month}: error ({error})")
-                continue
-            if found:
-                if other is None:
-                    other = alternatives(city)
-                found = with_alternatives(found, other)
-                days = merge_archive(read_days(root / month / f"{city}.json"), found, today)
-                write_month(root, city, month, days, today)
-                choices = sum(1 for d in found.values() if d.get("full"))
-                parts.append(f"{month}: {len(days)} days, {choices} with all choices")
-        if not failed:
-            mark_checked(root, city, today)
-        print(f"[source 2: {number}/{len(cities)}] {city}: {'; '.join(parts) or 'nothing published'}", flush=True)
+def update_city(root: Path, source: str, city: str, today: datetime.date) -> str:
+    """Reads both pages of [city] and stores this month and the next; returns a line for the log."""
+    found = {}
+    for key, slug, meal_type in MEALS:
+        page = get(f"{source}/{city}/{slug}")
+        for date, items in parse_page(page, city, meal_type).items():
+            found.setdefault(date, {})[key] = items
+        linked = linked_cities(page)
+        if linked:
+            write_json(root / "listed.json", sorted(linked | {city}))
+    months = sorted({date[:7] for date in found})
+    files = {m: read_json(root / m / f"{city}.json", {}) for m in months}
+    stored = {date: day for f in files.values() if not f.get("manual") for date, day in f.get("days", {}).items()}
+    if looks_made_up(stored, found, today):
+        raise ValueError("the days that are over have changed, so this is not the real menu; nothing kept")
+    parts = []
+    for month in months:
+        if month < f"{today:%Y-%m}":
+            continue
+        days = dict(files[month].get("days", {}))
+        for date, day in found.items():
+            if date.startswith(month):
+                days[date] = {**days.get(date, {}), **day}
+        write_month(root, city, month, days, today)
+        parts.append(f"{month}: {len(days)} days")
+    return ", ".join(parts) or "nothing published"
 
 
 def main() -> None:
@@ -281,27 +176,31 @@ def main() -> None:
     parser.add_argument("--cities", default="")
     args = parser.parse_args()
 
-    global FIRST, SECOND
-    FIRST, SECOND = source("MENU_SOURCE_1"), source("MENU_SOURCE_2")
-
+    source = read_source()
     today = datetime.datetime.now(datetime.timezone(datetime.timedelta(hours=3))).date()
-    wanted = {c.strip() for c in args.cities.split(",") if c.strip()} or CITIES
+    checked = read_json(args.dir / "checked.json", {})
+    wanted = {c.strip() for c in args.cities.split(",") if c.strip()} & CITIES
+    cities = sorted(
+        wanted or {c for c in read_json(args.dir / "listed.json", sorted(CITIES)) if checked.get(c, "") < today.isoformat()},
+        key=lambda c: (checked.get(c, ""), c),
+    )
+    print(f"{len(cities)} provinces to read", flush=True)
     failed = []
-
-    checked = read_checked(args.dir)
-    try:
-        listed = read_listed(args.dir, today)
-        cities = sorted(
-            (c for c in set(listed) & wanted if args.cities or checked.get(c, "") < today.isoformat()),
-            key=lambda c: (checked.get(c, ""), c),
-        )
-        print(f"source 2: {len(cities)} of {len(listed)} cities not read today", flush=True)
-        archives(args.dir, cities, listed, today)
-    except RateLimited:
-        print("source 2 answers 429/403; the rest comes with the next run", flush=True)
-    except (OSError, ValueError) as error:
-        failed.append(f"source 2: {error}")
-
+    for number, city in enumerate(cities, 1):
+        try:
+            result = update_city(args.dir, source, city, today)
+        except RateLimited:
+            print("the site answers 429/403; the rest comes with the next run", flush=True)
+            break
+        except (OSError, ValueError) as error:
+            result = f"error ({error})"
+            failed.append(f"{city}: {error}")
+        checked[city] = today.isoformat()  # also after an error, so that one bad page does not hold up the rest
+        write_json(args.dir / "checked.json", checked)
+        print(f"[{number}/{len(cities)}] {city}: {result}", flush=True)
+        if len(failed) >= 3:
+            failed.append("stopped after three errors")
+            break
     if failed:
         sys.exit("\n".join(failed))
 

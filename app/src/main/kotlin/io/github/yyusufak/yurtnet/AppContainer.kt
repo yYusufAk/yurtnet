@@ -31,7 +31,6 @@ import io.github.yyusufak.yurtnet.update.PrefsUpdateMemory
 import io.github.yyusufak.yurtnet.update.UpdateChecker
 import kotlinx.coroutines.flow.map
 import java.time.LocalDateTime
-import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import io.github.yyusufak.yurtnet.menu.MenuRepository
 import java.time.YearMonth
 import java.time.ZoneId
@@ -139,7 +138,6 @@ class AppContainer(context: Context) {
             http = PortalClient.defaultHttp(),
             memory = menuSettings,
             now = { LocalDateTime.now(ZoneId.systemDefault()) },
-            site = BuildConfig.MENU_SITE.takeIf { it.isNotEmpty() }?.toHttpUrlOrNull(),
         )
     }
 

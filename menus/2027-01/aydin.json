@@ -1,0 +1,113 @@
+{
+ "city": "aydin",
+ "month": "2027-01",
+ "updated": "2027-01-02",
+ "days": {
+  "2027-01-01": {
+   "breakfast": [
+    "Haşlanmış Yumurta",
+    "Mevsim Sebzeleri Söğüş",
+    "Simit + Sürülebilir Çikolata",
+    "Kaşar Peynir"
+   ],
+   "dinner": [
+    [
+     "Ezogelin",
+     "Kremalı Mantar Çorba"
+    ],
+    [
+     "Tavuk Şiş",
+     "Patates Yemeği"
+    ],
+    "Salçalı Bulgur Pilavı",
+    "Haydari"
+   ]
+  },
+  "2027-01-02": {
+   "breakfast": [
+    "Sade Omlet",
+    "Karışık Kızartma",
+    [
+     "Zeytinli",
+     "Peynirli Açma"
+    ],
+    "Beyaz Peynir"
+   ],
+   "dinner": [
+    [
+     "Domates",
+     "Tavuk Suyu Çorba"
+    ],
+    [
+     "İzmir Köfte",
+     "Karışık Dolma + Yoğurt"
+    ],
+    "Soslu Makarna",
+    "Karışık Salata"
+   ]
+  },
+  "2027-01-03": {
+   "breakfast": [
+    "Haşlanmış Yumurta",
+    "Patates Salatası",
+    "Çikolatalı Milföy",
+    "Çeçil Peynir"
+   ],
+   "dinner": [
+    [
+     "Mercimek",
+     "Toyga Çorba"
+    ],
+    [
+     "Tavuk Sote",
+     "Sebze Sote"
+    ],
+    "Salçalı Bulgur Pilavı",
+    [
+     "Yoğurt",
+     "Portakal"
+    ]
+   ]
+  },
+  "2027-01-04": {
+   "breakfast": [
+    "Peynirli Omlet",
+    "Mevsim Sebzeleri Söğüş",
+    "Dere Otlu Poğaça",
+    "Beyaz Peynir"
+   ],
+   "dinner": [
+    [
+     "Tarhana",
+     "Düğün Çorba"
+    ],
+    [
+     "Şinitzel",
+     "Sebze Graten"
+    ],
+    "Fırın Makarna",
+    "Aşure"
+   ]
+  },
+  "2027-01-05": {
+   "breakfast": [
+    "Haşlanmış Yumurta",
+    "Patates Kızartması",
+    "Pankek",
+    "Kaşar Peynir"
+   ],
+   "dinner": [
+    [
+     "Ezogelin",
+     "Havuç Çorba"
+    ],
+    [
+     "Tavuk Tantuni + Lavaş",
+     "Lahana Sarma"
+    ],
+    "Spagetti Napoliten",
+    "Çoban Salata"
+   ]
+  }
+ }
+}

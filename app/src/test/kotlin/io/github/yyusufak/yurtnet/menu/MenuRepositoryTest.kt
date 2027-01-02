@@ -19,8 +19,6 @@ import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
-import okhttp3.mockwebserver.Dispatcher
-import okhttp3.mockwebserver.RecordedRequest
 
 class MenuRepositoryTest {
     @get:Rule val tmp = TemporaryFolder()
@@ -40,13 +38,12 @@ class MenuRepositoryTest {
 
     @After fun stop() = server.shutdown()
 
-    private fun repo(httpsOnly: Boolean = false, host: String = server.hostName, site: Boolean = false) = MenuRepository(
+    private fun repo(httpsOnly: Boolean = false, host: String = server.hostName) = MenuRepository(
         dir = cacheDir,
         bundled = { bundledFiles[it] },
         http = OkHttpClient(),
         memory = settings,
         now = { day.atTime(hour, 0) },
-        site = if (site) server.url("/site/") else null,
         baseUrl = server.url("/menus/"),
         allowedHost = host,
         httpsOnly = httpsOnly,
@@ -306,77 +303,13 @@ class MenuRepositoryTest {
         assertEquals("2026-12-13T21", MenuRepository.period(day.atTime(23, 59)))
     }
 
-    private fun dayPage(date: String, vararg items: List<String>) =
-        """<button title="$date" aria-pressed="true"></button>""" + items.withIndex().joinToString("") { (i, choices) ->
-            """<p class="x uppercase mb-1.5">${i + 1}. Yemek</p>""" +
-                choices.joinToString("") { """<span class="text-sm text-slate-700 font-medium leading-tight">$it</span>""" }
+    @Test fun menusReadFromTheOldWebsiteAreDeleted() = runTest {
+        val live = File(cacheDir, "live/2026-12/ankara.json").apply {
+            parentFile!!.mkdirs()
+            writeText(menuJson(dinner = "Adana Kebap"))
         }
-
-    /** Answers by path: GitHub as given, the site's day pages from [pages] ("kahvalti?date=2026-12-13" to a body or a code). */
-    private fun serve(github: Map<String, String>, pages: Map<String, Any>) {
-        server.dispatcher = object : Dispatcher() {
-            override fun dispatch(request: RecordedRequest): MockResponse {
-                val path = request.path!!
-                github[path]?.let { return MockResponse().setBody(it) }
-                val page = pages[path.removePrefix("/site/ankara/")] ?: return MockResponse().setResponseCode(404)
-                return if (page is Int) MockResponse().setResponseCode(page) else MockResponse().setBody(page as String)
-            }
-        }
-    }
-
-    @Test fun dayPagesAddEveryChoiceOnTopOfGithub() = runTest {
-        serve(
-            mapOf("/menus/index.json" to indexAnkaraDec, "/menus/2026-12/ankara.json" to menuJson(dinner = "Mercimek Çorbası")),
-            mapOf(
-                "aksam?date=2026-12-13" to dayPage("13 Aralık 2026", listOf("Mercimek Çorbası", "Ezogelin Çorba"), listOf("Pilav")),
-                "kahvalti?date=2026-12-14" to dayPage("14 Aralık 2026", listOf("Omlet")),
-                "aksam?date=2026-12-14" to dayPage("13 Aralık 2026", listOf("Yanlış gün")), // the site fell back to another day
-            ),
-        )
-        val r = repo(site = true)
-        assertTrue(r.refresh("ankara", dec))
-        val menu = r.local("ankara", dec)!!
-        val today = menu.days.getValue(day)
-        assertEquals(listOf("Mercimek Çorbası / Ezogelin Çorba", "Pilav"), today.dinner!!.labels())
-        assertNull(today.breakfast)
-        val tomorrow = menu.days.getValue(day.plusDays(1))
-        assertEquals(listOf("Omlet"), tomorrow.breakfast!!.labels())
-        assertNull(tomorrow.dinner)
-        assertEquals(6, server.requestCount) // index, month file, four day pages
-        val paths = List(6) { server.takeRequest().path }
-        assertTrue("/site/ankara/kahvalti?date=2026-12-13" in paths)
-        // A new instance reads the same files, and the same period asks nobody.
-        val again = repo(site = true)
-        assertEquals(today, again.local("ankara", dec)!!.days.getValue(day))
-        assertFalse(again.refresh("ankara", dec))
-        assertEquals(6, server.requestCount)
-        // Another month asks GitHub only: this instance's first index request, which lists no January.
-        assertFalse(again.refresh("ankara", YearMonth.of(2027, 1)))
-        assertEquals(7, server.requestCount)
-        assertEquals("/menus/index.json", server.takeRequest().path)
-    }
-
-    @Test fun aLimitEndsTheVisitUntilTheNextPeriod() = runTest {
-        serve(mapOf("/menus/index.json" to index()), mapOf("kahvalti?date=2026-12-13" to 429))
-        val r = repo(site = true)
-        assertFalse(r.refresh("ankara", dec))
-        assertEquals(2, server.requestCount) // the index and one day page
-        assertFalse(r.refresh("ankara", dec))
-        assertEquals(2, server.requestCount)
-        hour = 13
-        serve(mapOf("/menus/index.json" to index()), mapOf("kahvalti?date=2026-12-13" to dayPage("13 Aralık 2026", listOf("Omlet"))))
-        assertTrue(r.refresh("ankara", dec))
-        assertEquals(listOf("Omlet"), r.local("ankara", dec)!!.days.getValue(day).breakfast!!.labels())
-    }
-
-    @Test fun liveDaysBeforeYesterdayAreDropped() = runTest {
-        serve(mapOf("/menus/index.json" to index()), mapOf("aksam?date=2026-12-13" to dayPage("13 Aralık 2026", listOf("Pilav"))))
-        val r = repo(site = true)
-        assertTrue(r.refresh("ankara", dec))
-        day = LocalDate.of(2026, 12, 16)
-        serve(mapOf("/menus/index.json" to index()), mapOf("aksam?date=2026-12-16" to dayPage("16 Aralık 2026", listOf("Makarna"))))
-        assertTrue(r.refresh("ankara", dec))
-        val days = r.local("ankara", dec)!!.days
-        assertEquals(setOf(LocalDate.of(2026, 12, 16)), days.keys)
+        bundledFiles["menus/2026-12/ankara.json"] = menuJson(dinner = "Etsiz Nohut")
+        assertEquals(listOf("Etsiz Nohut"), repo().local("ankara", dec)!!.days.getValue(day).dinner!!.labels())
+        assertFalse(live.exists())
     }
 }

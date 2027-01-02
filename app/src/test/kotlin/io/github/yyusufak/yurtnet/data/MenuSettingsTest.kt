@@ -40,12 +40,4 @@ class MenuSettingsTest {
         settings.recordFetch("ankara", dec, "2026-12-14T00", null)
         assertNull(settings.etag("ankara", dec))
     }
-
-    @Test fun liveVisitsArePerCity() = runTest {
-        val settings = MenuSettings(MemoryDataStore())
-        assertNull(settings.lastLive("samsun"))
-        settings.recordLive("samsun", "2026-12-20T12")
-        assertEquals("2026-12-20T12", settings.lastLive("samsun"))
-        assertNull(settings.lastLive("ankara"))
-    }
 }

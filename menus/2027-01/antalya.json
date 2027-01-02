@@ -1,0 +1,114 @@
+{
+ "city": "antalya",
+ "month": "2027-01",
+ "updated": "2027-01-02",
+ "days": {
+  "2027-01-01": {
+   "breakfast": [
+    "Haşlanmış Yumurta",
+    "Çeri Domates + Salatalık",
+    "Simit + Sürülebilir Çikolata",
+    "Kaşar Peynir"
+   ],
+   "dinner": [
+    [
+     "Tarhana Çorba",
+     "Yayla Çorba"
+    ],
+    [
+     "Tavuk Güveç",
+     "Tepsi Mücver"
+    ],
+    "Şehriyeli Pirinç Pilavı",
+    "Haydari"
+   ]
+  },
+  "2027-01-02": {
+   "breakfast": [
+    "Sucuklu Omlet",
+    "Karışık Kızartma",
+    "Zeytinli Açma",
+    "Beyaz Peynir"
+   ],
+   "dinner": [
+    [
+     "Ezogelin Çorba",
+     "Mısır Çorba"
+    ],
+    [
+     "Rosto Köfte",
+     "Kekikli Tavuk Sote",
+     "Pirinçli Ispanak Yemeği"
+    ],
+    "Mantı Makarna + Yoğurt + Sos",
+    "Karışık Salata"
+   ]
+  },
+  "2027-01-03": {
+   "breakfast": [
+    "Haşlanmış Yumurta",
+    "Patates Salatası",
+    "Çikolatalı Milföy Börek",
+    "Kaşar Peyniri"
+   ],
+   "dinner": [
+    [
+     "Mercimek Çorba",
+     "Toyga Çorba"
+    ],
+    [
+     "Tavuk Külbastı + Elma Dilim Patates",
+     "Karışık Kızartma"
+    ],
+    "Şehriyeli Bulgur Pilavı",
+    [
+     "Yoğurt",
+     "Portakal"
+    ]
+   ]
+  },
+  "2027-01-04": {
+   "breakfast": [
+    "Peynirli Omlet",
+    "Çeri Domates + Salatalık",
+    "Dere Otlu Poğaça",
+    "Beyaz Peynir"
+   ],
+   "dinner": [
+    [
+     "Domates Çorba + Kaşar Peyniri",
+     "Tavuk Çorba"
+    ],
+    [
+     "Nohut Yemeği",
+     "Sebze Graten"
+    ],
+    "Şehriyeli Pirinç Pilavı",
+    [
+     "Karışık Turşu",
+     "Kalburabastı"
+    ]
+   ]
+  },
+  "2027-01-05": {
+   "breakfast": [
+    "Haşlanmış Yumurta",
+    "Pankek + Bal + Tereyağ",
+    "Kaşar Peynir",
+    "Muz"
+   ],
+   "dinner": [
+    [
+     "Ezogelin Çorba",
+     "Ayran Aşı Çorba"
+    ],
+    [
+     "Tavuk Elbasan Tava",
+     "Karnabahar Kızartma"
+    ],
+    "Napoliten Soslu Penne",
+    "Karışık Salata"
+   ]
+  }
+ }
+}

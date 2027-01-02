@@ -1,0 +1,84 @@
+{
+ "city": "amasya",
+ "month": "2027-01",
+ "updated": "2027-01-02",
+ "days": {
+  "2027-01-01": {
+   "dinner": [
+    [
+     "Kırmızı Mercimek Çorba",
+     "Kremalı Sebze Çorba"
+    ],
+    [
+     "Tavuk Tandır",
+     "Pırasa Yemeği"
+    ],
+    "Şehriyeli Pirinç Pilavı",
+    "Havuç Tarator"
+   ]
+  },
+  "2027-01-02": {
+   "dinner": [
+    [
+     "Toyga Çorba",
+     "Tarhana Çorba"
+    ],
+    [
+     "İzmir Köfte",
+     "Körili Soslu Tavuk",
+     "Brokoli Yemeği"
+    ],
+    "Spagetti",
+    "Karışık Salata"
+   ]
+  },
+  "2027-01-03": {
+   "dinner": [
+    [
+     "Süzme Mercimek Çorba",
+     "Domates Çorba"
+    ],
+    [
+     "Izgara Tavuk",
+     "Mevsim Türlü"
+    ],
+    "Salçalı Bulgur Pilavı",
+    [
+     "Yoğurt",
+     "Portakal"
+    ]
+   ]
+  },
+  "2027-01-04": {
+   "dinner": [
+    [
+     "Yayla Çorba",
+     "Tavuklu Şehriye Çorba"
+    ],
+    [
+     "Etsiz Kuru Fasulye",
+     "Karışık Kızartma"
+    ],
+    "Pirinç Pilavı",
+    [
+     "Turşu",
+     "Şekerpare"
+    ]
+   ]
+  },
+  "2027-01-05": {
+   "dinner": [
+    [
+     "Ezogelin Çorba",
+     "Mısır Çorba"
+    ],
+    [
+     "Dağ Kekikli Tavuk",
+     "Ispanak Yemeği"
+    ],
+    "Fırın Makarna",
+    "Mevsim Salata"
+   ]
+  }
+ }
+}

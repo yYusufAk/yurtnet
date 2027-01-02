@@ -2,7 +2,7 @@ name: Menüleri güncelle
 
 on:
   schedule:
-    # Üç saatte bir: site bir seferde 10-25 il verip kesiyor, kalanlar sonraki çalışmaya kalır.
+    # Üç saatte bir: site bir seferde birkaç il verip kesiyor, kalanlar sonraki çalışmaya kalır.
     - cron: "17 */3 * * *"
   workflow_dispatch:
     inputs:
@@ -34,8 +34,7 @@ jobs:
         env:
           CITIES: ${{ inputs.cities }}
           MENU_DELAY: ${{ inputs.delay }}
-          MENU_SOURCE_1: ${{ secrets.MENU_SOURCE_1 }}
-          MENU_SOURCE_2: ${{ secrets.MENU_SOURCE_2 }}
+          MENU_SOURCE: ${{ secrets.MENU_SOURCE }}
         run: python -u scripts/fetch_menus.py menus --cities "$CITIES"
       - name: Değişiklik varsa gönder
         if: always()

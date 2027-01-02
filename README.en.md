@@ -180,7 +180,6 @@ No, Android only for now.
 | `connectivitycheck.gstatic.com` | Checking whether there is internet |
 | `speed.cloudflare.com` | Speed test, only when you start it |
 | `github.com` and GitHub's file hosts | Checking for a new version, downloading the APK and the meal menus |
-| The meal menu website | Today's and tomorrow's menu pages of your province, with every choice. At most 4 pages every three hours. Nothing but the province you picked is sent |
 
 It does **not** ask for location, contacts, camera, microphone or storage permissions.
 
@@ -204,7 +203,7 @@ export ANDROID_HOME=/path/to/android-sdk
 
 For a signed release, copy `app/keystore.properties.example` to `app/keystore.properties` and fill it in. Without that file, `:app:assembleRelease` produces an unsigned APK.
 
-The menu script (`scripts/fetch_menus.py`) reads its source addresses from the `MENU_SOURCE_1` and `MENU_SOURCE_2` environment variables (locally from the git-ignored `scripts/sources.local`, in GitHub Actions from repository secrets). You don't need them to build the app.
+The menu script (`scripts/fetch_menus.py`) reads its source address from the `MENU_SOURCE` environment variable (locally from the git-ignored `scripts/sources.local`, in GitHub Actions from repository secrets). You don't need them to build the app.
 
 In a fork, change the `REPO` constant in `UpdateChecker.kt` to your own repository; otherwise the updater looks here.
 

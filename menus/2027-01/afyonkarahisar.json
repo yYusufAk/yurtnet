@@ -1,0 +1,122 @@
+{
+ "city": "afyonkarahisar",
+ "month": "2027-01",
+ "updated": "2027-01-02",
+ "days": {
+  "2027-01-01": {
+   "breakfast": [
+    "Haşlanmış Yumurta",
+    "Simit + Sürülebilir Çikolata",
+    "Kaşar Peynir",
+    "Mevsim Sebzeleri"
+   ],
+   "dinner": [
+    [
+     "Şehriye Çorba",
+     "Düğün Çorba"
+    ],
+    [
+     "Çıtır Tavuk Burger",
+     "Taze Fasulye"
+    ],
+    [
+     "Şehriyeli Pirinç Pilavı",
+     "Patates Kızartması"
+    ],
+    [
+     "Ayran",
+     "Meyve Suyu"
+    ]
+   ]
+  },
+  "2027-01-02": {
+   "breakfast": [
+    "Sade Omlet",
+    "Karışık Kızartma",
+    "Zeytinli Peynirli Açma",
+    "Beyaz Peynir"
+   ],
+   "dinner": [
+    [
+     "Ezogelin Çorba",
+     "Yayla Çorba"
+    ],
+    [
+     "Patlıcan Musakka",
+     "Karnabahar Kızartma"
+    ],
+    "Bulgur Pilavı",
+    "Karışık Salata"
+   ]
+  },
+  "2027-01-03": {
+   "breakfast": [
+    "Haşlanmış Yumurta",
+    "Haşlanmış Patates",
+    "Çikolatalı Milföy Börek",
+    "Ezine Peynir"
+   ],
+   "dinner": [
+    [
+     "Kaşarlı Domates Çorba",
+     "Toyga Çorba"
+    ],
+    [
+     "Fırında Sebzeli Tavuk Pirzola",
+     "Lahana Sarma"
+    ],
+    "salçalı Makarna",
+    [
+     "Yoğurt",
+     "Portakal"
+    ]
+   ]
+  },
+  "2027-01-04": {
+   "breakfast": [
+    "Peynirli Omlet",
+    "Dere Otlu Poğaça",
+    "Beyaz Peynir",
+    "Mevsim Sebzeleri"
+   ],
+   "dinner": [
+    [
+     "Mercimek Çorba",
+     "Tandır Çorba"
+    ],
+    [
+     "Etsiz Kuru Fasulye",
+     "Kıymalı Kayseri Mantısı"
+    ],
+    [
+     "Pirinç Pilavı",
+     "Karışık Kızartma"
+    ],
+    [
+     "Lokma",
+     "Tulumba Tatlısı"
+    ]
+   ]
+  },
+  "2027-01-05": {
+   "breakfast": [
+    "Haşlanmış Yumurta",
+    "Patates Kızartması",
+    "Pankek",
+    "Kaşar Peynir"
+   ],
+   "dinner": [
+    [
+     "Tarhana Çorba",
+     "Yoğurt Çorba"
+    ],
+    [
+     "Tavuk Şiş",
+     "Sebzeli Mücver"
+    ],
+    "Spagetti Napoliten",
+    "Gavurdağı Salata"
+   ]
+  }
+ }
+}

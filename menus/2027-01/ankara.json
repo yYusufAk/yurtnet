@@ -1,0 +1,137 @@
+{
+ "city": "ankara",
+ "month": "2027-01",
+ "updated": "2027-01-02",
+ "days": {
+  "2027-01-01": {
+   "breakfast": [
+    "Haşlanmış Yumurta",
+    "Mevsim Sebzeleri Söğüş",
+    "Simit",
+    [
+     "Kaşar Peynir",
+     "Çay",
+     "Bitki Çayı"
+    ]
+   ],
+   "dinner": [
+    [
+     "Tarhana Çorba",
+     "Kremalı Mantar Çorba"
+    ],
+    [
+     "Tavuk Şiş",
+     "Soslu Karışık Kızartma"
+    ],
+    "Arpa Şehriye Pilavı",
+    "Havuç Tarator"
+   ]
+  },
+  "2027-01-02": {
+   "breakfast": [
+    "Sade Omlet",
+    "Karışık Kızartma",
+    [
+     "Zeytinli",
+     "Peynirli Açma"
+    ],
+    [
+     "Beyaz Peynir",
+     "Çay",
+     "Bitki Çayı"
+    ]
+   ],
+   "dinner": [
+    [
+     "Ezogelin Çorba",
+     "Köz Biber Çorba"
+    ],
+    [
+     "İzmir Köfte",
+     "Tavuk Baget",
+     "Pırasa Yemeği"
+    ],
+    "Peynirli Makarna",
+    "Karışık Salata"
+   ]
+  },
+  "2027-01-03": {
+   "breakfast": [
+    "Haşlanmış Yumurta",
+    "Patates Salatası",
+    "Sosisli Milföy Böreği",
+    [
+     "Yöresel Peynir",
+     "Çay",
+     "Bitki Çayı"
+    ]
+   ],
+   "dinner": [
+    [
+     "Mercimek Çorba",
+     "Kremalı Sebze Çorba"
+    ],
+    [
+     "Kuşbaşı Tavuk Tava",
+     "Bezelye Yemeği"
+    ],
+    "Tereyağlı Bulgur Pilavı",
+    [
+     "Yoğurt",
+     "Mandalina"
+    ]
+   ]
+  },
+  "2027-01-04": {
+   "breakfast": [
+    "Peynirli Omlet",
+    "Mevsim Sebzeleri Söğüş",
+    "Dere Otlu Poğaça",
+    [
+     "Beyaz Peynir",
+     "Çay",
+     "Bitki Çayı"
+    ]
+   ],
+   "dinner": [
+    [
+     "Domates Çorba",
+     "Düğün Çorba"
+    ],
+    [
+     "Etsiz Kuru Fasulye",
+     "Karnabahar Pane"
+    ],
+    "Tereyağlı Pirinç Pilavı",
+    [
+     "Turşu",
+     "Şekerpare"
+    ]
+   ]
+  },
+  "2027-01-05": {
+   "breakfast": [
+    "Haşlanmış Yumurta",
+    "Patates Kızartması",
+    "Pankek",
+    [
+     "Kaşar Peynir",
+     "Çay",
+     "Bitki Çayı"
+    ]
+   ],
+   "dinner": [
+    [
+     "Tarhana Çorba",
+     "Kremalı Mısır Çorba"
+    ],
+    [
+     "Tavuk Şinitzel",
+     "Ispanak Kavurma"
+    ],
+    "Yoğurtlu Soslu Mantı",
+    "Çiğ Köfte"
+   ]
+  }
+ }
+}

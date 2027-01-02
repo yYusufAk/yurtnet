@@ -1,0 +1,116 @@
+{
+ "city": "samsun",
+ "month": "2027-01",
+ "updated": "2027-01-02",
+ "days": {
+  "2027-01-01": {
+   "breakfast": [
+    "Haşlanmış Yumurta",
+    "Mevsim Sebzeleri Söğüş",
+    "Simit + Sürülebilir Çikolata",
+    "Kaşar Peynir"
+   ],
+   "dinner": [
+    [
+     "Çeşm-i Nigar Çorba",
+     "Tarhana Çorba"
+    ],
+    [
+     "Tavuk Tantuni",
+     "Karnabahar Pane"
+    ],
+    "Sebzeli Bulgur Pilavı",
+    "Kuru Cacık"
+   ]
+  },
+  "2027-01-02": {
+   "breakfast": [
+    "Sade Omlet",
+    "Karışık Kızartma",
+    [
+     "Zeytinli",
+     "Peynirli Açma"
+    ],
+    "Beyaz Peynir"
+   ],
+   "dinner": [
+    [
+     "Yayla Çorba",
+     "Ezogelin Çorba"
+    ],
+    [
+     "Hasan Paşa Köfte",
+     "Fırında Kaşarlı Sebzeli Mantar"
+    ],
+    "Makarna + Sos",
+    "Karışık Salata"
+   ]
+  },
+  "2027-01-03": {
+   "breakfast": [
+    "Haşlanmış Yumurta",
+    "Patates Salatası",
+    "Çikolatalı Milföy Börek",
+    "Çeçil Peynir"
+   ],
+   "dinner": [
+    [
+     "Şehriye Çorba",
+     "Brokoli Çorba"
+    ],
+    [
+     "Tavuk Izgara",
+     "İmam Bayıldı"
+    ],
+    "Pirinç Pilavı",
+    [
+     "Yoğurt",
+     "Portakal"
+    ]
+   ]
+  },
+  "2027-01-04": {
+   "breakfast": [
+    "Peynirli Omlet",
+    "Mevsim Sebzeleri Söğüş",
+    "Dere Otlu Poğaça",
+    "Beyaz Peynir"
+   ],
+   "dinner": [
+    [
+     "Tavuk Suyu Çorba",
+     "Sebze Çorba"
+    ],
+    [
+     "Etsiz Kuru Fasülye",
+     "Patates Köftesi + Yoğurt"
+    ],
+    "Şehriyeli Pirinç Pilavı",
+    [
+     "Turşu",
+     "Cevizli Kalburabastı"
+    ]
+   ]
+  },
+  "2027-01-05": {
+   "breakfast": [
+    "Haşlanmış Yumurta",
+    "Patates Kızartması",
+    "Pankek",
+    "Kaşar Peynir"
+   ],
+   "dinner": [
+    [
+     "Mercimek Çorba",
+     "Düğün Çorba"
+    ],
+    [
+     "Sebzeli Çıtır Tavuk",
+     "Lahana Sarma + Yoğurt"
+    ],
+    "Makarna + Sos",
+    "Çoban Salata"
+   ]
+  }
+ }
+}
