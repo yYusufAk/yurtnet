@@ -8,8 +8,8 @@ GitHub Actions), or for a local run from scripts/sources.local (git-ignored), as
 
 Each province has two pages, breakfast and dinner, with every published day of this month and the last one and all
 choices of an item ("Düğün Çorba / Mahluta Çorba"). The site answers 429 after about ten requests, and that ends the
-run: the workflow runs several times a day, checked.json remembers when each province was last read, and a run takes
-the ones not read for the longest time and none twice a day. So every province comes around in about two days.
+run: the workflow runs about three times a day, checked.json remembers when each province was last read, and no
+province is read twice a day. Each comes around in about three days, sooner when its stored menu is about to end.
 listed.json keeps which provinces the site has, as linked from its own pages.
 
 A source has once started to send made-up menus. Days that are over do not change, so when most of the stored past
@@ -142,6 +142,14 @@ def write_month(root: Path, city: str, month: str, days: dict, today: datetime.d
     index_path.write_text(json.dumps(index, sort_keys=True) + "\n", encoding="utf-8", newline="\n")
 
 
+def due(root: Path, city: str, checked: dict, today: datetime.date) -> tuple:
+    """Sort key: a province is due three days after its last reading, or the next day if its menu ends by tomorrow."""
+    last = max((max(read_json(p, {}).get("days") or [""]) for p in root.glob(f"????-??/{city}.json")), default="")
+    read = datetime.date.fromisoformat(checked.get(city, "2000-01-01"))
+    ends_soon = last <= (today + datetime.timedelta(days=1)).isoformat()
+    return read + datetime.timedelta(days=1 if ends_soon else 3), last, city
+
+
 def update_city(root: Path, source: str, city: str, today: datetime.date) -> str:
     """Reads both pages of [city] and stores this month and the next; returns a line for the log."""
     found = {}
@@ -182,7 +190,7 @@ def main() -> None:
     wanted = {c.strip() for c in args.cities.split(",") if c.strip()} & CITIES
     cities = sorted(
         wanted or {c for c in read_json(args.dir / "listed.json", sorted(CITIES)) if checked.get(c, "") < today.isoformat()},
-        key=lambda c: (checked.get(c, ""), c),
+        key=lambda c: due(args.dir, c, checked, today),
     )
     print(f"{len(cities)} provinces to read", flush=True)
     failed = []
