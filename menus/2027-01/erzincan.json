@@ -1,0 +1,120 @@
+{
+ "city": "erzincan",
+ "month": "2027-01",
+ "updated": "2027-01-02",
+ "days": {
+  "2027-01-01": {
+   "breakfast": [
+    "Haşlanmış Yumurta",
+    "Mevsim Sebzeleri Söğüş",
+    "Simit + Sürülebilir Çikolata",
+    "Kaşar Peynir"
+   ],
+   "dinner": [
+    [
+     "Ezogelin Çorba",
+     "Mısır Çorba"
+    ],
+    [
+     "Tavuk Izgara",
+     "Bezelye Yemeği"
+    ],
+    "Bulgur Pilavı",
+    "Mercimek Köftesi"
+   ]
+  },
+  "2027-01-02": {
+   "breakfast": [
+    "Sade Omlet",
+    "Karışık Kızartma",
+    [
+     "Zeytinli",
+     "Peynirli Açma"
+    ],
+    [
+     "Beyaz Peynir",
+     "Portakal"
+    ]
+   ],
+   "dinner": [
+    [
+     "Mercimek Çorba",
+     "Tutmaç Çorba"
+    ],
+    [
+     "Sulu Köfte",
+     "Mücver + Yoğurt"
+    ],
+    "Makarna",
+    "Karışık Salata"
+   ]
+  },
+  "2027-01-03": {
+   "breakfast": [
+    "Haşlanmış Yumurta",
+    "Patates Salatası",
+    "Peynirli Milföy Börek",
+    "Tulum Peynir"
+   ],
+   "dinner": [
+    [
+     "Çeşminigar Çorba",
+     "Gendime Çorba"
+    ],
+    [
+     "Tavuk Baget",
+     "Etsiz Sebze Güveç"
+    ],
+    "Bulgur Pilavı",
+    [
+     "Yoğurt",
+     "Portakal"
+    ]
+   ]
+  },
+  "2027-01-04": {
+   "breakfast": [
+    "Peynirli Omlet",
+    "Mevsim Sebzeleri Söğüş",
+    "Dere Otlu Poğaça",
+    "Beyaz Peynir"
+   ],
+   "dinner": [
+    [
+     "Ezogelin Çorba",
+     "Yayla Çorba"
+    ],
+    [
+     "Etsiz Kuru Fasulye",
+     "Karnabahar Graten"
+    ],
+    "Pirinç Pilavı",
+    [
+     "Turşu",
+     "Revani"
+    ]
+   ]
+  },
+  "2027-01-05": {
+   "breakfast": [
+    "Haşlanmış Yumurta",
+    "Patates Kızartması",
+    "Pankek",
+    "Kaşar Peynir"
+   ],
+   "dinner": [
+    [
+     "Mercimek Çorba",
+     "Yoğurtlu Dört Kaşık Çorba"
+    ],
+    [
+     "Çıtır Tavuk",
+     "İzmir Köfte",
+     "Karışık Dolma + Yoğurt"
+    ],
+    "Makarna",
+    "Kaşık Salata"
+   ]
+  }
+ }
+}

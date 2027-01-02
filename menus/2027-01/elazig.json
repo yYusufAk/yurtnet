@@ -1,0 +1,118 @@
+{
+ "city": "elazig",
+ "month": "2027-01",
+ "updated": "2027-01-02",
+ "days": {
+  "2027-01-01": {
+   "breakfast": [
+    "Haşlanmış Yumurta",
+    "Kaşar Peyniri",
+    "Mevsim Sebzeleri Söğüş",
+    "simit + Sürülebilir Çikolata"
+   ],
+   "dinner": [
+    [
+     "Mercimek Çorbası",
+     "Şehriye Çorbası"
+    ],
+    [
+     "Fırında Tavuk incik",
+     "Etli Kuru Fasulye",
+     "Yoğurtlu karnabahar"
+    ],
+    "Gökkuşağı Pirinç Pilavı",
+    "Ezme"
+   ]
+  },
+  "2027-01-02": {
+   "breakfast": [
+    "Sade Omlet",
+    "Beyaz Peynir",
+    "Karışık Kızartma",
+    [
+     "Zeytinli",
+     "Peynirli Açma"
+    ]
+   ],
+   "dinner": [
+    [
+     "Tarhana Çorbası",
+     "Yayla Çorbası"
+    ],
+    [
+     "Çiftlik Köfte",
+     "Tavuk Kavurma",
+     "Yoğurtlu Kabak"
+    ],
+    "Sade Makarna",
+    "Mevsim Salata"
+   ]
+  },
+  "2027-01-03": {
+   "breakfast": [
+    "Haşlanmış Yumurta",
+    "Beyaz Peynir",
+    "Patates Salatası",
+    "Milföy Börek"
+   ],
+   "dinner": [
+    [
+     "Süzme Çorbası",
+     "Düğün Çorbası"
+    ],
+    [
+     "Sebzeli Tavuk Biftek",
+     "Karışık Kuru Dolma",
+     "Zeytinyağlı Brokoli"
+    ],
+    "Şehriyeli Bulgur Pilavı",
+    [
+     "Haydari",
+     "Portakal",
+     "Elma"
+    ]
+   ]
+  },
+  "2027-01-04": {
+   "breakfast": [
+    "Peynirli Omlet",
+    "Beyaz Peynir",
+    "Mevsim Sebzeleri Söğüş",
+    "Dereotlu Poğaça"
+   ],
+   "dinner": [
+    [
+     "Ezogelin Çorbası",
+     "Tutmaç Çorbası"
+    ],
+    [
+     "Harput Köfte",
+     "Nugget",
+     "Zeytinyağlı Pırasa"
+    ],
+    "Erişte Pilavı",
+    [
+     "Cacık",
+     "Baklava Cevizli"
+    ]
+   ]
+  },
+  "2027-01-05": {
+   "breakfast": [
+    "Haşlanmış Yumurta",
+    "Beyaz Peynir",
+    "Patates Kızartması",
+    "Kek + Bal + Tereyağ"
+   ],
+   "dinner": [
+    "Mercimek Çorbası",
+    [
+     "Tavuk Döner",
+     "Karışık Sebze Kızartma"
+    ],
+    "Sade Pirinç Pilavı",
+    "Ayran"
+   ]
+  }
+ }
+}

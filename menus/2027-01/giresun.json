@@ -1,0 +1,119 @@
+{
+ "city": "giresun",
+ "month": "2027-01",
+ "updated": "2027-01-02",
+ "days": {
+  "2027-01-02": {
+   "breakfast": [
+    "Sade Omlet",
+    "Karışık Kızartma",
+    [
+     "Zeytinli",
+     "Peynirli Açma"
+    ],
+    "Beyaz Peynir"
+   ],
+   "dinner": [
+    [
+     "Mercimek Çorba",
+     "Sebze Çorba"
+    ],
+    [
+     "Terbiyeli Sulu Köfte",
+     "İmam Bayıldı"
+    ],
+    "Salçalı Makarna",
+    "Karışık Salata"
+   ]
+  },
+  "2027-01-03": {
+   "breakfast": [
+    "Haşlanmış Yumurta",
+    "Patates Salatası",
+    "Sosisli Milföy Börek",
+    "Yöresel Peynir"
+   ],
+   "dinner": [
+    [
+     "Ezogelin Çorba",
+     "Domates Çorba"
+    ],
+    [
+     "Fırında Kebap",
+     "Taze Fasulye Yemeği"
+    ],
+    "Salçalı Bulgur Pilavı",
+    [
+     "Yoğurt",
+     "Portakal"
+    ]
+   ]
+  },
+  "2027-01-04": {
+   "breakfast": [
+    "Peynirli Omlet",
+    "Mevsim Sebzeleri Söğüş",
+    "Dere Otlu Poğaça",
+    "Beyaz Peynir"
+   ],
+   "dinner": [
+    [
+     "Mercimek Çorba",
+     "Kremalı Mantar Çorba"
+    ],
+    [
+     "Etsiz Nohut Yemeği",
+     "Domates Soslu Karışık Kızartma"
+    ],
+    "Pirinç Pilavı",
+    [
+     "Turşu",
+     "Şam Tatlısı"
+    ]
+   ]
+  },
+  "2027-01-05": {
+   "breakfast": [
+    "Haşlanmış Yumurta",
+    "Pankek",
+    "Kaşar Peyniri"
+   ],
+   "dinner": [
+    [
+     "Ezogelin Çorba",
+     "Tutmaç Çorba"
+    ],
+    [
+     "Körili Soslu Tavuk",
+     "Pırasa"
+    ],
+    "Domatesli Makarna",
+    "Karnabahar Brokoli Salata"
+   ]
+  },
+  "2027-01-06": {
+   "breakfast": [
+    "Menemen",
+    "Sosis Kızartma",
+    [
+     "Peynirli",
+     "Ispanaklı Börek"
+    ],
+    "Beyaz Peynir"
+   ],
+   "dinner": [
+    [
+     "Mercimek Çorba",
+     "Yayla Çorba"
+    ],
+    [
+     "Orman Kebabı",
+     "Fırında Beşamel Soslu Tavuk",
+     "Kuru Fasulye Yemeği"
+    ],
+    "Sebzeli Bulgur Pilavı",
+    "Pembe Sultan"
+   ]
+  }
+ }
+}

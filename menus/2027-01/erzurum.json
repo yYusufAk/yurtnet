@@ -1,0 +1,124 @@
+{
+ "city": "erzurum",
+ "month": "2027-01",
+ "updated": "2027-01-02",
+ "days": {
+  "2027-01-01": {
+   "breakfast": [
+    "Haşlanmış Yumurta",
+    "Domates + Salatalık",
+    "Simit + Sürülebilir Çikolata",
+    "Kaşar Peyniri"
+   ],
+   "dinner": [
+    [
+     "Mercimek Çorba",
+     "Tarhana Çorba"
+    ],
+    [
+     "Piliç Roti + Fırında Sebze",
+     "Çoban Kavurma + Patates Püresi",
+     "Taze Fasulye Yemeği"
+    ],
+    "Nohutlu Pirinç Pilavı",
+    "Cacık"
+   ]
+  },
+  "2027-01-02": {
+   "breakfast": [
+    "Sade Omlet",
+    "Karışık Kızartma",
+    [
+     "Zeytinli",
+     "Peynirli",
+     "Sade Açma"
+    ],
+    "Beyaz Peynir"
+   ],
+   "dinner": [
+    [
+     "Şehriye Çorba",
+     "Domates Çorba"
+    ],
+    [
+     "Etli Karışık Dolma",
+     "Tavuk Külbastı + Fırında Elma Dilim Patates",
+     "Ispanak Yemeği"
+    ],
+    "Yoğurtlu Makarna",
+    "Akdeniz Salata"
+   ]
+  },
+  "2027-01-03": {
+   "breakfast": [
+    "Haşlanmış Yumurta",
+    "Patates Salatası",
+    [
+     "Çikolatalı",
+     "Peynirli Milföy Börek"
+    ],
+    "Top Peynir"
+   ],
+   "dinner": [
+    [
+     "Ezogelin Çorba",
+     "Yayla Çorba"
+    ],
+    [
+     "Tavuk Sote + Garnitür",
+     "Terbiyeli Sulu Köfte",
+     "Bezelye Yemeği"
+    ],
+    "Tel Şehriyeli Bulgur Pilavı",
+    [
+     "Gavurdağı Salata",
+     "Portakal"
+    ]
+   ]
+  },
+  "2027-01-04": {
+   "breakfast": [
+    "Peynirli Omlet",
+    "Domates + Salatalık",
+    "Dereotlu Poğaça",
+    "Süzme Peynir"
+   ],
+   "dinner": [
+    [
+     "Tavuk Çorba",
+     "Tutmaç Çorba"
+    ],
+    [
+     "Etsiz Kuru Fasulye Yemeği",
+     "Soslu Karnabahar Kızartma"
+    ],
+    "Arpa Şehriyeli Pirinç Pilavı",
+    [
+     "Turşu",
+     "Revani"
+    ]
+   ]
+  },
+  "2027-01-05": {
+   "breakfast": [
+    "Haşlanmış Yumurta",
+    "Patates Kızartması",
+    "Pankek",
+    "Kaşar Peyniri"
+   ],
+   "dinner": [
+    [
+     "Yayla Çorba",
+     "Tarhana Çorba"
+    ],
+    [
+     "Tavuk Çöp Şiş + Fırında Sebze",
+     "Mantı",
+     "Mücver"
+    ],
+    "Mercimek Köftesi + Marul Salata",
+    "Puding"
+   ]
+  }
+ }
+}

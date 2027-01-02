@@ -1,0 +1,122 @@
+{
+ "city": "gaziantep",
+ "month": "2027-01",
+ "updated": "2027-01-02",
+ "days": {
+  "2027-01-01": {
+   "breakfast": [
+    "Haşlanmış Yumurta",
+    "Mevsim Sebzeleri Söğüş",
+    "Simit + Sürülebilir Çikolata",
+    "Kaşar Peynir"
+   ],
+   "dinner": [
+    [
+     "Süzme Mercimek Çorba",
+     "Salçalı Arpa Şehriye Çorba"
+    ],
+    [
+     "Tavuk Kavurma",
+     "Ekşili Ufak Köfte"
+    ],
+    "Tel Şehriyeli Bulgur Pilavı",
+    "Yoğurtlu Kereviz"
+   ]
+  },
+  "2027-01-02": {
+   "breakfast": [
+    "Sade Omlet",
+    "Karışık Kızartma",
+    [
+     "Zeytinli",
+     "Peynirli Açma"
+    ],
+    "Beyaz Peynir"
+   ],
+   "dinner": [
+    [
+     "Ezogelin Çorbası",
+     "Tavuk Suyu Çorbası"
+    ],
+    [
+     "Terbiyeli Köfte",
+     "Fırın Mevsim Türlü"
+    ],
+    "Soslu Makarna",
+    "Çoban Salata"
+   ]
+  },
+  "2027-01-03": {
+   "breakfast": [
+    "Haşlanmış Yumurta",
+    "Patates Salatası",
+    "Çikolatalı Milföy Börek",
+    "Top Peynir"
+   ],
+   "dinner": [
+    [
+     "Mahluta Çorbası",
+     "Kremalı Sebze Çorbası"
+    ],
+    [
+     "Tavuk Fajita",
+     "Ekşili Nohutlu Kabak Yemeği"
+    ],
+    "Arpa Şehriyeli Pirinç Pilavı",
+    [
+     "Yoğurt",
+     "Portakal"
+    ]
+   ]
+  },
+  "2027-01-04": {
+   "breakfast": [
+    "Peynirli Omlet",
+    "Mevsim Sebzeleri Söğüş",
+    "Dere Otlu Poğaça",
+    "Beyaz Peynir"
+   ],
+   "dinner": [
+    [
+     "Terbiyeli Mercimek Çorba",
+     "Yoğurtlu Tarhana Çorbası"
+    ],
+    [
+     "Acılı Nohut",
+     "Çiğköfte",
+     "Karışık Kızartma Dürümü"
+    ],
+    "Karışık Salata",
+    [
+     "Karışık Turşu",
+     "Portakallı Revani",
+     "Ayran",
+     "Şalgam"
+    ]
+   ]
+  },
+  "2027-01-05": {
+   "breakfast": [
+    "Haşlanmış Yumurta",
+    "Patates Kızartması",
+    "Pankek + Bal + Tereyağ",
+    [
+     "Kaşar Peynir",
+     "Muz"
+    ]
+   ],
+   "dinner": [
+    [
+     "Ezogelin Çorbası",
+     "Salçalı Arpa Şehriye Çorbası"
+    ],
+    [
+     "Tavuk Çöp Şiş",
+     "Karışık Kuru Dolma"
+    ],
+    "Yoğurtlu Makarna",
+    "Mandalina"
+   ]
+  }
+ }
+}

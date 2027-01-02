@@ -1,0 +1,118 @@
+{
+ "city": "edirne",
+ "month": "2027-01",
+ "updated": "2027-01-02",
+ "days": {
+  "2027-01-01": {
+   "breakfast": [
+    "Haşlanmış Yumurta",
+    "Simit + Sürülebilir Çikolata",
+    "Kaşar Peynir",
+    [
+     "Mevsim Sebzeleri Söğüş",
+     "Meyve"
+    ]
+   ],
+   "dinner": [
+    [
+     "Tarhana Çorba",
+     "Mısır Çorba"
+    ],
+    [
+     "Tavuklu Elbasan Tava",
+     "Etli Elbasan Tava",
+     "Taze Fasulye"
+    ],
+    "Salçalı Biberli Bulgur Pilavı",
+    "Havuç Tarator"
+   ]
+  },
+  "2027-01-02": {
+   "breakfast": [
+    "Sade Omlet",
+    "Patates Kızartması",
+    "Zeytinli-Peynirli Açma",
+    "Beyaz Peynir"
+   ],
+   "dinner": [
+    [
+     "Süzme Mercimek Çorba",
+     "Mantar Çorba"
+    ],
+    [
+     "Sebzeli Tavuk Kavurma",
+     "Karışık Dolma + Yoğurt"
+    ],
+    "Fırın Makarna",
+    "Karışık Salata"
+   ]
+  },
+  "2027-01-03": {
+   "breakfast": [
+    "Haşlanmış Yumurta",
+    "Patates Salatası",
+    "Peynirli Milföy Börek",
+    "Yöresel Peynir"
+   ],
+   "dinner": [
+    [
+     "Kaşarlı Domates Çorba",
+     "Tutmaç Çorba"
+    ],
+    [
+     "Tavuklu Şehzade Kebabı",
+     "Etli Şehzade Kebabı",
+     "Bezelye Yemeği"
+    ],
+    "Şehriyeli Bulgur Pilavı",
+    [
+     "Portakal",
+     "Yoğurt"
+    ]
+   ]
+  },
+  "2027-01-04": {
+   "breakfast": [
+    "Peynirli Omlet",
+    "Dere Otlu Poğaça",
+    "Beyaz Peynir",
+    "Mevsim Sebzeleri Söğüş"
+   ],
+   "dinner": [
+    [
+     "Ezogelin Çorba",
+     "Hanımağa Çorba"
+    ],
+    [
+     "Etsiz Kuru Fasulye",
+     "Karnabahar Pane + Yoğurt"
+    ],
+    "Şehriyeli Pirinç Pilavı",
+    [
+     "Turşu",
+     "Şekerpare"
+    ]
+   ]
+  },
+  "2027-01-05": {
+   "breakfast": [
+    "Haşlanmış Yumurta",
+    "Pankek + Bal + Tereyağ",
+    "Patates Kızartması",
+    "Kaşar Peynir"
+   ],
+   "dinner": [
+    [
+     "Yayla Çorba",
+     "Havuç Çorba"
+    ],
+    [
+     "Köri Soslu Tavuk",
+     "Ispanak Uludağ"
+    ],
+    "Yoğurtlu Soslu Makarna",
+    "Kaşık Salata"
+   ]
+  }
+ }
+}

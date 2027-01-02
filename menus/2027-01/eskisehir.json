@@ -1,0 +1,113 @@
+{
+ "city": "eskisehir",
+ "month": "2027-01",
+ "updated": "2027-01-02",
+ "days": {
+  "2027-01-01": {
+   "breakfast": [
+    "Haşlanmış Yumurta",
+    "Mevsim Sebzeleri Söğüş",
+    "Simit",
+    "Kaşar Peyniri"
+   ],
+   "dinner": [
+    [
+     "Şehriye Çorba",
+     "Brokoli Çorbası"
+    ],
+    [
+     "Tavuk Sote",
+     "Etsiz Bezelye"
+    ],
+    "Sade Pirinç Pilavı",
+    "Pembe Sultan"
+   ]
+  },
+  "2027-01-02": {
+   "breakfast": [
+    "Sade Omlet",
+    "Karışık Kızartma",
+    "Zeytinli Peynirli Açma",
+    "Beyaz Peynir"
+   ],
+   "dinner": [
+    [
+     "Tarhana Çorba",
+     "Yayla Çorba"
+    ],
+    [
+     "İzmir Köfte",
+     "Karışık Dolma veya Sarma + Yoğurt"
+    ],
+    "Sade Makarna",
+    "Havuç Aysberg Salata"
+   ]
+  },
+  "2027-01-03": {
+   "breakfast": [
+    "Haşlanmış Yumurta",
+    "Patates Salatası",
+    "Sosisli Milföy Börek",
+    "Yöresel Peynir"
+   ],
+   "dinner": [
+    [
+     "Mercimek Çorba",
+     "Domates Çorba"
+    ],
+    [
+     "Tavuk Fajita",
+     "Etsiz Pırasa Yemeği"
+    ],
+    "Mercimekli Bulgur Pilavı",
+    [
+     "Yoğurt",
+     "Portakal"
+    ]
+   ]
+  },
+  "2027-01-04": {
+   "breakfast": [
+    "Peynirli Omlet",
+    "Mevsim Sebzeleri Söğüş",
+    "Dereotlu Poğaça",
+    "Beyaz Peynir"
+   ],
+   "dinner": [
+    [
+     "Ezogelin Çorba",
+     "Tavuk Suyu Çorba"
+    ],
+    [
+     "Etsiz Nohut",
+     "Karışık Sebze Graten"
+    ],
+    "Şeh. Pirinç Pilavı",
+    [
+     "Karışık Turşu",
+     "Revani"
+    ]
+   ]
+  },
+  "2027-01-05": {
+   "breakfast": [
+    "Haşlanmış Yumurta",
+    "Patates Kızartması",
+    "Sade Kek",
+    "Kaşar Peyniri"
+   ],
+   "dinner": [
+    [
+     "Tarhana Çorba",
+     "Mercimek Çorba"
+    ],
+    [
+     "Tavuk Şiş + Pat. Kroket",
+     "Ispanak Yemeği + Yoğurt"
+    ],
+    "Salçalı Makarna",
+    "Mevsim Salata"
+   ]
+  }
+ }
+}

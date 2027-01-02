@@ -1,0 +1,136 @@
+{
+ "city": "duzce",
+ "month": "2027-01",
+ "updated": "2027-01-02",
+ "days": {
+  "2027-01-01": {
+   "breakfast": [
+    "Haşlanmış Yumurta",
+    "Mevsim Sebzeleri Söğüş",
+    "Simit + Sürülebilir Çikolata",
+    "Kaşar Peynir"
+   ],
+   "dinner": [
+    [
+     "Mercimek Çorba",
+     "Mısır Çorba"
+    ],
+    [
+     "Tavuk Izgara",
+     "Taze Fasülye Yemeği"
+    ],
+    [
+     "Bulgur Pilavı",
+     "Makarna"
+    ],
+    [
+     "Sütlaç",
+     "Şekerpare"
+    ]
+   ]
+  },
+  "2027-01-02": {
+   "breakfast": [
+    "Sade Omlet",
+    "Karışık Kızartma",
+    [
+     "Zeytinli",
+     "Peynirli Açma"
+    ],
+    "Beyaz Peynir"
+   ],
+   "dinner": [
+    [
+     "Ezogelin Çorba",
+     "Toyga Çorba"
+    ],
+    [
+     "Izgara Köfte",
+     "Tavuk Çeşitleri",
+     "Sebze Graten"
+    ],
+    [
+     "Şehriyeli Pirinç Pilavı",
+     "Makarna"
+    ],
+    [
+     "Salata Çeşitleri",
+     "Ayran"
+    ]
+   ]
+  },
+  "2027-01-03": {
+   "breakfast": [
+    "Haşlanmış Yumurta",
+    "Patates Salatası",
+    "Milföy Börek",
+    "Yöresel Peynir"
+   ],
+   "dinner": [
+    [
+     "Çeşminigar Çorba",
+     "Tarhana Çorba"
+    ],
+    [
+     "Tavuk Tantuni",
+     "Havuçlu Bezelye Yemeği"
+    ],
+    [
+     "Bulgur Pilavı",
+     "Makarna"
+    ],
+    [
+     "Revani",
+     "Portakal"
+    ]
+   ]
+  },
+  "2027-01-04": {
+   "breakfast": [
+    "Peynirli Omlet",
+    "Mevsim Sebzeleri Söğüş",
+    "Dere Otlu Poğaça",
+    "Beyaz Peynir"
+   ],
+   "dinner": [
+    [
+     "Tavuk Çorba",
+     "Erişteli Yeşil Mercimek Çorba"
+    ],
+    [
+     "Bahçevan Kebap",
+     "Tavuk Çeşitleri",
+     "Tepsi Kumpir"
+    ],
+    [
+     "Şehriyeli Pirinç Pilavı",
+     "Makarna"
+    ],
+    "Yoğurt"
+   ]
+  },
+  "2027-01-05": {
+   "breakfast": [
+    "Haşlanmış Yumurta",
+    "Patates Kızartması",
+    "Pankek",
+    "Kaşar Peynir"
+   ],
+   "dinner": [
+    [
+     "Domates Çorba",
+     "Sebze Çorba"
+    ],
+    [
+     "Tavuk Fajita",
+     "Pırasa Yemeği"
+    ],
+    [
+     "Bulgur Pilavı",
+     "Fırın Makarna"
+    ],
+    "Salata Çeşitleri"
+   ]
+  }
+ }
+}
